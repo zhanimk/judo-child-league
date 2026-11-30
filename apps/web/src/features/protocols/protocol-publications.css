@@ -174,3 +174,28 @@
     width: 100%;
   }
 }
+
+.protocol-publish-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.protocol-publish-header h2 {
+  margin: 0 0 6px;
+}
+.protocol-publish-header p {
+  margin: 0;
+}
+.protocol-publish-header > button {
+  flex-shrink: 0;
+}
+.protocol-publish-card > .interface-help {
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.protocol-publish-card > .info-note {
+  padding-top: 0;
+}

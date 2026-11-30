@@ -1,18 +1,18 @@
 {
-  "startedAt": "2026-11-29T15:30:57.879Z",
+  "startedAt": "2026-11-30T10:33:16.443Z",
   "passed": true,
-  "output": "tmp/backups/verified-2026-11-29T15-30-57.877Z-7e40bb32",
-  "dumpPath": "tmp/backups/verified-2026-11-29T15-30-57.877Z-7e40bb32/database.dump",
-  "schema": "qa_rehearsal_b0b0f8cb5bbc4164b4fd1e7360b7da70",
-  "verificationDatabase": "qa_restore_38ea0060010a4a08a83f93dc2b819ab3",
+  "output": "tmp/backups/verified-2026-11-30T10-33-16.441Z-7b17f6b9",
+  "dumpPath": "tmp/backups/verified-2026-11-30T10-33-16.441Z-7b17f6b9/database.dump",
+  "schema": "qa_rehearsal_ae683b5413514330a0b0557d2607a275",
+  "verificationDatabase": "qa_restore_7cc02321ee2647998bdd21c342756923",
   "verificationDatabaseRemoved": true,
   "versions": {
     "server": "180003",
     "dump": "pg_dump (PostgreSQL) 18.7 (Postgres.app)",
     "restore": "pg_restore (PostgreSQL) 18.7 (Postgres.app)"
   },
-  "dumpBytes": 3323050,
-  "dumpSha256": "d5c57ebcbe0dadf2b2488ed7f97f391b443e45fca812aca7adf3848c34806374",
+  "dumpBytes": 3582206,
+  "dumpSha256": "0d0abb5d0b35eb55e17e14ae9e887e60894e0ca887f04d89d3923e691dbedad7",
   "tables": [
     {
       "name": "AccessCommand",
@@ -26,7 +26,7 @@
     },
     {
       "name": "AuditEvent",
-      "rows": 2851,
+      "rows": 2855,
       "matched": true
     },
     {
@@ -66,7 +66,7 @@
     },
     {
       "name": "LiveOutbox",
-      "rows": 2769,
+      "rows": 2773,
       "matched": true
     },
     {
@@ -76,12 +76,12 @@
     },
     {
       "name": "ProtocolArtifact",
-      "rows": 9,
+      "rows": 11,
       "matched": true
     },
     {
       "name": "ProtocolCommand",
-      "rows": 18,
+      "rows": 22,
       "matched": true
     },
     {
@@ -116,10 +116,10 @@
     },
     {
       "name": "_prisma_migrations",
-      "rows": 19,
+      "rows": 20,
       "matched": true
     }
   ],
   "schemaStructureMatched": true,
-  "finishedAt": "2026-11-29T15:30:58.878Z"
+  "finishedAt": "2026-11-30T10:33:17.473Z"
 }

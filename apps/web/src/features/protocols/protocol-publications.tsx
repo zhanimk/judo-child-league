@@ -252,7 +252,24 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
   return (
     <div className="protocol-publications">
       <section className="panel protocol-publish-card">
-        <h2>{text('Версии PDF и публикация', 'PDF нұсқалары және жариялау')}</h2>
+        <div className="protocol-publish-header">
+          <div>
+            <h2>{text('Создание и публикация', 'Жасау және жариялау')}</h2>
+            <p className="field-note">
+              {text(
+                'Участники, сетки и итоговые результаты',
+                'Қатысушылар, торлар және қорытынды нәтижелер',
+              )}
+            </p>
+          </div>
+          <button
+            className="solid-button"
+            disabled={blocked}
+            onClick={() => dialog.current?.showModal()}
+          >
+            {text('Создать PDF', 'PDF жасау')}
+          </button>
+        </div>
         <details className="interface-help">
           <summary>{text('Как публиковать PDF', 'PDF жариялау тәртібі')}</summary>
           <p>
@@ -328,18 +345,12 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
             {text('Повторно открыть сохранённые данные', 'Сақталған деректерді қайта ашу')}
           </button>
         )}
-        <button
-          className="solid-button"
-          disabled={blocked}
-          onClick={() => dialog.current?.showModal()}
-        >
-          {text('Создать протоколы', 'Хаттамаларды жасау')}
-        </button>
+
         <dialog ref={dialog} className="protocol-export" aria-labelledby={dialogTitle}>
           <button type="button" onClick={() => dialog.current?.close()}>
             {text('Закрыть', 'Жабу')} ×
           </button>
-          <h2 id={dialogTitle}>{text('Создать протоколы', 'Хаттамаларды жасау')}</h2>
+          <h2 id={dialogTitle}>{text('Создать PDF', 'PDF жасау')}</h2>
           <p>
             {text(
               'Выберите вид документа. Все категории турнира включаются одним действием.',
@@ -448,9 +459,7 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
                   (scope === 'SELECTED' && !chosen.length)
                 }
               >
-                {busy
-                  ? text('Сохраняем…', 'Сақталуда…')
-                  : text('Создать протоколы', 'Хаттамаларды жасау')}
+                {busy ? text('Сохраняем…', 'Сақталуда…') : text('Создать PDF', 'PDF жасау')}
               </button>
             </fieldset>
           </form>

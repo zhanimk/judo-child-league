@@ -26,6 +26,8 @@ const report = {
   categories: [],
   pdfs: [],
   synthetic: true,
+  concurrentWaves: 0,
+  maxConcurrentTatamis: 0,
   limits: [
     'Rest is accelerated only in this disposable QA tournament; live venue timing is tested separately.',
     'Deterministic complete paths are not exhaustive sporting outcomes.',
@@ -158,41 +160,53 @@ try {
     const queues = await Promise.all(
       mats.map(async (m) => (await call(`/tournaments/${tournament.id}/tatamis/${m.id}`)).queue),
     );
-    const next = queues.map((q) => q[0]).find((m) => m && !m.blockedByRound);
-    assert.ok(next, 'An earliest round must be schedulable');
-    const row = ready.find((m) => m.id === next.id);
-    assert.ok(row?.tatamiId);
-    let result = await call(`/tatamis/${row.tatamiId}/live/${row.id}/command`, {
-      id: randomUUID(),
-      expectedVersion: row.revision,
-      type: 'START',
-    });
-    const side = row.whiteEntryId < row.blueEntryId ? 'WHITE' : 'BLUE';
-    result = await call(`/tatamis/${row.tatamiId}/live/${row.id}/command`, {
-      id: randomUUID(),
-      expectedVersion: result.revision,
-      type: 'AWARD',
-      side,
-      kind: 'IPPON',
-    });
-    const confirmation = { id: randomUUID(), expectedVersion: result.revision, type: 'CONFIRM' };
-    await call(`/tatamis/${row.tatamiId}/live/${row.id}/command`, confirmation);
-    if (completed % 50 === 0)
-      await call(`/tatamis/${row.tatamiId}/live/${row.id}/command`, confirmation);
-    const saved = await db.contest.findUniqueOrThrow({ where: { id: row.id } });
-    assert.equal(saved.status, 'CONFIRMED');
-    assert.equal(saved.winnerEntryId, side === 'WHITE' ? row.whiteEntryId : row.blueEntryId);
-    // Never accelerate any working schema or other tournament. This is a guarded QA fixture.
-    await db.contest.update({
-      where: { id: row.id },
-      data: { endedAt: new Date(Date.now() - 601000) },
-    });
-    completed++;
+    const wave = queues.map((q) => q[0]).filter((m) => m && !m.blockedByRound);
+    assert.ok(wave.length, 'An earliest round must be schedulable');
+    report.maxConcurrentTatamis = Math.max(report.maxConcurrentTatamis, wave.length);
+    if (wave.length > 1) report.concurrentWaves++;
+    await Promise.all(
+      wave.map(async (next) => {
+        const row = ready.find((m) => m.id === next.id);
+        assert.ok(row?.tatamiId);
+        let result = await call(`/tatamis/${row.tatamiId}/live/${row.id}/command`, {
+          id: randomUUID(),
+          expectedVersion: row.revision,
+          type: 'START',
+        });
+        const side = row.whiteEntryId < row.blueEntryId ? 'WHITE' : 'BLUE';
+        result = await call(`/tatamis/${row.tatamiId}/live/${row.id}/command`, {
+          id: randomUUID(),
+          expectedVersion: result.revision,
+          type: 'AWARD',
+          side,
+          kind: 'IPPON',
+        });
+        const confirmation = {
+          id: randomUUID(),
+          expectedVersion: result.revision,
+          type: 'CONFIRM',
+        };
+        await call(`/tatamis/${row.tatamiId}/live/${row.id}/command`, confirmation);
+        if (completed % 50 === 0)
+          await call(`/tatamis/${row.tatamiId}/live/${row.id}/command`, confirmation);
+        const saved = await db.contest.findUniqueOrThrow({ where: { id: row.id } });
+        assert.equal(saved.status, 'CONFIRMED');
+        assert.equal(saved.winnerEntryId, side === 'WHITE' ? row.whiteEntryId : row.blueEntryId);
+        // Never accelerate any working schema or other tournament. This is a guarded QA fixture.
+        await db.contest.update({
+          where: { id: row.id },
+          data: { endedAt: new Date(Date.now() - 601000) },
+        });
+        completed++;
+      }),
+    );
     if (completed % 100 === 0) {
       assert.equal(await remainingTotal(), expectedBouts - completed);
       console.log(`MATRIX ${completed} real confirmed bouts`);
     }
   }
+  assert.equal(report.maxConcurrentTatamis, 3, 'All three tatamis must fight concurrently');
+  assert.ok(report.concurrentWaves > 0);
   const savedTournament = await db.tournament.findUniqueOrThrow({ where: { id: tournament.id } });
   assert.equal(savedTournament.status, 'FINISHED');
   assert.equal(await remainingTotal(), 0);
@@ -238,7 +252,7 @@ try {
     ),
   );
   for (const lang of ['ru', 'kk'])
-    for (const kind of ['DRAW', 'PARTICIPANTS', 'TEAMS']) {
+    for (const kind of ['DRAW', 'PARTICIPANTS', 'RESULTS', 'TEAMS']) {
       const history = await call(`/tournaments/${tournament.id}/protocols`);
       const command = {
         id: randomUUID(),
@@ -262,7 +276,7 @@ try {
         for (const category of categories)
           for (const e of category.entries)
             assert.ok(text.includes(e.lastName), `Participant missing in ${lang}: ${e.lastName}`);
-      if (kind === 'DRAW')
+      if (kind === 'DRAW' || kind === 'RESULTS')
         for (const category of categories)
           for (const p of categoryResults(category).places.filter((p) => p.place <= 3))
             assert.ok(text.includes(category.entries.find((e) => e.id === p.entryId).lastName));
@@ -365,7 +379,7 @@ try {
     notices: notices.length,
   });
   console.log(
-    `PASS full v8 matrix: ${sizes.length} categories, ${completed} actual API bouts, 384 complete engine grids, 6 published PDFs`,
+    `PASS full v8 matrix: ${sizes.length} categories, ${completed} actual API bouts, 384 complete engine grids, 8 published PDFs, concurrent three-tatami waves`,
   );
 } finally {
   socket?.disconnect();

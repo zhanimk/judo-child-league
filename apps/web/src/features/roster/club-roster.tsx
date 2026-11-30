@@ -548,7 +548,7 @@ export function ClubRoster({
           )}
         </div>
       </section>
-      {selectedClub && !correction && (
+      {selectedClub && (!correction || correction.mode === 'name') && (
         <section className="panel roster-card roster-draft">
           <div className="roster-card-header">
             <h2>
@@ -682,6 +682,10 @@ export function ClubRoster({
           entry={correction.entry}
           pending={pending?.kind === 'name' ? pending : null}
           disabled={mutationDisabled}
+          error={error}
+          retryDisabled={!ready || busy || storageBlocked}
+          closeDisabled={busy || !!pending}
+          onExportPending={downloadPending}
           attempt={correctionAttempt}
           onDeliver={deliver}
           onClose={() => {

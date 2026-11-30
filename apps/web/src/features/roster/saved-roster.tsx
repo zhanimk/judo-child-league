@@ -177,64 +177,69 @@ export function SavedRoster({
                         <strong>
                           {entry.lastName} {entry.firstName}
                         </strong>
-                        <details className="roster-entry-actions">
-                          <summary>{text('Действия', 'Әрекеттер')}</summary>
-                          <div className="roster-action-items">
-                            {nameRecord && canCorrectEntryName(tournament, nameRecord) && (
+                        <div className="roster-row-actions">
+                          {nameRecord && canCorrectEntryName(tournament, nameRecord) && (
+                            <button
+                              type="button"
+                              disabled={disabled}
+                              onClick={() => onCorrect(nameRecord, 'name')}
+                              aria-label={`${text('Исправить ФИО', 'Аты-жөнін түзету')}: ${entry.lastName} ${entry.firstName}`}
+                            >
+                              {text('Исправить ФИО', 'Аты-жөнін түзету')}
+                            </button>
+                          )}
+                          <details className="roster-entry-actions">
+                            <summary>{text('Действия', 'Әрекеттер')}</summary>
+                            <div className="roster-action-items">
                               <button
                                 type="button"
-                                disabled={disabled}
-                                onClick={() => onCorrect(nameRecord, 'name')}
-                                aria-label={`${text('Исправить ФИО', 'Аты-жөнін түзету')}: ${entry.lastName} ${entry.firstName}`}
+                                title={correctionReason}
+                                disabled={correctionDisabled || !record?.athleteId}
+                                onClick={() => record && onCorrect(record, 'identity')}
+                                aria-label={`${text('Исправить связь со спортсменом', 'Спортшымен байланысты түзету')}: ${entry.lastName} ${entry.firstName}`}
                               >
-                                {text('Исправить ФИО', 'Аты-жөнін түзету')}
+                                {text('Связь спортсмена', 'Спортшы байланысы')}
                               </button>
-                            )}
-                            <button
-                              type="button"
-                              title={correctionReason}
-                              disabled={correctionDisabled || !record?.athleteId}
-                              onClick={() => record && onCorrect(record, 'identity')}
-                              aria-label={`${text('Исправить связь со спортсменом', 'Спортшымен байланысты түзету')}: ${entry.lastName} ${entry.firstName}`}
-                            >
-                              {text('Связь спортсмена', 'Спортшы байланысы')}
-                            </button>
-                            <button
-                              type="button"
-                              title={correctionReason}
-                              disabled={correctionDisabled}
-                              onClick={() => record && onCorrect(record, 'update')}
-                              aria-label={`${text('Исправить заявку', 'Өтінімді түзету')}: ${entry.lastName} ${entry.firstName}`}
-                            >
-                              {text('Изменить', 'Өзгерту')}
-                            </button>
-                            <button
-                              type="button"
-                              title={correctionReason}
-                              disabled={correctionDisabled}
-                              onClick={() => record && onCorrect(record, 'archive')}
-                              aria-label={`${text('Исключить из состава', 'Құрамнан шығару')}: ${entry.lastName} ${entry.firstName}`}
-                            >
-                              {text('Исключить', 'Шығару')}
-                            </button>
-                            {!disabled &&
-                              tournament.status !== 'FINISHED' &&
-                              entry.category.draw?.status === 'CONFIRMED' &&
-                              tournament.rulesSnapshot?.tieRanking === 'WINS_ONLY' &&
-                              tournament.rulesSnapshot?.tieMany === 'ADMIN_REVIEW' && (
-                                <Link
-                                  className="roster-withdraw-link"
-                                  href={`/tournaments/${tournament.id}?section=draw&category=${entry.category.id}&withdraw=${entry.id}#withdrawal`}
-                                >
-                                  {text('Снять с дальнейшей борьбы', 'Келесі белдесулерден шығару')}{' '}
-                                  ↗
-                                </Link>
+                              <button
+                                type="button"
+                                title={correctionReason}
+                                disabled={correctionDisabled}
+                                onClick={() => record && onCorrect(record, 'update')}
+                                aria-label={`${text('Исправить заявку', 'Өтінімді түзету')}: ${entry.lastName} ${entry.firstName}`}
+                              >
+                                {text('Изменить', 'Өзгерту')}
+                              </button>
+                              <button
+                                type="button"
+                                title={correctionReason}
+                                disabled={correctionDisabled}
+                                onClick={() => record && onCorrect(record, 'archive')}
+                                aria-label={`${text('Исключить из состава', 'Құрамнан шығару')}: ${entry.lastName} ${entry.firstName}`}
+                              >
+                                {text('Исключить', 'Шығару')}
+                              </button>
+                              {!disabled &&
+                                tournament.status !== 'FINISHED' &&
+                                entry.category.draw?.status === 'CONFIRMED' &&
+                                tournament.rulesSnapshot?.tieRanking === 'WINS_ONLY' &&
+                                tournament.rulesSnapshot?.tieMany === 'ADMIN_REVIEW' && (
+                                  <Link
+                                    className="roster-withdraw-link"
+                                    href={`/tournaments/${tournament.id}?section=draw&category=${entry.category.id}&withdraw=${entry.id}#withdrawal`}
+                                  >
+                                    {text(
+                                      'Снять с дальнейшей борьбы',
+                                      'Келесі белдесулерден шығару',
+                                    )}{' '}
+                                    ↗
+                                  </Link>
+                                )}
+                              {correctionReason && (
+                                <p className="roster-action-reason">{correctionReason}</p>
                               )}
-                            {correctionReason && (
-                              <p className="roster-action-reason">{correctionReason}</p>
-                            )}
-                          </div>
-                        </details>
+                            </div>
+                          </details>
+                        </div>
                       </td>
                       <td>{entry.birthYear ?? '—'}</td>
                       <td>

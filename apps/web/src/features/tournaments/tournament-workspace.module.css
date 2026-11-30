@@ -114,3 +114,17 @@ a.publish:hover {
   font-weight: 600;
   color: var(--ink);
 }
+
+.documents {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.sectionIntro h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+.sectionIntro p {
+  max-width: 90ch;
+  margin: 0;
+}

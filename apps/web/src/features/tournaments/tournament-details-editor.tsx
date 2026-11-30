@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import styles from './tournament-details-editor.module.css';
 import { useLanguage } from '../../shared/i18n/provider';
 import type { Tournament } from './types';
 import type { AdministrationOperation } from './administration-command';
@@ -37,27 +38,39 @@ export function TournamentDetailsEditor({
   } as const;
   const stale = editing && baseRevision !== tournament.administrationRevision;
   return (
-    <section className="panel">
-      <h2>{text('Данные турнира', 'Турнир деректері')}</h2>
+    <section className={`panel ${styles.card}`}>
+      <div className={styles.header}>
+        <h2>{text('Данные турнира', 'Турнир деректері')}</h2>
+        {!editing && (
+          <button
+            disabled={blocked}
+            onClick={() => {
+              setFields({
+                name: tournament.name,
+                city: tournament.city,
+                venue: tournament.venue,
+                startDate: tournament.startDate,
+                endDate: tournament.endDate,
+              });
+              setBaseRevision(tournament.administrationRevision);
+              setEditing(true);
+            }}
+          >
+            {text('Редактировать', 'Өңдеу')}
+          </button>
+        )}
+      </div>
       {!editing ? (
-        <button
-          disabled={blocked}
-          onClick={() => {
-            setFields({
-              name: tournament.name,
-              city: tournament.city,
-              venue: tournament.venue,
-              startDate: tournament.startDate,
-              endDate: tournament.endDate,
-            });
-            setBaseRevision(tournament.administrationRevision);
-            setEditing(true);
-          }}
-        >
-          {text('Редактировать', 'Өңдеу')}
-        </button>
+        <dl className={styles.summary}>
+          {(['name', 'city', 'venue', 'startDate', 'endDate'] as const).map((key) => (
+            <div key={key}>
+              <dt>{text(fieldLabels[key][0], fieldLabels[key][1])}</dt>
+              <dd>{tournament[key]}</dd>
+            </div>
+          ))}
+        </dl>
       ) : (
-        <>
+        <div className={styles.editor}>
           {stale && (
             <p role="alert">
               {text(
@@ -72,7 +85,7 @@ export function TournamentDetailsEditor({
               void send('DETAILS', { ...fields, expectedRevision: baseRevision });
             }}
           >
-            <fieldset disabled={blocked || stale}>
+            <fieldset className={styles.fields} disabled={blocked || stale}>
               {(['name', 'city', 'venue', 'startDate', 'endDate'] as const).map((key) => (
                 <label key={key}>
                   {text(fieldLabels[key][0], fieldLabels[key][1])}
@@ -86,7 +99,9 @@ export function TournamentDetailsEditor({
                   />
                 </label>
               ))}
-              <button>{text('Сохранить данные', 'Деректерді сақтау')}</button>
+              <button className="solid-button">
+                {text('Сохранить данные', 'Деректерді сақтау')}
+              </button>
             </fieldset>
           </form>
           <form
@@ -99,7 +114,7 @@ export function TournamentDetailsEditor({
               });
             }}
           >
-            <fieldset disabled={blocked || stale}>
+            <fieldset className={styles.fields} disabled={blocked || stale}>
               <label>
                 {text('Переименовать категорию', 'Санат атауын өзгерту')}
                 <select
@@ -137,7 +152,7 @@ export function TournamentDetailsEditor({
           <button type="button" disabled={blocked} onClick={() => setEditing(false)}>
             {text('Закрыть редактирование', 'Өңдеуді жабу')}
           </button>
-        </>
+        </div>
       )}
     </section>
   );

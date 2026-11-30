@@ -1,0 +1,89 @@
+.card {
+  padding: clamp(20px, 3vw, 28px);
+  margin-bottom: 20px;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.header h2 {
+  margin: 0;
+}
+.header button {
+  flex-shrink: 0;
+}
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px 28px;
+  margin: 24px 0 0;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+.summary div:first-child {
+  grid-column: 1 / -1;
+}
+.summary dt {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 7px;
+}
+.summary dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.editor {
+  display: grid;
+  gap: 24px;
+  margin-top: 24px;
+}
+.editor form + form {
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+}
+.fields label {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  min-width: 0;
+}
+.fields label:first-child {
+  grid-column: 1 / -1;
+}
+.fields input,
+.fields select {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.fields button,
+.editor > button {
+  width: fit-content;
+  align-self: end;
+}
+@media (max-width: 640px) {
+  .summary,
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

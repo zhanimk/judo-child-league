@@ -112,6 +112,7 @@ try {
     'protocol-publication-integration',
     'realtime-outbox-integration',
     'encrypted-backup-integration',
+    'tournament-lifecycle-integration',
   ]) {
     if (
       [
