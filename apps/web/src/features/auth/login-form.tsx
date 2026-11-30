@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { request } from '../tournaments/api';
 import { useLanguage, LanguageSwitch } from '../../shared/i18n/provider';
 import { authMessage } from './messages';
+import { loginDestination } from './login-destination';
 import '../../components/layout/platform.css';
 export function LoginForm() {
   const { text, locale } = useLanguage();
@@ -21,13 +22,7 @@ export function LoginForm() {
       await request('/auth/login', { email, password });
       const me = await request<{ role: string; tatamiId: string | null }>('/auth/me');
       const target = new URLSearchParams(window.location.search).get('next');
-      router.replace(
-        me.role === 'OPERATOR'
-          ? '/operator/' + me.tatamiId
-          : target?.startsWith('/') && !target.startsWith('//') && !target.includes('\\')
-            ? target
-            : '/',
-      );
+      router.replace(loginDestination(me.role, me.tatamiId, target));
     } catch (e) {
       setError(authMessage((e as Error).message, locale === 'kk'));
       setBusy(false);
