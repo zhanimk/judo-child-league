@@ -85,9 +85,7 @@ export function TatamiPanel({
       <div className={display ? 'tatami-display-heading' : 'page-heading'}>
         <div>
           {!display && <p className="kicker">{data.tournament.name}</p>}
-          <h1>
-            {text('Татами', 'Татами')} {data.number}
-          </h1>
+          <h1>{display ? data.tournament.name : `${text('Татами', 'Татами')} ${data.number}`}</h1>
           {!display && <p>{data.tournament.city}</p>}
         </div>
         {display && <LanguageSwitch />}

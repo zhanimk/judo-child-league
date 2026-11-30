@@ -374,3 +374,10 @@
     padding: 14px;
   }
 }
+
+.bracket-person strong {
+  font-size: 14px;
+}
+.bracket-person small {
+  font-size: 12px;
+}

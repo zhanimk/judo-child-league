@@ -1,0 +1,28 @@
+.participant-country {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  gap: 6px;
+  margin-inline-end: 8px;
+  white-space: nowrap;
+}
+.participant-country img {
+  display: inline-block;
+  width: 30px;
+  height: 15px;
+  object-fit: contain;
+  flex-shrink: 0;
+  border: 1px solid #ffffff60;
+}
+.participant-country > span {
+  font-size: 0.8em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.bracket-person .participant-country {
+  margin-inline-end: 5px;
+}
+.bracket-person .participant-country img {
+  width: 24px;
+  height: 12px;
+}

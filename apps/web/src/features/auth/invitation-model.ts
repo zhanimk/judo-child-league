@@ -3,7 +3,14 @@ export type InvitationPending =
   | {
       kind: 'CREATE';
       tatamiId: string;
-      body: { id: string; expectedRevision: number; label: string; hours: number; token: string };
+      body: {
+        id: string;
+        expectedRevision: number;
+        label: string;
+        hours?: number;
+        untilTournamentEnd?: boolean;
+        token: string;
+      };
     }
   | {
       kind: 'REVOKE';
@@ -20,9 +27,10 @@ export function restoreInvitationPending(raw: string, tatamiId: string): Invitat
       typeof p.body.label !== 'string' ||
       p.body.label.trim().length < 2 ||
       p.body.label.length > 80 ||
-      !Number.isInteger(p.body.hours) ||
-      p.body.hours < 1 ||
-      p.body.hours > 48 ||
+      (p.body.untilTournamentEnd === true
+        ? p.body.hours !== undefined
+        : !Number.isInteger(p.body.hours) || p.body.hours! < 1 || p.body.hours! > 48) ||
+      (p.body.untilTournamentEnd !== undefined && p.body.untilTournamentEnd !== true) ||
       !/^[a-f\d]{64}$/.test(p.body.token)
     )
       throw new Error('SAVED_INVITATION_INVALID');
@@ -45,7 +53,7 @@ export function validateInvitationReceipt(pending: InvitationPending, value: unk
   const r = value as {
     id?: string;
     token?: string;
-    expiresAt?: string;
+    expiresAt?: string | null;
     revision?: number;
     ok?: boolean;
   };
@@ -55,8 +63,9 @@ export function validateInvitationReceipt(pending: InvitationPending, value: unk
     pending.kind === 'CREATE' &&
     (!isUuid(r.id) ||
       r.token !== pending.body.token ||
-      typeof r.expiresAt !== 'string' ||
-      !Number.isFinite(Date.parse(r.expiresAt)))
+      (pending.body.untilTournamentEnd === true
+        ? r.expiresAt !== null
+        : typeof r.expiresAt !== 'string' || !Number.isFinite(Date.parse(r.expiresAt))))
   )
     throw new Error('INVALID_INVITATION_RECEIPT');
   if (pending.kind === 'REVOKE' && r.ok !== true) throw new Error('INVALID_INVITATION_RECEIPT');

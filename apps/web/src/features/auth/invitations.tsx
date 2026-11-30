@@ -1,4 +1,5 @@
 'use client';
+import { QRCodeSVG } from 'qrcode.react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, request } from '../tournaments/api';
 import { useLanguage } from '../../shared/i18n/provider';
@@ -14,7 +15,7 @@ import {
 type Invite = {
   id: string;
   label: string;
-  expiresAt: string;
+  expiresAt: string | null;
   usedAt: string | null;
   revokedAt: string | null;
 };
@@ -22,8 +23,7 @@ export function Invitations({ tatamiId }: { tatamiId: string }) {
   const { text, locale } = useLanguage();
   const [items, setItems] = useState<Invite[]>([]),
     [revision, setRevision] = useState<number | null>(null);
-  const [label, setLabel] = useState(''),
-    [hours, setHours] = useState(8);
+  const [label, setLabel] = useState('');
   const [issued, setIssued] = useState<{ id: string; token: string } | null>(null);
   const [reason, setReason] = useState(''),
     [revoking, setRevoking] = useState<string | null>(null);
@@ -66,7 +66,7 @@ export function Invitations({ tatamiId }: { tatamiId: string }) {
             i.id === old.id &&
             !i.usedAt &&
             !i.revokedAt &&
-            new Date(i.expiresAt).getTime() > Date.now(),
+            (i.expiresAt === null || new Date(i.expiresAt).getTime() > Date.now()),
         )
           ? old
           : null,
@@ -158,7 +158,7 @@ export function Invitations({ tatamiId }: { tatamiId: string }) {
             i.id === response.id &&
             !i.usedAt &&
             !i.revokedAt &&
-            new Date(i.expiresAt).getTime() > Date.now(),
+            (i.expiresAt === null || new Date(i.expiresAt).getTime() > Date.now()),
         )
       )
         setIssued({ id: response.id!, token: value.body.token });
@@ -173,19 +173,32 @@ export function Invitations({ tatamiId }: { tatamiId: string }) {
     }
   }
   const disabled = busy || !!pending || corrupt || revision === null || !connected;
+  const activeAccess = items.find(
+    (item) =>
+      !item.revokedAt &&
+      (item.expiresAt === null || new Date(item.expiresAt).getTime() > Date.now()),
+  );
   return (
     <section className="panel form-panel">
       <h2>{text('Доступ судьи табло', 'Табло төрешісіне рұқсат')}</h2>
       <p className="field-note">
         {text(
-          'Одноразовая ссылка только на это татами. Доступ заканчивается по сроку приглашения, не позднее 8 часов после активации. Отзыв закрывает доступ; управление передаёт администратор.',
-          'Тек осы татамиге арналған бір реттік сілтеме. Рұқсат шақыру мерзімімен, белсендірілгеннен кейін ең көбі 8 сағатпен шектеледі. Күшін жою рұқсатты жабады; басқаруды әкімші береді.',
+          'Доступ только к этому татами, в одном браузере одного устройства. Без ограничения по часам — до завершения турнира или отзыва администратором. Для другого устройства сначала отзовите прежний доступ. Не используйте приватный режим: он не сохраняет доступ после закрытия.',
+          'Тек осы татамиге, бір құрылғының бір браузеріне арналған рұқсат. Сағаттық шектеу жоқ — турнир аяқталғанша немесе әкімші рұқсатты жойғанша. Басқа құрылғы үшін бұрынғы рұқсатты жойыңыз. Құпия режимде рұқсат браузер жабылғанда сақталмайды.',
         )}
       </p>
+      {activeAccess && (
+        <p className="info-note" role="status">
+          {text(
+            'Для замены устройства сначала отзовите действующее приглашение ниже.',
+            'Құрылғыны ауыстыру үшін алдымен төмендегі қолданыстағы шақыруды жойыңыз.',
+          )}
+        </p>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (disabled) return;
+          if (disabled || activeAccess) return;
           void execute({
             kind: 'CREATE',
             tatamiId,
@@ -193,7 +206,7 @@ export function Invitations({ tatamiId }: { tatamiId: string }) {
               id: crypto.randomUUID(),
               expectedRevision: revision!,
               label: label.trim(),
-              hours,
+              untilTournamentEnd: true,
               token: invitationToken(),
             },
           });
@@ -210,21 +223,21 @@ export function Invitations({ tatamiId }: { tatamiId: string }) {
             onChange={(e) => setLabel(e.target.value)}
           />
         </label>
-        <label>
-          {text('Срок приглашения, часов', 'Шақыру мерзімі, сағат')}
-          <input
-            type="number"
-            min={1}
-            max={48}
-            disabled={disabled}
-            value={hours}
-            onChange={(e) => setHours(+e.target.value)}
-          />
-        </label>
-        <button className="solid-button" disabled={disabled}>
+        <button className="solid-button" disabled={disabled || !!activeAccess}>
           {text('Создать приглашение', 'Шақыру жасау')}
         </button>
       </form>
+      {issued && (
+        <div className="judge-invitation-qr">
+          <QRCodeSVG
+            value={new URL('/invite', location.origin).href + '#' + issued.token}
+            size={224}
+            marginSize={4}
+            level="M"
+            title={text('Приглашение на пульт судьи', 'Төреші пультіне шақыру')}
+          />
+        </div>
+      )}
       {issued && (
         <label style={{ marginTop: 18 }}>
           {text(
@@ -291,12 +304,18 @@ export function Invitations({ tatamiId }: { tatamiId: string }) {
             <p className="field-note">
               {i.revokedAt
                 ? text('Отозвано', 'Күші жойылған')
-                : new Date(i.expiresAt) < new Date()
+                : i.expiresAt !== null && new Date(i.expiresAt) < new Date()
                   ? text('Срок истёк', 'Мерзімі аяқталған')
                   : i.usedAt
                     ? text('Активировано', 'Белсендірілген')
                     : text('Ожидает активации', 'Белсендіруді күтуде')}{' '}
-              · {new Date(i.expiresAt).toLocaleString(locale === 'kk' ? 'kk-KZ' : 'ru-RU')}
+              ·{' '}
+              {i.expiresAt === null
+                ? text(
+                    'До завершения турнира или отзыва',
+                    'Турнир аяқталғанша немесе рұқсат жойылғанша',
+                  )
+                : new Date(i.expiresAt).toLocaleString(locale === 'kk' ? 'kk-KZ' : 'ru-RU')}
             </p>
             {!i.revokedAt && (
               <button
@@ -313,7 +332,7 @@ export function Invitations({ tatamiId }: { tatamiId: string }) {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (disabled) return;
+                  if (disabled || activeAccess) return;
                   void execute({
                     kind: 'REVOKE',
                     tatamiId,

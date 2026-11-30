@@ -1,4 +1,5 @@
 'use client';
+import { CountryFlag } from '../../shared/ui/country-flag';
 
 import { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../shared/i18n/provider';
@@ -117,6 +118,7 @@ export function ArchivedRoster({
                 <tr key={entry.id}>
                   <td>
                     <strong>
+                      <CountryFlag />
                       {entry.lastName} {entry.firstName}
                     </strong>
                     <div className="roster-entry-actions">

@@ -1,4 +1,5 @@
 'use client';
+import { TournamentLogo } from '../../components/layout/tournament-logo';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { request } from './api';
@@ -72,7 +73,10 @@ export function TournamentList() {
                     : text('Подготовка', 'Дайындық')}
             </span>
           </div>
-          <h3>{t.name}</h3>
+          <div className="tournament-identity">
+            <TournamentLogo name={t.name} src={t.logoData} />
+            <h3>{t.name}</h3>
+          </div>
           <p>
             {t.city} · {t.venue}
           </p>

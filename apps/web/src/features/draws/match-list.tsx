@@ -1,4 +1,5 @@
 'use client';
+import { CountryFlag } from '../../shared/ui/country-flag';
 import { SpectatorMatches } from './spectator-matches';
 import { useState } from 'react';
 import type { Draw, Slot } from '@judo/engine/draw';
@@ -72,7 +73,10 @@ export function MatchList({
           {side === 'WHITE' ? text('БЕЛЫЙ', 'АҚ') : text('СИНИЙ', 'КӨК')}
         </span>
         <div className="pair-identity">
-          <strong>{e ? `${e.lastName} ${e.firstName}` : fallback}</strong>
+          <strong>
+            {e && <CountryFlag />}
+            {e ? `${e.lastName} ${e.firstName}` : fallback}
+          </strong>
           <small>{e?.club}</small>
           {winner && <span className="pair-winner">✓ {text('Победитель', 'Жеңімпаз')}</span>}
         </div>
@@ -151,7 +155,15 @@ export function MatchList({
       {resting.length > 0 && (
         <p className="round-rest">
           {text('Отдых в этом туре', 'Осы айналымда демалады')}:{' '}
-          <strong>{resting.map((e) => `${e.lastName} ${e.firstName}`).join(', ')}</strong>
+          <strong>
+            {resting.map((e, index) => (
+              <span key={e.id}>
+                {index > 0 && ', '}
+                <CountryFlag />
+                {e.lastName} {e.firstName}
+              </span>
+            ))}
+          </strong>
         </p>
       )}
       <div className="pair-grid">

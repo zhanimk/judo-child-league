@@ -1,4 +1,5 @@
 'use client';
+import { ThemeSwitch } from '../../shared/theme/provider';
 import { useEffect, useState } from 'react';
 import { LiveBoard } from '../live/live-board';
 import { QueueView, type QueueItem } from '../tatamis/queue-view';
@@ -68,6 +69,7 @@ export function OperatorPanel({ tatamiId }: { tatamiId: string }) {
     <div className="platform">
       <div className="platform-content operator-content">
         <div className="form-actions">
+          <ThemeSwitch />
           <LanguageSwitch />
           {data && ['SUPER_ADMIN', 'ORGANIZER'].includes(data.role) && (
             <Link className="outline-link" href={`/tournaments/${data.tournamentId}/control`}>

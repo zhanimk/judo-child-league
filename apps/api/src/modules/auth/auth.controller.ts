@@ -17,10 +17,21 @@ import type { AuthRequest, CookieResponse, Principal } from './auth.types.js';
 import { ControlAccessDto, ControlAccessQuery, RevokeInvitationDto } from './access.dto.js';
 import { workRole } from './access-guards.js';
 import { RuntimeConfig } from '../../infrastructure/runtime-config.js';
-function cookie(res: CookieResponse, token: string, secure: boolean, logout = false) {
+function cookie(
+  res: CookieResponse,
+  token: string,
+  secure: boolean,
+  logout = false,
+  deviceToken?: string,
+) {
   res.setHeader(
     'Set-Cookie',
-    `judo_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${logout ? 0 : 28800}${secure ? '; Secure' : ''}`,
+    deviceToken !== undefined
+      ? [
+          `judo_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${logout ? 0 : 34560000}${secure ? '; Secure' : ''}`,
+          `judo_device=${deviceToken}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${logout ? 0 : 34560000}${secure ? '; Secure' : ''}`,
+        ]
+      : `judo_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${logout ? 0 : 28800}${secure ? '; Secure' : ''}`,
   );
   res.setHeader('Cache-Control', 'no-store');
 }
@@ -59,7 +70,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: CookieResponse,
   ) {
     await this.auth.logout(user);
-    cookie(res, '', this.config.cookieSecure, true);
+    cookie(res, '', this.config.cookieSecure, true, user.deviceTokenHash ? '' : undefined);
     return { ok: true };
   }
   @Get('tatamis/:id/invitations') @Header('Cache-Control', 'no-store') invites(
@@ -88,7 +99,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: CookieResponse,
   ) {
     const result = await this.auth.acceptFromAddress(dto.token, dto.name, req.ip);
-    cookie(res, result.token, this.config.cookieSecure);
+    cookie(res, result.token, this.config.cookieSecure, false, result.deviceToken);
     return { tatamiId: result.tatamiId, tournamentId: result.tournamentId };
   }
   @Get('tatamis/:id/control') @Header('Cache-Control', 'no-store') control(

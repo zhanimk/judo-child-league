@@ -1,4 +1,5 @@
 'use client';
+import { CountryFlag } from '../../shared/ui/country-flag';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { TatamiPlan } from '../tournaments/tatami-plan';
@@ -648,6 +649,7 @@ export function DrawPanel({
                               <tr key={e.id}>
                                 <td>{i + 1}</td>
                                 <td>
+                                  <CountryFlag />
                                   {e.lastName} {e.firstName}
                                 </td>
                                 <td>{e.club}</td>

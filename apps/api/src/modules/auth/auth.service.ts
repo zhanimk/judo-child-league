@@ -85,18 +85,40 @@ export class AuthService {
       where: { tokenHash: hash(token) },
       include: { user: true },
     });
-    if (!session || session.expiresAt <= new Date()) return null;
+    if (!session || (session.expiresAt !== null && session.expiresAt <= new Date())) return null;
+    if (session.expiresAt === null && !session.deviceTokenHash) return null;
+    let deviceTokenHash: string | undefined;
+    if (session.deviceTokenHash) {
+      const deviceToken = cookie
+        ?.split(';')
+        .map((part) => part.trim())
+        .find((part) => part.startsWith('judo_device='))
+        ?.slice(12);
+      if (!deviceToken || !/^[a-f0-9]{64}$/.test(deviceToken)) return null;
+      deviceTokenHash = hash(deviceToken);
+      if (deviceTokenHash !== session.deviceTokenHash) return null;
+    }
     if (session.invitationId) {
       const invite = await this.db.invitation.findUnique({ where: { id: session.invitationId } });
       if (
         !invite ||
         invite.revokedAt ||
-        invite.expiresAt <= new Date() ||
+        (invite.expiresAt !== null && invite.expiresAt <= new Date()) ||
         invite.tatamiId !== session.tatamiId
       )
         return null;
     }
+    if (session.invitationId && session.expiresAt === null) {
+      const mat = session.tatamiId
+        ? await this.db.tatami.findUnique({
+            where: { id: session.tatamiId },
+            include: { tournament: true },
+          })
+        : null;
+      if (!mat || mat.tournament.status === 'FINISHED' || mat.tournament.archivedAt) return null;
+    }
     return {
+      ...(deviceTokenHash ? { deviceTokenHash } : {}),
       id: session.user.id,
       name: session.user.name,
       role: session.user.role,

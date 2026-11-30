@@ -11,7 +11,12 @@ export function useTabDevice(enabled = true) {
     if (!initialized) {
       try {
         initialized = navigator.locks
-          ? acquireTabDevice(sessionStorage, navigator.locks, () => crypto.randomUUID())
+          ? acquireTabDevice(
+              sessionStorage,
+              navigator.locks,
+              () => crypto.randomUUID(),
+              localStorage,
+            )
           : Promise.reject(new Error('DEVICE_BROWSER_UNSUPPORTED'));
       } catch {
         initialized = Promise.reject(new Error('DEVICE_STORAGE_INVALID'));

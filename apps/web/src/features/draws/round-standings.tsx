@@ -1,4 +1,5 @@
 'use client';
+import { CountryFlag } from '../../shared/ui/country-flag';
 import { poolStandings, placements, drawProgress, type Draw } from '@judo/engine/draw';
 import type { Entry } from '../tournaments/types';
 import type { ResultContest } from '../live/results-table';
@@ -122,6 +123,7 @@ export function RoundStandings({
                   </td>
                   <td>
                     <strong>
+                      {e && <CountryFlag />}
                       {e?.lastName} {e?.firstName}
                     </strong>
                     {draw.withdrawnEntryIds?.includes(id) && (

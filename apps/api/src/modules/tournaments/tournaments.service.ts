@@ -567,6 +567,8 @@ export class TournamentsService {
       const previous = informationState(t.publicInformation);
       if (dto.action === 'PUBLISH' && !t.publishedAt)
         throw new ConflictException('Сначала опубликуйте турнир');
+      if (dto.action === 'PUBLISH' && (!content.description || !content.imageData))
+        throw new ConflictException('Добавьте описание соревнования и изображение положения');
       const state = {
         draft: content,
         published:
@@ -752,11 +754,10 @@ export class TournamentsService {
       return this.record(tx, id, dto, 'PUBLISH', user, result, 'protocol');
     });
   }
-  list(user: Principal) {
+  async list(user: Principal) {
     if (!['ORGANIZER', 'SUPER_ADMIN'].includes(user.role))
       throw new ForbiddenException('FORBIDDEN');
-    return this.db.tournament.findMany({
-      omit: { publicInformation: true },
+    const rows = await this.db.tournament.findMany({
       where: user.role === 'SUPER_ADMIN' ? {} : { ownerId: user.id },
       orderBy: { createdAt: 'desc' },
       include: {
@@ -765,11 +766,14 @@ export class TournamentsService {
         },
       },
     });
+    return rows.map(({ publicInformation, ...row }) => ({
+      ...row,
+      logoData: informationState(publicInformation).draft.logoData ?? '',
+    }));
   }
   async get(id: string, user: Principal) {
     await this.auth.owner(user, id);
     const t = await this.db.tournament.findUnique({
-      omit: { publicInformation: true },
       where: { id },
       include: {
         tatamis: { orderBy: { number: 'asc' } },
@@ -798,8 +802,10 @@ export class TournamentsService {
       },
     });
     if (!t) throw new NotFoundException('Турнир не найден');
+    const { publicInformation, ...summary } = t;
     return {
-      ...t,
+      ...summary,
+      logoData: informationState(publicInformation).draft.logoData ?? '',
       categories: t.categories.map((category) => ({
         ...category,
         entries: category.entries.map((entry) => ({

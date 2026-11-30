@@ -2,14 +2,14 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 export type Locale = 'ru' | 'kk';
 const Context = createContext<{ locale: Locale; setLocale: (v: Locale) => void }>({
-  locale: 'ru',
+  locale: 'kk',
   setLocale: () => {},
 });
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocale] = useState<Locale>('ru');
+  const [locale, setLocale] = useState<Locale>('kk');
   useEffect(() => {
     try {
-      if (localStorage.getItem('judo.locale') === 'kk') setLocale('kk');
+      if (localStorage.getItem('judo.locale') === 'ru') setLocale('ru');
     } catch {}
   }, []);
   useEffect(() => {

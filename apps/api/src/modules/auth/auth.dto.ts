@@ -1,4 +1,15 @@
-import { IsEmail, IsString, Length, IsInt, Min, Max, Matches, IsUUID } from 'class-validator';
+import {
+  IsEmail,
+  IsString,
+  Length,
+  IsInt,
+  Min,
+  Max,
+  Matches,
+  IsUUID,
+  IsOptional,
+  IsBoolean,
+} from 'class-validator';
 export class RegisterDto {
   @IsEmail() @Length(3, 200) email!: string;
   @IsString() @Length(2, 80) name!: string;
@@ -12,7 +23,8 @@ export class InviteDto {
   @IsUUID() id!: string;
   @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) expectedRevision!: number;
   @IsString() @Length(2, 80) label!: string;
-  @IsInt() @Min(1) @Max(48) hours!: number;
+  @IsOptional() @IsInt() @Min(1) @Max(48) hours?: number;
+  @IsOptional() @IsBoolean() untilTournamentEnd?: boolean;
   @Matches(/^[a-f0-9]{64}$/) token!: string;
 }
 export class AcceptDto {

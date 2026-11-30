@@ -1,4 +1,5 @@
 'use client';
+import { CountryFlag } from '../../shared/ui/country-flag';
 import { useState } from 'react';
 import Link from 'next/link';
 import type { PublicTournament } from './public-hub';
@@ -61,6 +62,7 @@ export function PublicParticipants({ tournament }: { tournament: PublicTournamen
         {filtered.slice(currentPage * 20, (currentPage + 1) * 20).map((e) => (
           <li key={e.id}>
             <h3>
+              <CountryFlag code />
               {e.lastName} {e.firstName}
             </h3>
             <p>{e.club}</p>

@@ -4,6 +4,7 @@ export type InformationContent = {
   address: string;
   mapUrl: string;
   imageData: string;
+  logoData?: string;
 };
 export type InformationState = {
   draft: InformationContent;
@@ -16,9 +17,10 @@ export const emptyInformation: InformationContent = {
   address: '',
   mapUrl: '',
   imageData: '',
+  logoData: '',
 };
 
-export async function readRegulationImage(file: File): Promise<string> {
+export async function readRegulationImage(file: File, logo = false): Promise<string> {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 20000000)
     throw new Error(
       'Выберите JPEG, PNG или WebP до 20 МБ / 20 МБ дейін JPEG, PNG немесе WebP таңдаңыз',
@@ -28,7 +30,10 @@ export async function readRegulationImage(file: File): Promise<string> {
     const image = new Image();
     image.src = url;
     await image.decode();
-    const scale = Math.min(1, 2400 / Math.max(image.naturalWidth, image.naturalHeight));
+    const scale = Math.min(
+      1,
+      (logo ? 640 : 2400) / Math.max(image.naturalWidth, image.naturalHeight),
+    );
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -39,7 +44,7 @@ export async function readRegulationImage(file: File): Promise<string> {
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
     for (const quality of [0.92, 0.85, 0.75, 0.65]) {
       const data = canvas.toDataURL('image/jpeg', quality);
-      if (data.length < 666000) return data;
+      if (data.length < (logo ? 133000 : 666000)) return data;
     }
     throw new Error('Изображение слишком большое. Выберите меньший файл / Кішірек файл таңдаңыз');
   } finally {

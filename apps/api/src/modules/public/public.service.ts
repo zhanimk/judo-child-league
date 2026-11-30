@@ -23,8 +23,8 @@ export class PublicService {
     if (!t) throw new NotFoundException('PUBLIC_TOURNAMENT_NOT_FOUND');
     return { information: informationState(t.publicInformation).published };
   }
-  list() {
-    return this.db.tournament.findMany({
+  async list() {
+    const rows = await this.db.tournament.findMany({
       where: { publishedAt: { not: null } },
       orderBy: { startDate: 'desc' },
       select: {
@@ -35,9 +35,14 @@ export class PublicService {
         startDate: true,
         endDate: true,
         tatamiCount: true,
+        publicInformation: true,
         _count: { select: { categories: true } },
       },
     });
+    return rows.map(({ publicInformation, ...row }) => ({
+      ...row,
+      logoData: informationState(publicInformation).published?.logoData ?? '',
+    }));
   }
   async get(id: string) {
     // Publication authorization, draw results, scoreboards and queues share one
@@ -54,6 +59,7 @@ export class PublicService {
             startDate: true,
             endDate: true,
             publishedAt: true,
+            publicInformation: true,
             tatamis: {
               orderBy: { number: 'asc' },
               select: { id: true, number: true, status: true },
@@ -98,8 +104,10 @@ export class PublicService {
           },
         });
         if (!t) throw new NotFoundException('PUBLIC_TOURNAMENT_NOT_FOUND');
+        const { publicInformation, ...summary } = t;
         return {
-          ...t,
+          ...summary,
+          logoData: informationState(publicInformation).published?.logoData ?? '',
           categories: t.categories.map((c) => ({
             ...c,
             draw:

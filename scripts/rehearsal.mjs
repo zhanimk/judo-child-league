@@ -114,6 +114,8 @@ try {
     'encrypted-backup-integration',
     'tournament-lifecycle-integration',
     'club-name-integration',
+    'tournament-branding-integration',
+    'tournament-device-access-integration',
   ]) {
     if (
       [

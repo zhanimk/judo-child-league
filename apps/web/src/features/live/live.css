@@ -452,3 +452,41 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* One readable tatami identity; the sporting board owns its active-match heading. */
+.live-board .live-screen-toolbar strong {
+  font-size: clamp(24px, 2.8vw, 44px);
+  line-height: 1.2;
+}
+.live-board .live-screen-toolbar button {
+  font-size: 16px;
+  min-height: 44px;
+}
+.live-board .live-connection {
+  font-size: clamp(16px, 1.5vw, 24px);
+  line-height: 1.5;
+}
+.live-board:not(.operator-live) .arena-header {
+  font-size: clamp(16px, 1.7vw, 30px);
+}
+.live-board:not(.operator-live) .arena-header > strong {
+  font-size: clamp(24px, 2.5vw, 44px);
+}
+.live-board:not(.operator-live) .broadcast-board .identity h2 {
+  font-size: clamp(24px, 3.5vw, 72px);
+}
+.live-board:not(.operator-live) .broadcast-board .identity h2 span {
+  font-size: 0.85em;
+}
+.live-board:not(.operator-live) .broadcast-board .identity p {
+  font-size: clamp(16px, 1.6vw, 28px);
+}
+.live-board:not(.operator-live) .broadcast-board .score > span {
+  font-size: clamp(14px, 1.5vw, 28px);
+}
+.live-board:not(.operator-live) .broadcast-board .score small {
+  font-size: clamp(12px, 1.2vw, 22px);
+}
+.live-board:not(.operator-live) .broadcast-board .country-side {
+  font-size: clamp(14px, 1.4vw, 22px);
+}

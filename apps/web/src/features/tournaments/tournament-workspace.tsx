@@ -1,4 +1,5 @@
 'use client';
+import { TournamentLogo } from '../../components/layout/tournament-logo';
 import { TournamentDetailsEditor } from './tournament-details-editor';
 import { DeleteEmptyCategory } from './delete-empty-category';
 import { TournamentInformationEditor } from './tournament-information-editor';
@@ -207,7 +208,10 @@ export function TournamentWorkspace({ id }: { id: string }) {
       </Link>
       <div className={styles.heading}>
         <div className={styles.details}>
-          <h1>{t.name}</h1>
+          <div className="tournament-identity">
+            <TournamentLogo name={t.name} src={t.logoData} large />
+            <h1>{t.name}</h1>
+          </div>
           <p className={styles.location}>
             {[
               t.city,
@@ -248,7 +252,7 @@ export function TournamentWorkspace({ id }: { id: string }) {
           ['categories', text('Категории', 'Санаттар')],
           ['entries', text('Участники', 'Қатысушылар')],
           ['draw', text('Жеребьёвка', 'Жеребе')],
-          ['tatamis', text('Татами', 'Татами')],
+          ['tatamis', text('Татами и доступ', 'Татами және рұқсат')],
           ['protocols', text('Протоколы', 'Хаттамалар')],
         ].map(([value, label]) => (
           <button

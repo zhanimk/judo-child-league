@@ -1,4 +1,6 @@
 'use client';
+import { TournamentLogo } from '../../components/layout/tournament-logo';
+import { ThemeSwitch } from '../../shared/theme/provider';
 import { PublicInformation } from './public-information';
 import { Brand } from '../../components/layout/brand';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -24,6 +26,7 @@ import '../../components/layout/platform.css';
 import './public.css';
 import './public-layout.css';
 type Summary = {
+  logoData?: string;
   id: string;
   name: string;
   city: string;
@@ -66,6 +69,7 @@ function Frame({ children }: { children: ReactNode }) {
         </nav>
         <div className="public-header-tools">
           <span className="public-viewer-label">{text('Для зрителей', 'Көрермендерге')}</span>
+          <ThemeSwitch />
           <LanguageSwitch />
         </div>
       </header>
@@ -117,6 +121,16 @@ export function PublicCatalog() {
     <Frame>
       <div className="public-hero">
         <div className="public-hero-copy">
+          <div className="public-country-emblem">
+            <span className="public-country-flag">
+              <img
+                src="/flags/kz.svg"
+                width={96}
+                height={48}
+                alt={text('Флаг Казахстана', 'Қазақстан туы')}
+              />
+            </span>
+          </div>
           <p className="kicker">JUDO CHILD LEAGUE · {text('СОРЕВНОВАНИЯ', 'ЖАРЫСТАР')}</p>
           <h1>
             {text('Каждая схватка —', 'Әр белдесу —')}
@@ -185,7 +199,10 @@ export function PublicCatalog() {
                   {t.tatamiCount} {text('татами', 'татами')}
                 </span>
               </div>
-              <h2>{t.name}</h2>
+              <div className="tournament-identity">
+                <TournamentLogo name={t.name} src={t.logoData} />
+                <h2>{t.name}</h2>
+              </div>
               <p>
                 <strong>{t.city}</strong>
                 <br />
@@ -297,7 +314,10 @@ export function PublicHub({ id, resultsOnly = false }: { id: string; resultsOnly
           <div className="public-hero compact">
             <div className="public-event-heading">
               <p className="public-event-eyebrow">JUDO CHILD LEAGUE</p>
-              <h1>{t.name}</h1>
+              <div className="tournament-identity">
+                <TournamentLogo name={t.name} src={t.logoData} large />
+                <h1>{t.name}</h1>
+              </div>
               <p>
                 {t.city} · {t.venue}
                 <span className="public-date">

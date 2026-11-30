@@ -7,6 +7,7 @@ export type InformationContent = {
   address: string;
   mapUrl: string;
   imageData: string;
+  logoData?: string;
 };
 export const emptyInformation: InformationContent = {
   description: '',
@@ -14,6 +15,7 @@ export const emptyInformation: InformationContent = {
   address: '',
   mapUrl: '',
   imageData: '',
+  logoData: '',
 };
 export function informationState(value: Prisma.JsonValue | null | undefined) {
   const state = value as {
@@ -26,10 +28,9 @@ export function informationContent(input: InformationContent): InformationConten
   const content = { ...input };
   // Only explicit content fields are stored; command metadata stays in receipts.
   const result = Object.fromEntries(
-    Object.keys(emptyInformation).map((key) => [
-      key,
-      content[key as keyof InformationContent].trim(),
-    ]),
+    Object.keys(emptyInformation)
+      .filter((key) => key !== 'logoData' || input.logoData !== undefined)
+      .map((key) => [key, (content[key as keyof InformationContent] ?? '').trim()]),
   ) as InformationContent;
   if (result.mapUrl) {
     try {
@@ -40,10 +41,10 @@ export function informationContent(input: InformationContent): InformationConten
       throw new BadRequestException('Укажите ссылку на карту с https:// или http://');
     }
   }
-  if (result.imageData) {
-    const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(
-      result.imageData,
-    );
+  for (const field of ['imageData', 'logoData'] as const) {
+    const data = result[field];
+    if (!data) continue;
+    const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(data);
     if (!match) throw new BadRequestException('Положение: разрешены только JPEG, PNG и WebP');
     const bytes = Buffer.from(match[2]!, 'base64');
     const valid =
@@ -52,8 +53,16 @@ export function informationContent(input: InformationContent): InformationConten
         : match[1] === 'png'
           ? bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
           : bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
-    if (!valid || bytes.length > 500000 || bytes.toString('base64') !== match[2])
-      throw new BadRequestException('Изображение повреждено или превышает 500 КБ');
+    if (
+      !valid ||
+      bytes.length > (field === 'logoData' ? 100000 : 500000) ||
+      bytes.toString('base64') !== match[2]
+    )
+      throw new BadRequestException(
+        field === 'logoData'
+          ? 'Логотип повреждён или превышает 100 КБ'
+          : 'Изображение повреждено или превышает 500 КБ',
+      );
   }
   return result;
 }

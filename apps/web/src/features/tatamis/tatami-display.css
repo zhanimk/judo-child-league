@@ -20,17 +20,17 @@
 }
 .tatami-display-heading h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: clamp(20px, 2vw, 34px);
 }
 .tatami-display-heading select {
   padding: 3px 8px;
   min-height: 28px;
-  font-size: 12px;
+  font-size: 16px;
 }
 .tatami-display > .error-box {
   margin: 0;
   padding: 6px;
-  font-size: 12px;
+  font-size: 16px;
 }
 .tatami-display .live-board {
   flex: 1;
@@ -43,7 +43,7 @@
 }
 .tatami-display .live-connection {
   padding: 0 4px 4px;
-  font-size: 11px;
+  font-size: 16px;
 }
 .tatami-display .broadcast-board {
   flex: 1;
@@ -54,10 +54,10 @@
 .tatami-display .broadcast-board .arena-header {
   padding: 6px 12px;
   gap: 8px;
-  font-size: clamp(10px, 1.2vw, 18px);
+  font-size: clamp(16px, 1.6vw, 28px);
 }
 .tatami-display .broadcast-board .arena-header > strong {
-  font-size: clamp(14px, 1.8vw, 26px);
+  font-size: clamp(24px, 2.6vw, 44px);
 }
 .tatami-display .broadcast-board .arena-body {
   flex: 1;
@@ -92,17 +92,17 @@
   font-size: clamp(18px, 2.5vw, 38px);
 }
 .tatami-display .broadcast-board .country-side {
-  font-size: clamp(7px, 1vw, 12px);
+  font-size: clamp(14px, 1.4vw, 22px);
 }
 .tatami-display .broadcast-board .identity {
   padding: 6px 10px;
 }
 .tatami-display .broadcast-board .identity h2 {
-  font-size: clamp(15px, min(3vw, 5dvh), 48px);
+  font-size: clamp(22px, min(3.6vw, 5dvh), 80px);
 }
 .tatami-display .broadcast-board .identity p {
   margin: 4px 0 0;
-  font-size: clamp(10px, 1.2vw, 18px);
+  font-size: clamp(16px, 1.6vw, 28px);
 }
 .tatami-display .broadcast-board .scores {
   display: grid;
@@ -116,15 +116,15 @@
   padding: 4px 1px;
 }
 .tatami-display .broadcast-board .score > span {
-  font-size: clamp(7px, 1.2vw, 18px);
+  font-size: clamp(14px, 1.5vw, 28px);
   letter-spacing: 0;
 }
 .tatami-display .broadcast-board .score strong {
-  font-size: clamp(30px, min(6.6vw, 12dvh), 130px);
+  font-size: clamp(48px, min(7.5vw, 13dvh), 240px);
   margin: 2px 0;
 }
 .tatami-display .broadcast-board .score small {
-  font-size: clamp(7px, 1vw, 14px);
+  font-size: clamp(12px, 1.2vw, 22px);
 }
 .tatami-display .broadcast-board .osaekomi,
 .tatami-display .broadcast-board .osaekomi.active {
@@ -139,7 +139,7 @@
 .tatami-display .broadcast-board .hold-thresholds {
   padding: 2px 8px;
   min-height: 0;
-  font-size: 9px;
+  font-size: 14px;
 }
 .tatami-display .broadcast-board .timer-zone {
   padding: 4px 12px;
@@ -147,21 +147,21 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 }
 .tatami-display .broadcast-board .timer {
-  font-size: clamp(48px, min(11vw, 18dvh), 200px);
+  font-size: clamp(64px, min(12vw, 19dvh), 320px);
   margin: 0;
 }
 .tatami-display .broadcast-board .timer-caption {
-  font-size: clamp(8px, 1vw, 14px);
+  font-size: clamp(14px, 1.3vw, 24px);
 }
 .tatami-display .broadcast-board .timer-category strong {
-  font-size: clamp(10px, 1.6vw, 24px);
+  font-size: clamp(18px, 2vw, 36px);
 }
 .tatami-display .broadcast-board .timer-category span {
   margin-top: 2px;
-  font-size: 10px;
+  font-size: 14px;
 }
 .tatami-display .broadcast-board .timer-zone > p {
-  font-size: clamp(9px, 1.2vw, 18px);
+  font-size: clamp(16px, 1.6vw, 28px);
   margin: 0;
 }
 .tatami-display .live-board .result {
@@ -175,7 +175,7 @@
 }
 .tatami-display .live-board .result p {
   margin: 2px 0;
-  font-size: 11px;
+  font-size: 16px;
 }
 @media (max-width: 480px) {
   .tatami-display .broadcast-board .arena-header > div:nth-child(2) {
@@ -183,5 +183,11 @@
   }
   .tatami-display .broadcast-board .identity {
     padding: 4px;
+  }
+}
+
+@media (max-height: 600px) {
+  .tatami-display {
+    height: 680px;
   }
 }

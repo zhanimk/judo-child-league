@@ -1,0 +1,228 @@
+.theme-switch {
+  width: auto;
+  max-width: 180px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--line, #d7dfeb);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink, #18243b);
+  background: var(--surface, #fff);
+}
+html[data-theme='dark'] {
+  color-scheme: dark;
+  background: #0d1522;
+}
+html[data-theme='light'] {
+  color-scheme: light;
+}
+html[data-theme='dark'] .platform,
+html[data-theme='dark'] .platform.public-site {
+  --ink: #e6edf8;
+  --muted: #a6b5cc;
+  --surface: #172437;
+  --line: #34455e;
+  color: var(--ink);
+  background: #0d1522;
+}
+html[data-theme='dark']
+  .platform
+  :is(
+    .panel,
+    .tournament-card,
+    .platform-top,
+    .public-header,
+    .public-footer,
+    .public-filters,
+    .public-hero.compact,
+    .protocol-artifact,
+    .roster-inline-editor,
+    .roster-club-rename,
+    .information-fact,
+    .information-poster,
+    .public-info-empty
+  ) {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: none;
+}
+html[data-theme='dark']
+  .platform
+  :is(h1, h2, h3, p, label, small, summary):not(.arena *, .broadcast-board *) {
+  color: inherit;
+}
+html[data-theme='dark']
+  .platform
+  :is(
+    .field-note,
+    .info-note,
+    .public-card-meta,
+    .public-viewer-label,
+    .public-event-eyebrow,
+    .public-tournament-card > p,
+    .card-date,
+    .platform-role,
+    .back-link,
+    .interface-help,
+    .roster-count,
+    .roster-browse-note,
+    .roster-lock-explanation,
+    .protocol-artifact-date,
+    .protocol-checksum
+  ) {
+  color: var(--muted);
+}
+html[data-theme='dark'] .platform :is(input, select, textarea):not(.arena *, .broadcast-board *) {
+  color: var(--ink);
+  background: #111d2e;
+  border-color: #425773;
+}
+html[data-theme='dark'] .platform input::placeholder,
+html[data-theme='dark'] .platform textarea::placeholder {
+  color: #9aaac2;
+}
+html[data-theme='dark']
+  .platform
+  :is(button, .outline-link, .information-link):not(.solid-button, .arena *, .broadcast-board *) {
+  background: #21324b;
+  color: #dce8fa;
+  border-color: #445a7b;
+}
+html[data-theme='dark'] .platform :is(.solid-button, .solid-link) {
+  color: #fff;
+  background: #315d94;
+  border-color: #5d81b0;
+}
+html[data-theme='dark'] .platform table th {
+  background: #1e3049;
+  color: #bdcce1;
+  border-color: var(--line);
+}
+html[data-theme='dark'] .platform table td {
+  border-color: var(--line);
+}
+html[data-theme='dark']
+  .platform
+  :is(
+    .roster-editing-row,
+    .roster-saved td.roster-inline-cell,
+    .roster-name-review > div,
+    .roster-count,
+    .roster-lock-explanation,
+    .public-card-meta > span,
+    .public-facts > span
+  ) {
+  background: #1d304b;
+  border-color: var(--line);
+}
+html[data-theme='dark'] .platform .tabs {
+  border-color: var(--line);
+}
+html[data-theme='dark'] .platform .tabs button {
+  color: #aebed5;
+  background: transparent;
+}
+html[data-theme='dark'] .platform .tabs button.active {
+  color: #fff;
+  border-bottom-color: #d7b66f;
+}
+html[data-theme='dark'] .platform :is(.error-box, .roster-errors) {
+  background: #41272e;
+  color: #ffd1d7;
+  border-color: #9b5969;
+}
+html[data-theme='dark'] .platform :is(.protocol-pending, .roster-pending, .protocol-archive) {
+  background: #3a3020;
+  color: #ffe1a3;
+  border-color: #947541;
+}
+html[data-theme='dark'] .public-site .public-main > .public-hero:not(.compact) {
+  background: #172c43;
+  border-color: #3c526c;
+  color: #e6edf8;
+}
+html[data-theme='dark'] .public-site .public-hero:not(.compact) :is(h1, .kicker) {
+  color: #e6edf8;
+}
+html[data-theme='dark'] .public-site .public-hero:not(.compact) h1 em {
+  color: #ddbf7c;
+}
+html[data-theme='dark'] .public-site .public-hero-description {
+  color: #b4c4da;
+}
+html[data-theme='dark'] .public-site .spectator-nav {
+  background: #18283d;
+  border-color: var(--line);
+}
+html[data-theme='dark'] .public-site .spectator-nav a {
+  color: #b8c9e0;
+}
+html[data-theme='dark'] .public-site .spectator-nav a[aria-current='page'] {
+  background: #304e73;
+  color: #fff;
+}
+html[data-theme='dark'] .public-site .public-facts b {
+  color: #e4eefc;
+}
+html[data-theme='dark'] .public-site .public-tournament-card:hover {
+  border-color: #96b8e1;
+}
+html[data-theme='dark'] .platform .tournament-identity :is(h1, h2, h3) {
+  color: var(--ink);
+}
+@media (max-width: 640px) {
+  .theme-switch {
+    max-width: 150px;
+  }
+}
+
+.platform-top {
+  height: auto;
+  min-height: 75px;
+  padding-block: 12px;
+}
+.platform-top > div,
+.login-brand-row {
+  flex-wrap: wrap;
+}
+.public-site .public-header-tools {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 600px) {
+  .platform.public-site .public-header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .platform.public-site .public-header-tools {
+    grid-row: 2;
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .platform.public-site .public-header-nav {
+    grid-row: 3;
+  }
+}
+
+html[data-theme='dark'] .public-site :is(.public-brand .jcl-brand-name, .public-header-nav a) {
+  color: #e6edf8;
+}
+html[data-theme='dark'] .public-site .public-art-caption {
+  color: #b8c8df;
+}
+.public-site .public-header-tools {
+  flex-wrap: nowrap;
+}
+.login-brand-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.login-brand-row > .jcl-brand {
+  grid-column: 1 / -1;
+}
+@media (max-width: 600px) {
+  .platform.public-site .public-header-tools {
+    flex-wrap: wrap;
+  }
+}

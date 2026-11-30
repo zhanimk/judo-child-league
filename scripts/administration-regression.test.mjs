@@ -468,7 +468,10 @@ test('information: draft stays private, publication freezes content, hide preser
     weighing: '16 октября 08:00, зал 2',
     address: 'Астана',
     mapUrl: 'https://2gis.kz/astana',
-    imageData: '',
+    imageData:
+      'data:image/png;base64,' + Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).toString('base64'),
+    logoData:
+      'data:image/png;base64,' + Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).toString('base64'),
   };
   const save = { ...h.command(), ...content, action: 'SAVE' };
   await h.service.saveInformation(tournamentId, save, owner);
@@ -637,4 +640,67 @@ test('empty category deletion rejects history, archived tournaments, stale revis
     await assert.rejects(h.service.deleteEmptyCategory(tournamentId, command, owner));
     assert.deepEqual(h.snapshot(), before);
   }
+});
+
+test('information publication requires a description and regulation while incomplete drafts remain saveable', async () => {
+  const h = harness();
+  h.mutate((s) => {
+    s.tournaments[0].publishedAt = new Date();
+  });
+  const imageData =
+    'data:image/png;base64,' + Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).toString('base64');
+  for (const fields of [
+    { description: '', imageData },
+    { description: 'Description', imageData: '' },
+  ]) {
+    const content = { ...fields, weighing: '', address: '', mapUrl: '' };
+    const before = h.snapshot();
+    await assert.rejects(
+      h.service.saveInformation(
+        tournamentId,
+        { ...h.command(), ...content, action: 'PUBLISH' },
+        owner,
+      ),
+      /описание соревнования и изображение положения/,
+    );
+    assert.deepEqual(h.snapshot(), before);
+    await h.service.saveInformation(
+      tournamentId,
+      { ...h.command(), ...content, action: 'SAVE' },
+      owner,
+    );
+    assert.equal(h.snapshot().tournaments[0].publicInformation.published, null);
+  }
+});
+
+test('logos accept only canonical raster images within their own limit; legacy information needs no logo', async () => {
+  const { informationContent, informationState } = await load(
+    'modules/tournaments/tournament-information.js',
+  );
+  const blank = { description: '', weighing: '', address: '', mapUrl: '', imageData: '' };
+  assert.deepEqual(informationContent(blank), blank);
+  assert.equal(informationState(null).draft.logoData, '');
+  const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const logoData = 'data:image/png;base64,' + png.toString('base64');
+  assert.equal(informationContent({ ...blank, logoData }).logoData, logoData);
+  assert.throws(() =>
+    informationContent({ ...blank, logoData: 'data:image/svg+xml;base64,PHN2Zz4=' }),
+  );
+  const oversized = Buffer.concat([png, Buffer.alloc(100000)]);
+  assert.throws(
+    () =>
+      informationContent({
+        ...blank,
+        logoData: 'data:image/png;base64,' + oversized.toString('base64'),
+      }),
+    /100 КБ/,
+  );
+  // A regulation may be larger than a logo without changing the original regulation limit.
+  assert.equal(
+    informationContent({
+      ...blank,
+      imageData: 'data:image/png;base64,' + oversized.toString('base64'),
+    }).imageData.length > 100000,
+    true,
+  );
 });

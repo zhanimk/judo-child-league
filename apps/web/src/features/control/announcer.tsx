@@ -1,4 +1,5 @@
 'use client';
+import { CountryFlag } from '../../shared/ui/country-flag';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useLanguage } from '../../shared/i18n/provider';
@@ -70,6 +71,7 @@ export function Announcer({ tournamentId }: { tournamentId: string }) {
                     : text('Синее кимоно', 'Көк кимоно')}
                 </span>
                 <strong>
+                  {value[side] && <CountryFlag />}
                   {value[side] ? `${value[side]!.lastName} ${value[side]!.firstName}` : '—'}
                 </strong>
                 <small>{value[side]?.club}</small>

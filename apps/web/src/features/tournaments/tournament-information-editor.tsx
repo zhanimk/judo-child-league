@@ -1,4 +1,5 @@
 'use client';
+import { TournamentLogo } from '../../components/layout/tournament-logo';
 import { useEffect, useRef, useState } from 'react';
 import { request } from './api';
 import {
@@ -68,6 +69,15 @@ export function TournamentInformationEditor({
     setDirty(true);
   }
   async function save(action: string) {
+    if (action === 'PUBLISH' && (!content.description.trim() || !content.imageData)) {
+      setError(
+        text(
+          'Добавьте описание соревнования и изображение положения.',
+          'Жарыс сипаттамасы мен ереже суретін қосыңыз.',
+        ),
+      );
+      return;
+    }
     setSaving(true);
     try {
       await onSave({ ...content, action, expectedRevision: baseRevision.current });
@@ -78,7 +88,7 @@ export function TournamentInformationEditor({
   const disabled = blocked || imageBusy || saving || !loaded;
   return (
     <section className="panel information-panel">
-      <h2>{text('Описание турнира', 'Турнир сипаттамасы')}</h2>
+      <h2>{text('Оформление и информация турнира', 'Турнир көрінісі мен ақпараты')}</h2>
       <p>
         {text(
           'Зрители видят только опубликованную версию.',
@@ -102,8 +112,45 @@ export function TournamentInformationEditor({
         <p role="status">{text('Загрузка…', 'Жүктелуде…')}</p>
       ) : (
         <div className="information-editor">
+          <div className="tournament-logo-editor">
+            <TournamentLogo name={text('Турнир', 'Турнир')} src={content.logoData} large />
+            <div>
+              <label>
+                {text('Логотип этого турнира', 'Осы турнирдің логотипі')}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={disabled}
+                  onChange={async (event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    setImageBusy(true);
+                    setError('');
+                    try {
+                      change('logoData', await readRegulationImage(file, true));
+                    } catch (error) {
+                      setError((error as Error).message);
+                    } finally {
+                      setImageBusy(false);
+                    }
+                  }}
+                />
+              </label>
+              <p className="field-note">
+                {text(
+                  'Появится в карточке турнира. Для зрителей — после публикации информации.',
+                  'Турнир карточкасында көрсетіледі. Көрермендер үшін — ақпарат жарияланғаннан кейін.',
+                )}
+              </p>
+              {content.logoData && (
+                <button disabled={disabled} onClick={() => change('logoData', '')}>
+                  {text('Убрать логотип', 'Логотипті алып тастау')}
+                </button>
+              )}
+            </div>
+          </div>
           <label>
-            {text('Информация по регламенту', 'Регламент бойынша ақпарат')}
+            {text('Описание соревнования *', 'Жарыс сипаттамасы *')}
             <textarea
               maxLength={5000}
               disabled={disabled}
@@ -134,10 +181,7 @@ export function TournamentInformationEditor({
             />
           </label>
           <label>
-            {text(
-              'Ссылка на карту (2ГИС, Яндекс, Google Maps)',
-              'Карта сілтемесі (2ГИС, Яндекс, Google Maps)',
-            )}
+            {text('Ссылка на карту (необязательно)', 'Карта сілтемесі (міндетті емес)')}
             <input
               type="url"
               maxLength={2000}
@@ -148,7 +192,10 @@ export function TournamentInformationEditor({
             />
           </label>
           <label>
-            {text('Изображение положения (JPEG, PNG, WebP)', 'Ереже суреті (JPEG, PNG, WebP)')}
+            {text(
+              'Положение соревнования * (JPEG, PNG, WebP)',
+              'Жарыс ережесі * (JPEG, PNG, WebP)',
+            )}
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -179,7 +226,7 @@ export function TournamentInformationEditor({
               {text('Убрать изображение из черновика', 'Жобадан суретті алып тастау')}
             </button>
           )}
-          <details open>
+          <details>
             <summary>{text('Предпросмотр', 'Алдын ала қарау')}</summary>
             <InformationView content={content} />
           </details>

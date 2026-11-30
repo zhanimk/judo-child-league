@@ -46,6 +46,7 @@ export class TournamentInformationDto extends AdministrationCommandDto {
   @IsString() @Length(0, 500) address!: string;
   @IsString() @Length(0, 2000) mapUrl!: string;
   @IsString() @Length(0, 700000) imageData!: string;
+  @IsOptional() @IsString() @Length(0, 140000) logoData?: string;
 }
 
 export class TournamentDetailsDto extends AdministrationCommandDto {

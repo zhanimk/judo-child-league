@@ -358,9 +358,11 @@ export function LiveBoard({
     >
       <div className="live-screen-toolbar">
         <div>
-          <strong>
-            {text('Татами', 'Татами')} {effectiveView?.number ?? '—'}
-          </strong>
+          {!effectiveView?.currentMatch && (
+            <strong>
+              {text('Татами', 'Татами')} {effectiveView?.number ?? '—'}
+            </strong>
+          )}
           {operator && (
             <span>
               {text('Осталось', 'Қалды')}: <b>{effectiveView?.remainingMatches ?? '—'}</b>

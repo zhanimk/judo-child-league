@@ -163,13 +163,14 @@ model User {
  athletes Athlete[]
 }
 model Session {
+ deviceTokenHash String?
  id String @id @default(uuid())
  tokenHash String @unique
  userId String
  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
  tatamiId String?
  invitationId String?
- expiresAt DateTime
+ expiresAt DateTime?
  createdAt DateTime @default(now())
  @@index([userId])
 }
@@ -179,7 +180,7 @@ model Invitation {
  tatami Tatami @relation(fields:[tatamiId],references:[id],onDelete:Cascade)
  tokenHash String @unique
  label String
- expiresAt DateTime
+ expiresAt DateTime?
  usedAt DateTime?
  revokedAt DateTime?
  createdAt DateTime @default(now())

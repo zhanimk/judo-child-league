@@ -1,4 +1,5 @@
 'use client';
+import { CountryFlag } from '../../shared/ui/country-flag';
 import type { Entry } from '../tournaments/types';
 import { useLanguage } from '../../shared/i18n/provider';
 import './match-list.css';
@@ -40,7 +41,10 @@ export function ResultPlaces({
               <span className="medal-number">{place}</span>
               <div>
                 <small>{text('МЕСТО', 'ОРЫН')}</small>
-                <strong>{e ? `${e.lastName} ${e.firstName}` : '—'}</strong>
+                <strong>
+                  {e && <CountryFlag />}
+                  {e ? `${e.lastName} ${e.firstName}` : '—'}
+                </strong>
                 {e?.club && <p>{e.club}</p>}
               </div>
             </article>
@@ -57,6 +61,7 @@ export function ResultPlaces({
                 const e = entries.find((e) => e.id === p.entryId);
                 return (
                   <li key={p.entryId} value={p.place}>
+                    {e && <CountryFlag />}
                     {e?.lastName} {e?.firstName} <span>· {e?.club}</span>
                   </li>
                 );

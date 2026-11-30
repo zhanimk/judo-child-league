@@ -1,4 +1,5 @@
 'use client';
+import { ThemeSwitch } from '../../shared/theme/provider';
 import { Brand } from '../../components/layout/brand';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -36,6 +37,7 @@ export function LoginForm() {
       <form className="panel form-panel" style={{ width: '100%', maxWidth: 460 }} onSubmit={submit}>
         <div className="login-brand-row">
           <Brand />
+          <ThemeSwitch />
           <LanguageSwitch />
         </div>
         <h1>{text('Вход в систему', 'Жүйеге кіру')}</h1>

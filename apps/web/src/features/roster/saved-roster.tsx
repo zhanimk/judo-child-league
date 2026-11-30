@@ -1,4 +1,5 @@
 'use client';
+import { CountryFlag } from '../../shared/ui/country-flag';
 
 import Link from 'next/link';
 import { Fragment, useState, type ReactNode } from 'react';
@@ -192,6 +193,7 @@ export function SavedRoster({
                       >
                         <td>
                           <strong>
+                            <CountryFlag />
                             {entry.lastName} {entry.firstName}
                           </strong>
                           <div className="roster-row-actions">

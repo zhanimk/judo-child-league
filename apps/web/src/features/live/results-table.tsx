@@ -1,4 +1,5 @@
 'use client';
+import { CountryFlag } from '../../shared/ui/country-flag';
 import { resultReasonLabel } from './labels';
 import type { MatchState } from '@judo/engine/match';
 import { scoreboardScores } from '@judo/engine/match';
@@ -52,7 +53,14 @@ export function ResultsTable({
   if (!rows.length) return null;
   const name = (id?: string | null) => {
     const e = entries.find((e) => e.id === id);
-    return e ? `${e.lastName} ${e.firstName}` : '—';
+    return e ? (
+      <>
+        <CountryFlag />
+        {e.lastName} {e.firstName}
+      </>
+    ) : (
+      '—'
+    );
   };
   return (
     <section className="results-table">

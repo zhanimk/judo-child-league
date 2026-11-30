@@ -1,8 +1,8 @@
 'use client';
+import { ThemeSwitch } from '../../shared/theme/provider';
 import { useLanguage, LanguageSwitch } from '../../shared/i18n/provider';
 import { AuthGate } from '../../features/auth/auth-gate';
 import { logoutSession } from '../../features/auth/logout';
-import { request } from '../../features/tournaments/api';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Brand } from './brand';
@@ -11,7 +11,6 @@ import type { ReactNode } from 'react';
 import './platform.css';
 export function PlatformShell({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const [admin, setAdmin] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [logoutError, setLogoutError] = useState(false),
     [loggingOut, setLoggingOut] = useState(false);
@@ -35,11 +34,6 @@ export function PlatformShell({ children }: { children: ReactNode }) {
     }
     if (!open) menuToggle.current?.focus();
   }
-  useEffect(() => {
-    request<{ role: string }>('/auth/me')
-      .then((u) => setAdmin(u.role === 'SUPER_ADMIN'))
-      .catch(() => {});
-  }, []);
   const { text } = useLanguage();
   return (
     <AuthGate>
@@ -64,33 +58,29 @@ export function PlatformShell({ children }: { children: ReactNode }) {
           >
             ×
           </button>
-          <Link className="platform-logo" href="/" aria-label="Judo Child League">
+          <Link className="platform-logo" href="/tournaments" aria-label="Judo Child League">
             <Brand />
           </Link>
           <p className="nav-label">{text('РАБОЧЕЕ ПРОСТРАНСТВО', 'ЖҰМЫС КЕҢІСТІГІ')}</p>
           <nav aria-label={text('Основная навигация', 'Негізгі навигация')}>
-            {[{ href: '/tournaments', label: text('Соревнования', 'Жарыстар'), icon: '▦' }].map(
-              (item) => (
-                <Link
-                  key={item.href}
-                  className={
-                    path === item.href ||
-                    (item.href === '/tournaments' && path.startsWith('/tournaments/'))
-                      ? 'selected'
-                      : ''
-                  }
-                  href={item.href}
-                >
-                  <span>{item.icon}</span>
-                  {item.label}
-                </Link>
-              ),
-            )}
-            {admin && (
-              <Link href="/admin/users" className={path === '/admin/users' ? 'selected' : ''}>
-                {text('Пользователи', 'Пайдаланушылар')}
+            {[
+              { href: '/tournaments', label: text('Соревнования', 'Жарыстар'), icon: '▦' },
+              { href: '/settings', label: text('Настройки', 'Баптаулар'), icon: '⚙' },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                className={
+                  path === item.href ||
+                  (item.href === '/tournaments' && path.startsWith('/tournaments/'))
+                    ? 'selected'
+                    : ''
+                }
+                href={item.href}
+              >
+                <span>{item.icon}</span>
+                {item.label}
               </Link>
-            )}
+            ))}
           </nav>
           <div className="sidebar-bottom">
             <span className="local-dot" />
@@ -141,6 +131,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
               <span className="platform-role">{text('Администратор', 'Әкімші')}</span>
             </div>
             <div>
+              <ThemeSwitch />
               <LanguageSwitch />
 
               <button

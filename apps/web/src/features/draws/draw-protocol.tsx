@@ -1,4 +1,5 @@
 'use client';
+import { CountryFlag } from '../../shared/ui/country-flag';
 import { ResultsTable, type ResultContest } from '../live/results-table';
 import { subscribeTournament } from '../../shared/live/subscribe';
 import { pollSnapshots } from '../../shared/live/snapshot-poller';
@@ -159,6 +160,7 @@ function ProtocolContent({ tournamentId }: { tournamentId: string }) {
                         <tr key={e.id}>
                           <td>{i + 1}</td>
                           <td>
+                            <CountryFlag />
                             {e.lastName} {e.firstName}
                           </td>
                           <td>{e.birthYear}</td>
@@ -205,6 +207,7 @@ function ProtocolContent({ tournamentId }: { tournamentId: string }) {
                                   <tr key={place.entryId}>
                                     <td>{place.place}</td>
                                     <td>
+                                      {entry && <CountryFlag />}
                                       {entry
                                         ? `${entry.lastName} ${entry.firstName}`
                                         : text('Нет данных', 'Дерек жоқ')}

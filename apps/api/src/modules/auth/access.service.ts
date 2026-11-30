@@ -117,6 +117,7 @@ export class AccessService {
               role: holder.user.role,
               tatamiId: holder.tatamiId,
               sessionId: holder.id,
+              ...(holder.deviceTokenHash ? { deviceTokenHash: holder.deviceTokenHash } : {}),
             },
             { tournamentId: tatami.tournamentId, tatamiId: tatami.id, lockSession: false },
           );
@@ -311,11 +312,18 @@ export class AccessService {
 
   async invite(user: Principal, tatamiId: string, dto: InviteDto) {
     if (!dto.label.trim()) throw new BadRequestException('INVALID_NAME');
+    if (
+      dto.untilTournamentEnd !== true &&
+      (!Number.isInteger(dto.hours) || dto.hours! < 1 || dto.hours! > 48)
+    )
+      throw new BadRequestException('INVALID_INVITATION_DURATION');
+    if (dto.untilTournamentEnd === true && dto.hours !== undefined)
+      throw new BadRequestException('INVALID_INVITATION_DURATION');
     const normalized = json({
       id: dto.id,
       expectedRevision: dto.expectedRevision,
       label: dto.label,
-      hours: dto.hours,
+      ...(dto.untilTournamentEnd === true ? { untilTournamentEnd: true } : { hours: dto.hours }),
       tokenHash: hash(dto.token),
     });
     return this.db.$transaction(async (tx) => {
@@ -324,6 +332,21 @@ export class AccessService {
       if (saved) return { ...(saved as object), token: dto.token };
       if (mat.accessRevision !== dto.expectedRevision)
         throw new ConflictException('ACCESS_VERSION_CONFLICT');
+      if (dto.untilTournamentEnd === true) {
+        const tournament = await tx.tournament.findUniqueOrThrow({
+          where: { id: mat.tournamentId },
+        });
+        if (tournament.status === 'FINISHED' || tournament.archivedAt)
+          throw new ConflictException('TOURNAMENT_ACCESS_CLOSED');
+        const existing = await tx.invitation.findFirst({
+          where: {
+            tatamiId,
+            revokedAt: null,
+            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+          },
+        });
+        if (existing) throw new ConflictException('TATAMI_ACCESS_EXISTS');
+      }
       let invitation: Invitation;
       try {
         invitation = await tx.invitation.create({
@@ -331,7 +354,8 @@ export class AccessService {
             tatamiId,
             label: dto.label.trim(),
             tokenHash: hash(dto.token),
-            expiresAt: new Date(Date.now() + dto.hours * 3600000),
+            expiresAt:
+              dto.untilTournamentEnd === true ? null : new Date(Date.now() + dto.hours! * 3600000),
           },
         });
       } catch (error) {
@@ -345,7 +369,7 @@ export class AccessService {
       });
       const response = {
         id: invitation.id,
-        expiresAt: invitation.expiresAt.toISOString(),
+        expiresAt: invitation.expiresAt?.toISOString() ?? null,
         revision: updated.accessRevision,
       };
       await this.save(tx, mat, user, 'INVITE', dto.id, normalized, response, {
@@ -372,6 +396,19 @@ export class AccessService {
         throw new ConflictException('ACCESS_VERSION_CONFLICT');
       const invitation = await tx.invitation.findUniqueOrThrow({ where: { id: invitationId } });
       if (invitation.revokedAt) throw new ConflictException('INVITATION_REVOKED');
+      if (invitation.expiresAt === null) {
+        const offline = await tx.contest.findFirst({
+          where: {
+            tatamiId: mat.id,
+            OR: [
+              { offlineSessionId: { not: null } },
+              { offlineActorId: { not: null } },
+              { offlineControlGeneration: { not: null } },
+            ],
+          },
+        });
+        if (offline) throw new ConflictException('OFFLINE_OWNED');
+      }
       const sessions = await tx.session.findMany({ where: { invitationId }, select: { id: true } });
       const held =
         !!mat.controllerSessionId &&
@@ -390,6 +427,14 @@ export class AccessService {
         data: {
           accessRevision: { increment: 1 },
           ...(held ? { controlGeneration: { increment: 1 } } : {}),
+          ...(held && invitation.expiresAt === null
+            ? {
+                controllerSessionId: null,
+                controllerActorId: null,
+                controllerDeviceId: null,
+                controlledAt: null,
+              }
+            : {}),
         },
       });
       const response = {
@@ -420,18 +465,34 @@ export class AccessService {
       await tx.$queryRaw`SELECT id FROM "Tatami" WHERE "tournamentId"=${found.tatami.tournamentId} ORDER BY id FOR UPDATE`;
       const now = new Date();
       const invite = await tx.invitation.findUniqueOrThrow({ where: { id: found.id } });
-      if (invite.usedAt || invite.revokedAt || invite.expiresAt <= now)
+      if (
+        invite.usedAt ||
+        invite.revokedAt ||
+        (invite.expiresAt !== null && invite.expiresAt <= now)
+      )
         throw new UnauthorizedException('INVALID_INVITATION');
+      if (invite.expiresAt === null) {
+        const tournament = await tx.tournament.findUniqueOrThrow({
+          where: { id: found.tatami.tournamentId },
+        });
+        if (tournament.status === 'FINISHED' || tournament.archivedAt)
+          throw new UnauthorizedException('INVALID_INVITATION');
+      }
       await tx.invitation.update({ where: { id: invite.id }, data: { usedAt: now } });
       const user = await tx.user.create({ data: { name: name.trim(), role: 'OPERATOR' } });
       const sessionToken = randomBytes(32).toString('hex');
+      const deviceToken = invite.expiresAt === null ? randomBytes(32).toString('hex') : undefined;
       await tx.session.create({
         data: {
           userId: user.id,
           tokenHash: hash(sessionToken),
           tatamiId: invite.tatamiId,
           invitationId: invite.id,
-          expiresAt: new Date(Math.min(now.getTime() + 8 * 3600000, invite.expiresAt.getTime())),
+          expiresAt:
+            invite.expiresAt === null
+              ? null
+              : new Date(Math.min(now.getTime() + 8 * 3600000, invite.expiresAt.getTime())),
+          ...(deviceToken ? { deviceTokenHash: hash(deviceToken) } : {}),
         },
       });
       const updated = await tx.tatami.update({
@@ -458,6 +519,7 @@ export class AccessService {
       });
       return {
         token: sessionToken,
+        ...(deviceToken ? { deviceToken } : {}),
         tournamentId: found.tatami.tournamentId,
         tatamiId: invite.tatamiId,
       };

@@ -12,8 +12,10 @@ export async function acquireTabDevice(
   storage: DeviceStorage,
   locks: DeviceLocks,
   randomId: () => string,
+  durableStorage?: DeviceStorage,
 ): Promise<{ id: string; duplicated: boolean }> {
-  let id = storage.getItem(deviceKey) ?? randomId();
+  const browserId = durableStorage?.getItem('judo.browser-device.v1');
+  let id = storage.getItem(deviceKey) ?? browserId ?? randomId();
   if (!uuid.test(id)) throw new Error('DEVICE_STORAGE_INVALID');
   let duplicated = false;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -27,7 +29,11 @@ export async function acquireTabDevice(
         })
         .catch(reject);
     });
-    if (acquired) return { id, duplicated };
+    if (acquired) {
+      if (!duplicated && (!browserId || browserId === id))
+        durableStorage?.setItem('judo.browser-device.v1', id);
+      return { id, duplicated };
+    }
     duplicated = true;
     id = randomId();
   }

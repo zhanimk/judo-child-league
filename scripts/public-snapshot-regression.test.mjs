@@ -296,3 +296,34 @@ test('public information returns only the released version and requires tourname
   row = null;
   await assert.rejects(service.information(tournamentId), (error) => error.getStatus() === 404);
 });
+
+test('catalog includes only published tournament logos and never draft descriptions or regulation bytes', async () => {
+  const rows = [
+    {
+      id: 'a',
+      name: 'Private logo',
+      publicInformation: {
+        draft: { logoData: 'DRAFT', description: 'SECRET', imageData: 'PRIVATE' },
+        published: null,
+      },
+    },
+    {
+      id: 'b',
+      name: 'Released logo',
+      publicInformation: {
+        draft: { logoData: 'NEXT' },
+        published: { logoData: 'RELEASED', description: 'Public text' },
+      },
+    },
+    { id: 'c', name: 'Legacy', publicInformation: null },
+  ];
+  const service = new PublicService(
+    { tournament: { findMany: async () => structuredClone(rows) } },
+    {},
+  );
+  assert.deepEqual(await service.list(), [
+    { id: 'a', name: 'Private logo', logoData: '' },
+    { id: 'b', name: 'Released logo', logoData: 'RELEASED' },
+    { id: 'c', name: 'Legacy', logoData: '' },
+  ]);
+});

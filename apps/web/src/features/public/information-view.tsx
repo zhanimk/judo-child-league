@@ -54,7 +54,7 @@ export function InformationView({ content }: { content: InformationContent }) {
       >
         {sections.length > 0 && (
           <article className="information-program">
-            <h2>{text('Программа и регламент', 'Бағдарлама және регламент')}</h2>
+            <h2>{text('Описание соревнования', 'Жарыс сипаттамасы')}</h2>
             {sections.map((section, index) => {
               const [first, ...body] = section.split('\n');
               return /^\d+[.)]\s/.test(first!) ? (
@@ -72,7 +72,7 @@ export function InformationView({ content }: { content: InformationContent }) {
         )}
         {content.imageData && (
           <aside className="information-poster">
-            <h2>{text('Афиша турнира', 'Турнир афишасы')}</h2>
+            <h2>{text('Положение соревнования', 'Жарыс ережесі')}</h2>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               className="information-image"
@@ -83,7 +83,7 @@ export function InformationView({ content }: { content: InformationContent }) {
               )}
             />
             <a className="information-link" href={content.imageData} download="regulation.jpg">
-              {text('Скачать афишу', 'Афишаны жүктеу')}
+              {text('Скачать положение', 'Ережені жүктеу')}
             </a>
           </aside>
         )}

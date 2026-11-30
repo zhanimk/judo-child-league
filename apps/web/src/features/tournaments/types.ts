@@ -32,6 +32,7 @@ export type Category = {
   _count?: { entries: number };
 };
 export type Tournament = {
+  logoData?: string;
   archivedAt?: string | null;
   administrationRevision: number;
   rulesSnapshot?: {

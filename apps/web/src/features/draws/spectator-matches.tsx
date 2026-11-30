@@ -1,4 +1,5 @@
 'use client';
+import { CountryFlag } from '../../shared/ui/country-flag';
 import type { Draw } from '@judo/engine/draw';
 import type { Entry } from '../tournaments/types';
 import { ScoreSummary, type ResultContest } from '../live/results-table';
@@ -32,7 +33,12 @@ export function SpectatorMatches({
     return white && blue ? [{ match, contest, white, blue }] : [];
   });
   const rounds = [...new Set(rows.map((row) => row.match.round))].sort((a, b) => a - b);
-  const name = (entry: Entry) => `${entry.lastName} ${entry.firstName}`;
+  const name = (entry: Entry) => (
+    <>
+      <CountryFlag />
+      {entry.lastName} {entry.firstName}
+    </>
+  );
   if (!rows.length) return null;
   return (
     <div className="spectator-match-list">

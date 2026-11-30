@@ -467,3 +467,113 @@
     grid-row: 2;
   }
 }
+
+/* Hall-friendly text sizes and a clear Kazakhstan origin mark. */
+.platform.public-site {
+  font-size: 17px;
+}
+.public-site .public-viewer-label,
+.public-site .public-card-meta,
+.public-site .public-header-nav a,
+.public-site .public-facts > span,
+.public-site .spectator-nav a,
+.public-site .public-filters label {
+  font-size: 16px;
+}
+.public-site .public-tournament-card h2 {
+  font-size: clamp(23px, 2.4vw, 32px);
+}
+.public-site .spectator-participants h3 {
+  font-size: clamp(20px, 2vw, 26px);
+}
+.public-site .spectator-participants p,
+.public-site .spectator-pair strong {
+  font-size: 18px;
+}
+.public-site .field-note {
+  font-size: 16px;
+}
+.public-site :is(input, select, button) {
+  font-size: 16px;
+}
+.public-site table td {
+  font-size: 16px;
+}
+.public-site table th {
+  font-size: 14px;
+}
+/* A quiet flag animation introduces the public page without a provenance slogan. */
+.public-country-emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 14px;
+  margin-bottom: 24px;
+  border-radius: 14px;
+  background: #e2f2f3;
+  border: 1px solid #8bc9ce;
+  box-shadow: 0 6px 24px #0a839b14;
+  perspective: 400px;
+}
+.public-country-flag {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  border-radius: 3px;
+  transform-origin: left center;
+  animation: public-flag-wave 6s ease-in-out infinite;
+}
+.public-country-flag img {
+  display: block;
+  width: 96px;
+  height: 48px;
+}
+.public-country-flag::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 15%,
+    #ffffff38 40%,
+    #004c6720 60%,
+    transparent 85%
+  );
+  background-size: 220% 100%;
+  animation: public-flag-light 6s ease-in-out infinite;
+}
+@keyframes public-flag-wave {
+  0%,
+  100% {
+    transform: rotateY(-6deg) skewY(-1deg);
+  }
+  50% {
+    transform: rotateY(7deg) skewY(1deg);
+  }
+}
+@keyframes public-flag-light {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+html[data-theme='dark'] .public-country-emblem {
+  background: #153943;
+  border-color: #357986;
+}
+@media (prefers-reduced-motion: reduce) {
+  .public-country-flag,
+  .public-country-flag::after {
+    animation: none;
+    transform: none;
+  }
+}
+@media (max-width: 600px) {
+  .public-site .public-hero:not(.compact) .kicker {
+    font-size: 14px;
+    letter-spacing: 0.6px;
+  }
+}

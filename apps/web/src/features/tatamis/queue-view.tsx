@@ -1,4 +1,5 @@
 'use client';
+import { CountryFlag } from '../../shared/ui/country-flag';
 import { useState } from 'react';
 import { useLanguage } from '../../shared/i18n/provider';
 export type QueueItem = {
@@ -44,10 +45,12 @@ export function QueueView({ items }: { items: QueueItem[] }) {
                   </td>
                   <td>{m.category}</td>
                   <td>
+                    {m.white && <CountryFlag />}
                     {m.white?.lastName} {m.white?.firstName}
                     <small>{m.white?.club}</small>
                   </td>
                   <td>
+                    {m.blue && <CountryFlag />}
                     {m.blue?.lastName} {m.blue?.firstName}
                     <small>{m.blue?.club}</small>
                   </td>

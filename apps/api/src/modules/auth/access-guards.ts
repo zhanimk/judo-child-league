@@ -38,7 +38,9 @@ export async function assertSessionIdentity(
     session.userId !== user.id ||
     session.user.id !== user.id ||
     session.user.role !== user.role ||
-    session.expiresAt <= at
+    (session.expiresAt !== null && session.expiresAt <= at) ||
+    (!!session.deviceTokenHash && session.deviceTokenHash !== user.deviceTokenHash) ||
+    (session.expiresAt === null && !session.deviceTokenHash)
   )
     throw new UnauthorizedException('AUTH_REQUIRED');
   if (session.invitationId) {
@@ -46,9 +48,19 @@ export async function assertSessionIdentity(
     if (
       !invitation ||
       invitation.revokedAt ||
-      invitation.expiresAt <= at ||
+      (invitation.expiresAt !== null && invitation.expiresAt <= at) ||
       invitation.tatamiId !== session.tatamiId
     )
+      throw new UnauthorizedException('AUTH_REQUIRED');
+  }
+  if (session.invitationId && session.expiresAt === null) {
+    const mat = session.tatamiId
+      ? await tx.tatami.findUnique({
+          where: { id: session.tatamiId },
+          include: { tournament: true },
+        })
+      : null;
+    if (!mat || mat.tournament.status === 'FINISHED' || mat.tournament.archivedAt)
       throw new UnauthorizedException('AUTH_REQUIRED');
   }
   return session;

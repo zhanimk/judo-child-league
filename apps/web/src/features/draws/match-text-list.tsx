@@ -1,4 +1,5 @@
 'use client';
+import { CountryFlag } from '../../shared/ui/country-flag';
 import type { ComponentProps } from 'react';
 import type { Slot } from '@judo/engine/draw';
 import type { TournamentBracket } from './tournament-bracket';
@@ -12,9 +13,23 @@ export function MatchTextList({ draw, entries, contests }: Props) {
   const { text, locale } = useLanguage();
   const names = new Map(entries.map((entry) => [entry.id, `${entry.lastName} ${entry.firstName}`]));
   const results = new Map(contests.map((contest) => [contest.key, contest]));
-  function name(slot: Slot, resolved?: string | null): string {
-    if (resolved) return names.get(resolved) ?? text('Участник', 'Қатысушы');
-    if ('entryId' in slot) return names.get(slot.entryId) ?? text('Участник', 'Қатысушы');
+  function name(slot: Slot, resolved?: string | null) {
+    if (resolved && names.has(resolved))
+      return (
+        <>
+          <CountryFlag />
+          {names.get(resolved)}
+        </>
+      );
+    if ('entryId' in slot)
+      return names.has(slot.entryId) ? (
+        <>
+          <CountryFlag />
+          {names.get(slot.entryId)}
+        </>
+      ) : (
+        text('Участник', 'Қатысушы')
+      );
     if ('winnerOf' in slot) return '—';
     if ('loserOf' in slot) return '—';
     return `${text('Группа', 'Топ')} ${slot.pool} · ${slot.place}`;

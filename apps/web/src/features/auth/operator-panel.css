@@ -105,3 +105,15 @@
 .control-lease-owned .control-lease-heading {
   justify-content: flex-end;
 }
+.judge-invitation-qr {
+  width: fit-content;
+  margin-top: 20px;
+  padding: 12px;
+  border-radius: 12px;
+  background: white;
+}
+.judge-invitation-qr svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}

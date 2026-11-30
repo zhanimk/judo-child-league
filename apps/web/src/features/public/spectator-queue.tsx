@@ -1,4 +1,5 @@
 'use client';
+import { CountryFlag } from '../../shared/ui/country-flag';
 import { useState } from 'react';
 import type { QueueItem } from '../tatamis/queue-view';
 import { useLanguage } from '../../shared/i18n/provider';
@@ -42,6 +43,7 @@ export function SpectatorQueue({ items }: { items: QueueItem[] }) {
                     </span>
                     <div>
                       <strong>
+                        {m[side] && <CountryFlag />}
                         {m[side]
                           ? `${m[side]!.lastName} ${m[side]!.firstName}`
                           : text('Ожидаем участника', 'Қатысушыны күтеміз')}

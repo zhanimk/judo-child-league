@@ -321,3 +321,90 @@ test('a repeated logout race remains a visible error instead of an endless autom
   );
   assert.equal(calls, 2);
 });
+
+test('new tournament access has no hourly expiry while legacy pending invitations keep their exact hours', () => {
+  const current: InvitationPending = {
+    kind: 'CREATE',
+    tatamiId: mat,
+    body: {
+      id: command,
+      expectedRevision: 8,
+      label: 'Judge',
+      untilTournamentEnd: true,
+      token: 'a'.repeat(64),
+    },
+  };
+  assert.deepEqual(restoreInvitationPending(JSON.stringify(current), mat), current);
+  assert.equal(
+    validateInvitationReceipt(current, {
+      id: other,
+      token: current.body.token,
+      expiresAt: null,
+      revision: 9,
+    }).expiresAt,
+    null,
+  );
+  assert.throws(
+    () =>
+      validateInvitationReceipt(current, {
+        id: other,
+        token: current.body.token,
+        expiresAt: '2026-12-01T00:00:00Z',
+        revision: 9,
+      }),
+    /INVALID_INVITATION_RECEIPT/,
+  );
+  assert.throws(
+    () =>
+      restoreInvitationPending(
+        JSON.stringify({ ...current, body: { ...current.body, hours: 8 } }),
+        mat,
+      ),
+    /SAVED_INVITATION_INVALID/,
+  );
+  const legacy = invitation();
+  assert.deepEqual(restoreInvitationPending(JSON.stringify(legacy), mat), legacy);
+});
+
+test('a browser restart resumes its durable controller identity without letting a copied tab overwrite it', async () => {
+  const browserValues = new Map<string, string>();
+  const durable = {
+    getItem: (key: string) => browserValues.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      browserValues.set(key, value);
+    },
+  };
+  const freshTab = () => {
+    const values = new Map<string, string>();
+    return {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        values.set(key, value);
+      },
+    };
+  };
+  const free = {
+    request: async (
+      _name: string,
+      _options: { ifAvailable: true },
+      callback: (lock: unknown) => Promise<void>,
+    ) => {
+      void callback({});
+    },
+  };
+  assert.equal((await acquireTabDevice(freshTab(), free, () => device, durable)).id, device);
+  assert.equal((await acquireTabDevice(freshTab(), free, () => other, durable)).id, device);
+  const occupied = {
+    request: async (
+      name: string,
+      _options: { ifAvailable: true },
+      callback: (lock: unknown) => Promise<void>,
+    ) => {
+      void callback(name.endsWith(device) ? null : {});
+    },
+  };
+  const copied = await acquireTabDevice(freshTab(), occupied, () => other, durable);
+  assert.deepEqual(copied, { id: other, duplicated: true });
+  assert.equal(browserValues.get('judo.browser-device.v1'), device);
+  assert.equal((await acquireTabDevice(freshTab(), free, () => other, durable)).id, device);
+});

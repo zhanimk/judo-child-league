@@ -1,4 +1,5 @@
 'use client';
+import { CountryFlag } from '../../shared/ui/country-flag';
 import { resultReasonLabel } from '../live/labels';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Draw, Slot } from '@judo/engine/draw';
@@ -150,6 +151,7 @@ export function TournamentBracket({
           {entry ? (
             <>
               <strong title={`${entry.lastName} ${entry.firstName}`}>
+                <CountryFlag />
                 {entry.lastName} {entry.firstName}
               </strong>
               <small title={entry.club}>{entry.club}</small>
@@ -425,6 +427,7 @@ export function TournamentBracket({
             return (
               <p key={i}>
                 <b>{i === 0 ? text('Белый', 'Ақ') : text('Синий', 'Көк')}: </b>
+                {e && <CountryFlag />}
                 {e ? `${e.lastName} ${e.firstName} · ${e.club}` : slot ? '—' : 'BYE'}
               </p>
             );
