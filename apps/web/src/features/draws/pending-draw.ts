@@ -1,13 +1,13 @@
 import { isDefinitiveCommandRejection } from '../tournaments/api.ts';
 
-type Intent =
+export type DrawIntent =
   | { operation: 'preview'; payload: { id: string; expectedVersion: number } }
   | { operation: 'confirm'; payload: { id: string; version: number } }
   | {
       operation: 'publication';
       payload: { id: string; expectedRevision: number; published: boolean };
     };
-export type PendingDraw = Intent & { tournamentId: string; categoryId: string };
+export type PendingDraw = DrawIntent & { tournamentId: string; categoryId: string };
 export type DrawReceipt = {
   id: string;
   categoryId: string;

@@ -21,7 +21,7 @@ import {
 import { TiebreakReview } from './tiebreak-review';
 import { WithdrawEntry } from './withdraw-entry';
 import { RebuildCategory, type RebuildSender } from './rebuild-category';
-import { ProtocolDownload } from './protocol-download';
+import { bulkDrawIntent, type BulkDrawOperation } from './bulk-draw';
 import { CompetitionDraw } from './competition-draw';
 import { request } from '../tournaments/api';
 import { useLanguage } from '../../shared/i18n/provider';
@@ -99,8 +99,17 @@ export function DrawPanel({
     pendingDrawRef = useRef<PendingDraw | null>(null),
     mutationLock = useRef(false),
     snapshotGeneration = useRef(0);
+  const bulkRunning = useRef(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkNotice, setBulkNotice] = useState('');
   const externalBlocked =
-    administrationBlocked || busy || !!pending || !!pendingDraw || !pendingRestored || storageError;
+    administrationBlocked ||
+    bulkBusy ||
+    busy ||
+    !!pending ||
+    !!pendingDraw ||
+    !pendingRestored ||
+    storageError;
   const blocked = externalBlocked || tiePending || withdrawalPending;
 
   const DrawView = CompetitionDraw;
@@ -127,14 +136,14 @@ export function DrawPanel({
     }
   }, [tournament.id]);
   useEffect(() => {
-    if (!pending && !pendingDraw) return;
+    if (!pending && !pendingDraw && !bulkBusy) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [!!pending, !!pendingDraw]);
+  }, [!!pending, !!pendingDraw, bulkBusy]);
   useEffect(() => {
     setDraw(null);
     setLoading(true);
@@ -192,6 +201,7 @@ export function DrawPanel({
       pendingRef.current ||
       pendingDrawRef.current ||
       administrationBlocked ||
+      bulkRunning.current ||
       !pendingRestored ||
       storageError ||
       tiePending
@@ -284,6 +294,7 @@ export function DrawPanel({
     snapshotGeneration.current++;
     setBusy(true);
     setError('');
+    let succeeded = false;
     try {
       const result = await deliverPendingDraw(command, (path, payload) => request(path, payload));
       if (result.kind !== 'retry') {
@@ -307,6 +318,7 @@ export function DrawPanel({
           ) + code,
         );
       }
+      succeeded = result.kind === 'success';
       // A saved receipt can describe an older version. Reload current server
       // state instead of replacing the screen with its historical response.
     } catch {
@@ -319,6 +331,97 @@ export function DrawPanel({
     } finally {
       await finishMutation();
     }
+    return succeeded;
+  }
+  async function runBulk(operation: BulkDrawOperation) {
+    if (blocked || bulkRunning.current || mutationLock.current) return;
+    if (
+      operation === 'confirm' &&
+      !window.confirm(
+        text(
+          'Подтвердить все подготовленные сетки? Проверьте пары до подтверждения. Категории с одним участником подтверждаются отдельно.',
+          'Барлық дайын торларды растау керек пе? Растамас бұрын жұптарды тексеріңіз. Бір қатысушысы бар санаттар бөлек расталады.',
+        ),
+      )
+    )
+      return;
+    if (
+      operation === 'publication' &&
+      !window.confirm(
+        text(
+          'Опубликовать все подтверждённые сетки для зрителей?',
+          'Барлық расталған торларды көрермендерге жариялау керек пе?',
+        ),
+      )
+    )
+      return;
+    bulkRunning.current = true;
+    setBulkBusy(true);
+    setBulkNotice('');
+    setError('');
+    let completed = 0;
+    let skipped = 0;
+    let currentName = '';
+    try {
+      const minimum = tournament.rulesSnapshot?.drawPolicy === 'KNOCKOUT_FROM_FIVE' ? 1 : 2;
+      for (const item of tournament.categories) {
+        currentName = item.name;
+        if (activeEntryCount(item) < minimum) {
+          skipped++;
+          continue;
+        }
+        setBulkNotice(text('Обработка', 'Өңделуде') + ': ' + item.name);
+        const latest = await request<{ draw: SavedDraw | null }>(`/categories/${item.id}/draw`);
+        const intent = bulkDrawIntent(operation, latest.draw, activeEntryCount(item), minimum);
+        if (!intent) {
+          skipped++;
+          continue;
+        }
+        const command: PendingDraw = {
+          ...intent,
+          tournamentId: tournament.id,
+          categoryId: item.id,
+        };
+        savePendingDraw(sessionStorage, command);
+        pendingDrawRef.current = command;
+        setPendingDraw(command);
+        const success = await executeDraw(command);
+        if (!success) {
+          setCategoryId(item.id);
+          setBulkNotice(
+            text('Остановлено. Выполнено', 'Тоқтатылды. Орындалды') +
+              ': ' +
+              completed +
+              ' · ' +
+              item.name,
+          );
+          return;
+        }
+        completed++;
+      }
+      setBulkNotice(
+        text('Выполнено', 'Орындалды') +
+          ': ' +
+          completed +
+          ' · ' +
+          text('Пропущено', 'Өткізілді') +
+          ': ' +
+          skipped,
+      );
+    } catch (cause) {
+      setError(
+        text('Обработка остановлена', 'Өңдеу тоқтатылды') +
+          ': ' +
+          currentName +
+          ' · ' +
+          (cause instanceof Error ? cause.message : ''),
+      );
+      setBulkNotice(text('Выполнено', 'Орындалды') + ': ' + completed);
+    } finally {
+      bulkRunning.current = false;
+      setBulkBusy(false);
+      setRefresh((value) => value + 1);
+    }
   }
   async function action(kind: 'preview' | 'confirm' | 'publication') {
     if (
@@ -329,6 +432,7 @@ export function DrawPanel({
       storageError ||
       tiePending ||
       administrationBlocked ||
+      bulkRunning.current ||
       !categoryId
     )
       return;
@@ -380,8 +484,43 @@ export function DrawPanel({
         <div>
           <h2>{text('Жеребьёвка', 'Жеребе')}</h2>
         </div>
-        <ProtocolDownload tournamentId={tournament.id} categoryId={categoryId || undefined} />
+        <div className="draw-bulk-actions">
+          <button
+            className="solid-button"
+            disabled={blocked || !!tournament.archivedAt || tournament.status !== 'DRAFT'}
+            onClick={() => void runBulk('preview')}
+          >
+            {text('Создать все сетки', 'Барлық торларды құру')}
+          </button>
+          <button
+            disabled={blocked || !!tournament.archivedAt || tournament.status !== 'DRAFT'}
+            onClick={() => void runBulk('confirm')}
+          >
+            {text('Подтвердить все', 'Барлығын растау')}
+          </button>
+          <button
+            disabled={blocked || !!tournament.archivedAt}
+            onClick={() => void runBulk('publication')}
+          >
+            {text('Опубликовать все', 'Барлығын жариялау')}
+          </button>
+        </div>
       </header>
+      <p className="field-note">
+        {text(
+          'Общие действия применяются ко всем категориям. Готовые сетки и публикации сохраняются; пустые категории пропускаются. Первое место без схватки подтверждается отдельно. PDF создаются во вкладке «Протоколы».',
+          'Жалпы әрекеттер барлық санаттарға қолданылады. Дайын торлар мен жарияланымдар сақталады; бос санаттар өткізіледі. Белдесусіз бірінші орын бөлек расталады. PDF «Хаттамалар» бөлімінде жасалады.',
+        )}
+      </p>
+      {!tournament.publishedAt && (
+        <p className="field-note">
+          {text(
+            'Чтобы зрители увидели сетки, также опубликуйте сам турнир.',
+            'Көрермендер торларды көруі үшін турнирдің өзін де жариялаңыз.',
+          )}
+        </p>
+      )}
+      {bulkNotice && <p role="status">{bulkNotice}</p>}
       <TatamiPlan tournament={tournament} onSchedule={onSchedule} disabled={blocked} />
       {storageError && (
         <p role="alert" className="error-box">
@@ -425,7 +564,7 @@ export function DrawPanel({
               pendingDraw.categoryId}
           </p>
           <button
-            disabled={busy || !pendingRestored || storageError || administrationBlocked}
+            disabled={bulkBusy || busy || !pendingRestored || storageError || administrationBlocked}
             onClick={() => void executeDraw(pendingDraw)}
           >
             {text('Проверить сохранённую команду', 'Сақталған команданы тексеру')}
