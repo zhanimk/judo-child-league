@@ -113,6 +113,7 @@ try {
     'realtime-outbox-integration',
     'encrypted-backup-integration',
     'tournament-lifecycle-integration',
+    'club-name-integration',
   ]) {
     if (
       [

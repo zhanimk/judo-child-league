@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { useLanguage } from '../../shared/i18n/provider';
 import type { Tournament } from '../tournaments/types';
 import { ArchivedRoster } from './archived-roster';
@@ -16,6 +16,9 @@ export function SavedRoster({
   onClub,
   onCorrect,
   onUpdate,
+  editingEntryId,
+  entryEditor,
+  clubEditor,
 }: {
   tournament: Tournament;
   selectedClubId: string;
@@ -23,6 +26,9 @@ export function SavedRoster({
   onClub: (id: string) => void;
   onCorrect: (entry: SavedEntry, mode: CorrectionMode | 'identity' | 'name') => void;
   onUpdate: () => Promise<void>;
+  editingEntryId: string | null;
+  entryEditor: ReactNode;
+  clubEditor: ReactNode;
 }) {
   const { text } = useLanguage();
   const [group, setGroup] = useState<'club' | 'category'>('club');
@@ -30,10 +36,12 @@ export function SavedRoster({
   const entries = tournament.categories.flatMap((category) =>
     (category.entries ?? []).map((entry) => ({ ...entry, category })),
   );
-  const visible = entries.filter((entry) =>
-    group === 'club'
-      ? !selectedClubId || entry.clubId === selectedClubId
-      : !categoryId || entry.category.id === categoryId,
+  const visible = entries.filter(
+    (entry) =>
+      entry.id === editingEntryId ||
+      (group === 'club'
+        ? !selectedClubId || entry.clubId === selectedClubId
+        : !categoryId || entry.category.id === categoryId),
   );
   return (
     <section className="panel roster-card roster-saved">
@@ -49,6 +57,7 @@ export function SavedRoster({
             {text('Показать', 'Көрсету')}
             <select
               value={group}
+              disabled={disabled}
               onChange={(event) => setGroup(event.target.value as 'club' | 'category')}
             >
               <option value="club">{text('По клубам', 'Клубтар бойынша')}</option>
@@ -58,7 +67,11 @@ export function SavedRoster({
           {group === 'category' && (
             <label>
               {text('Категория', 'Санат')}
-              <select value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
+              <select
+                disabled={disabled}
+                value={categoryId}
+                onChange={(event) => setCategoryId(event.target.value)}
+              >
                 <option value="">{text('Все категории', 'Барлық санаттар')}</option>
                 {tournament.categories.map((category) => (
                   <option key={category.id} value={category.id}>
@@ -96,6 +109,7 @@ export function SavedRoster({
             ))}
           </div>
         )}
+        {clubEditor}
         <p className="field-note roster-browse-note">
           <strong>
             {text('Сохранено', 'Сақталған')}: {visible.length}
@@ -172,90 +186,106 @@ export function SavedRoster({
                           )
                         : undefined;
                   return (
-                    <tr key={entry.id}>
-                      <td>
-                        <strong>
-                          {entry.lastName} {entry.firstName}
-                        </strong>
-                        <div className="roster-row-actions">
-                          {nameRecord && canCorrectEntryName(tournament, nameRecord) && (
-                            <button
-                              type="button"
-                              disabled={disabled}
-                              onClick={() => onCorrect(nameRecord, 'name')}
-                              aria-label={`${text('Исправить ФИО', 'Аты-жөнін түзету')}: ${entry.lastName} ${entry.firstName}`}
-                            >
-                              {text('Исправить ФИО', 'Аты-жөнін түзету')}
-                            </button>
-                          )}
-                          <details className="roster-entry-actions">
-                            <summary>{text('Действия', 'Әрекеттер')}</summary>
-                            <div className="roster-action-items">
+                    <Fragment key={entry.id}>
+                      <tr
+                        className={entry.id === editingEntryId ? 'roster-editing-row' : undefined}
+                      >
+                        <td>
+                          <strong>
+                            {entry.lastName} {entry.firstName}
+                          </strong>
+                          <div className="roster-row-actions">
+                            {nameRecord && canCorrectEntryName(tournament, nameRecord) && (
                               <button
                                 type="button"
-                                title={correctionReason}
-                                disabled={correctionDisabled || !record?.athleteId}
-                                onClick={() => record && onCorrect(record, 'identity')}
-                                aria-label={`${text('Исправить связь со спортсменом', 'Спортшымен байланысты түзету')}: ${entry.lastName} ${entry.firstName}`}
+                                disabled={disabled}
+                                onClick={() => onCorrect(nameRecord, 'name')}
+                                aria-expanded={entry.id === editingEntryId}
+                                aria-controls={
+                                  entry.id === editingEntryId ? 'entry-name-editor' : undefined
+                                }
+                                aria-label={`${text('Исправить ФИО', 'Аты-жөнін түзету')}: ${entry.lastName} ${entry.firstName}`}
                               >
-                                {text('Связь спортсмена', 'Спортшы байланысы')}
+                                {text('Исправить ФИО', 'Аты-жөнін түзету')}
                               </button>
-                              <button
-                                type="button"
-                                title={correctionReason}
-                                disabled={correctionDisabled}
-                                onClick={() => record && onCorrect(record, 'update')}
-                                aria-label={`${text('Исправить заявку', 'Өтінімді түзету')}: ${entry.lastName} ${entry.firstName}`}
-                              >
-                                {text('Изменить', 'Өзгерту')}
-                              </button>
-                              <button
-                                type="button"
-                                title={correctionReason}
-                                disabled={correctionDisabled}
-                                onClick={() => record && onCorrect(record, 'archive')}
-                                aria-label={`${text('Исключить из состава', 'Құрамнан шығару')}: ${entry.lastName} ${entry.firstName}`}
-                              >
-                                {text('Исключить', 'Шығару')}
-                              </button>
-                              {!disabled &&
-                                tournament.status !== 'FINISHED' &&
-                                entry.category.draw?.status === 'CONFIRMED' &&
-                                tournament.rulesSnapshot?.tieRanking === 'WINS_ONLY' &&
-                                tournament.rulesSnapshot?.tieMany === 'ADMIN_REVIEW' && (
-                                  <Link
-                                    className="roster-withdraw-link"
-                                    href={`/tournaments/${tournament.id}?section=draw&category=${entry.category.id}&withdraw=${entry.id}#withdrawal`}
-                                  >
-                                    {text(
-                                      'Снять с дальнейшей борьбы',
-                                      'Келесі белдесулерден шығару',
-                                    )}{' '}
-                                    ↗
-                                  </Link>
+                            )}
+                            <details className="roster-entry-actions">
+                              <summary>{text('Действия', 'Әрекеттер')}</summary>
+                              <div className="roster-action-items">
+                                <button
+                                  type="button"
+                                  title={correctionReason}
+                                  disabled={correctionDisabled || !record?.athleteId}
+                                  onClick={() => record && onCorrect(record, 'identity')}
+                                  aria-label={`${text('Исправить связь со спортсменом', 'Спортшымен байланысты түзету')}: ${entry.lastName} ${entry.firstName}`}
+                                >
+                                  {text('Связь спортсмена', 'Спортшы байланысы')}
+                                </button>
+                                <button
+                                  type="button"
+                                  title={correctionReason}
+                                  disabled={correctionDisabled}
+                                  onClick={() => record && onCorrect(record, 'update')}
+                                  aria-label={`${text('Исправить заявку', 'Өтінімді түзету')}: ${entry.lastName} ${entry.firstName}`}
+                                >
+                                  {text('Изменить', 'Өзгерту')}
+                                </button>
+                                <button
+                                  type="button"
+                                  title={correctionReason}
+                                  disabled={correctionDisabled}
+                                  onClick={() => record && onCorrect(record, 'archive')}
+                                  aria-label={`${text('Исключить из состава', 'Құрамнан шығару')}: ${entry.lastName} ${entry.firstName}`}
+                                >
+                                  {text('Исключить', 'Шығару')}
+                                </button>
+                                {!disabled &&
+                                  tournament.status !== 'FINISHED' &&
+                                  entry.category.draw?.status === 'CONFIRMED' &&
+                                  tournament.rulesSnapshot?.tieRanking === 'WINS_ONLY' &&
+                                  tournament.rulesSnapshot?.tieMany === 'ADMIN_REVIEW' && (
+                                    <Link
+                                      className="roster-withdraw-link"
+                                      href={`/tournaments/${tournament.id}?section=draw&category=${entry.category.id}&withdraw=${entry.id}#withdrawal`}
+                                    >
+                                      {text(
+                                        'Снять с дальнейшей борьбы',
+                                        'Келесі белдесулерден шығару',
+                                      )}{' '}
+                                      ↗
+                                    </Link>
+                                  )}
+                                {correctionReason && (
+                                  <p className="roster-action-reason">{correctionReason}</p>
                                 )}
-                              {correctionReason && (
-                                <p className="roster-action-reason">{correctionReason}</p>
-                              )}
-                            </div>
-                          </details>
-                        </div>
-                      </td>
-                      <td>{entry.birthYear ?? '—'}</td>
-                      <td>
-                        {(entry.gender ?? entry.category.gender) === 'MALE'
-                          ? text('Мужской', 'Ер')
-                          : text('Женский', 'Әйел')}
-                      </td>
-                      <td>{entry.club}</td>
-                      <td>{entry.category.name}</td>
-                    </tr>
+                              </div>
+                            </details>
+                          </div>
+                        </td>
+                        <td>{entry.birthYear ?? '—'}</td>
+                        <td>
+                          {(entry.gender ?? entry.category.gender) === 'MALE'
+                            ? text('Мужской', 'Ер')
+                            : text('Женский', 'Әйел')}
+                        </td>
+                        <td>{entry.club}</td>
+                        <td>{entry.category.name}</td>
+                      </tr>
+                      {entry.id === editingEntryId && (
+                        <tr>
+                          <td colSpan={5} className="roster-inline-cell">
+                            {entryEditor}
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   );
                 })}
               </tbody>
             </table>
           </div>
         )}
+        {editingEntryId && !entries.some((entry) => entry.id === editingEntryId) && entryEditor}
         <ArchivedRoster
           tournament={tournament}
           disabled={disabled}

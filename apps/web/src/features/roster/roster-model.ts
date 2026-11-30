@@ -248,8 +248,14 @@ export function mergeRosterReceipt(tournament: Tournament, receipt: Receipt): To
       ...tournament,
       rosterRevision: receipt.revision,
       clubs: tournament.clubs.some((club) => club.id === receipt.club.id)
-        ? tournament.clubs
+        ? tournament.clubs.map((club) => (club.id === receipt.club.id ? receipt.club : club))
         : [...tournament.clubs, receipt.club],
+      categories: tournament.categories.map((category) => ({
+        ...category,
+        entries: category.entries?.map((entry) =>
+          entry.clubId === receipt.club.id ? { ...entry, club: receipt.club.name } : entry,
+        ),
+      })),
     };
   const archived = new Set('archivedEntryIds' in receipt ? receipt.archivedEntryIds : []);
   const categories = tournament.categories.map((category) => {

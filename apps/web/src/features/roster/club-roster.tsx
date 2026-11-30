@@ -7,6 +7,7 @@ import type { Tournament } from '../tournaments/types';
 import { EntryCorrection } from './entry-correction';
 import { EntryIdentity } from './entry-identity';
 import { EntryName } from './entry-name';
+import { ClubNameEditor } from './club-name-editor';
 import { canCorrectEntryName } from './entry-name-model';
 import type { CorrectionMode } from './entry-correction-model';
 import { rosterMessage } from './messages';
@@ -57,6 +58,7 @@ export function ClubRoster({
   const { text, locale } = useLanguage();
   const [selectedClubId, setSelectedClubId] = useState('');
   const [clubName, setClubName] = useState('');
+  const [renamingClubId, setRenamingClubId] = useState('');
   const [rows, setRows] = useState<DraftRow[]>([]);
   const [checked, setChecked] = useState<CheckedDraft | null>(null);
   const [pending, setPending] = useState<PendingRosterCommand | null>(null);
@@ -82,12 +84,13 @@ export function ClubRoster({
   const locked = tournament.status !== 'DRAFT';
   const mutationDisabled = !ready || busy || !!pending || storageBlocked;
   const deliveryDisabled = mutationDisabled || locked;
-  const disabled = deliveryDisabled || !!correction;
+  const disabled = deliveryDisabled || !!correction || !!renamingClubId;
   const selectedClub = tournament.clubs.find((club) => club.id === selectedClubId);
   const previewCurrent = previewMatchesDraft(checked, rows, tournament.rosterRevision);
   const sayError = (code: string) => setError(rosterMessage(code, locale === 'kk'));
   const noticeText = notice
     ? {
+        'club-rename': text('Название клуба изменено.', 'Клуб атауы өзгертілді.'),
         club: text('Клуб создан. Теперь внесите состав.', 'Клуб құрылды. Енді құрамын енгізіңіз.'),
         roster: text(
           `Состав сохранён: ${notice.count} спортсменов. Можно добавить следующих.`,
@@ -125,9 +128,11 @@ export function ClubRoster({
     try {
       const command = readPendingRoster(sessionStorage, tournament.id);
       const selection =
-        command?.kind === 'roster'
-          ? command.payload.clubId
-          : (sessionStorage.getItem(selectionKey(tournament.id)) ?? '');
+        command?.kind === 'club-rename'
+          ? command.clubId
+          : command?.kind === 'roster'
+            ? command.payload.clubId
+            : (sessionStorage.getItem(selectionKey(tournament.id)) ?? '');
       setSelectedClubId(selection);
       setPaste(selection ? readRosterPaste(sessionStorage, tournament.id, selection) : '');
       setRows(
@@ -138,6 +143,7 @@ export function ClubRoster({
             : [],
       );
       if (command?.kind === 'club') setClubName(command.payload.name);
+      if (command?.kind === 'club-rename') setRenamingClubId(command.clubId);
       if (command && 'entryId' in command)
         setCorrection({ entry: command.entrySnapshot, mode: command.kind });
       setPending(command);
@@ -293,6 +299,7 @@ export function ClubRoster({
             setRows(readRosterDraft(sessionStorage, tournament.id, result.receipt.club.id));
             setClubName('');
           }
+          if (command.kind === 'club-rename') setRenamingClubId('');
           setPending(null);
           onPendingChange(false);
           setChecked(null);
@@ -463,7 +470,9 @@ export function ClubRoster({
               {text('Клуб турнира', 'Турнир клубы')}
               <select
                 value={selectedClubId}
-                disabled={!ready || busy || !!pending || storageBlocked || !!correction}
+                disabled={
+                  !ready || busy || !!pending || storageBlocked || !!correction || !!renamingClubId
+                }
                 onChange={(event) => selectClub(event.target.value)}
               >
                 <option value="">{text('Выберите клуб', 'Клубты таңдаңыз')}</option>
@@ -548,7 +557,7 @@ export function ClubRoster({
           )}
         </div>
       </section>
-      {selectedClub && (!correction || correction.mode === 'name') && (
+      {selectedClub && (
         <section className="panel roster-card roster-draft">
           <div className="roster-card-header">
             <h2>
@@ -660,62 +669,6 @@ export function ClubRoster({
           </div>
         </section>
       )}
-      {correction?.mode === 'identity' && (
-        <EntryIdentity
-          key={`${correction.entry.id}:identity`}
-          tournament={tournament}
-          entry={correction.entry}
-          pending={pending?.kind === 'identity' ? pending : null}
-          disabled={deliveryDisabled}
-          attempt={correctionAttempt}
-          onDeliver={deliver}
-          onClose={() => {
-            if (!busy && !pending) setCorrection(null);
-          }}
-          onUpdate={onUpdate}
-        />
-      )}
-      {correction?.mode === 'name' && (
-        <EntryName
-          key={`${correction.entry.id}:name`}
-          tournament={tournament}
-          entry={correction.entry}
-          pending={pending?.kind === 'name' ? pending : null}
-          disabled={mutationDisabled}
-          error={error}
-          retryDisabled={!ready || busy || storageBlocked}
-          closeDisabled={busy || !!pending}
-          onExportPending={downloadPending}
-          attempt={correctionAttempt}
-          onDeliver={deliver}
-          onClose={() => {
-            if (!busy && !pending) setCorrection(null);
-          }}
-        />
-      )}
-      {correction && correction.mode !== 'identity' && correction.mode !== 'name' && (
-        <EntryCorrection
-          key={`${correction.entry.id}:${correction.mode}`}
-          tournament={tournament}
-          entry={correction.entry}
-          mode={correction.mode}
-          pending={
-            pending &&
-            'entryId' in pending &&
-            pending.kind !== 'identity' &&
-            pending.kind !== 'name'
-              ? pending
-              : null
-          }
-          disabled={deliveryDisabled}
-          attempt={correctionAttempt}
-          onDeliver={deliver}
-          onClose={() => {
-            if (!busy && !pending) setCorrection(null);
-          }}
-          onUpdate={onUpdate}
-        />
-      )}
       {!locked && activeCount > 0 && (
         <button type="button" disabled={disabled} onClick={archiveAll}>
           {text('Архивировать все заявки', 'Барлық өтінімді мұрағаттау')}
@@ -724,9 +677,104 @@ export function ClubRoster({
       <SavedRoster
         tournament={tournament}
         selectedClubId={selectedClubId}
-        disabled={!ready || busy || !!pending || storageBlocked || !!correction}
+        disabled={!ready || busy || !!pending || storageBlocked || !!correction || !!renamingClubId}
         onClub={selectClub}
         onCorrect={openCorrection}
+        editingEntryId={correction?.entry.id ?? null}
+        clubEditor={
+          <>
+            {selectedClub && !renamingClubId && (
+              <div className="roster-club-name-action">
+                <strong>{selectedClub.name}</strong>
+                <button
+                  type="button"
+                  disabled={mutationDisabled || !!correction || !!tournament.archivedAt}
+                  onClick={() => setRenamingClubId(selectedClub.id)}
+                >
+                  {text('Изменить название клуба', 'Клуб атауын өзгерту')}
+                </button>
+              </div>
+            )}
+            {renamingClubId && selectedClub && (
+              <ClubNameEditor
+                key={renamingClubId}
+                tournament={tournament}
+                club={selectedClub}
+                pending={pending?.kind === 'club-rename' ? pending : null}
+                blocked={mutationDisabled || !!correction || !!tournament.archivedAt}
+                busy={busy}
+                error={error}
+                onDeliver={deliver}
+                onClose={() => {
+                  if (!busy && !pending) setRenamingClubId('');
+                }}
+                onExportPending={downloadPending}
+                retryDisabled={!ready || busy || storageBlocked}
+              />
+            )}
+          </>
+        }
+        entryEditor={
+          <>
+            {correction?.mode === 'identity' && (
+              <EntryIdentity
+                key={`${correction.entry.id}:identity`}
+                tournament={tournament}
+                entry={correction.entry}
+                pending={pending?.kind === 'identity' ? pending : null}
+                disabled={deliveryDisabled}
+                attempt={correctionAttempt}
+                onDeliver={deliver}
+                onClose={() => {
+                  if (!busy && !pending) setCorrection(null);
+                }}
+                onUpdate={onUpdate}
+              />
+            )}
+            {correction && correction.mode !== 'identity' && correction.mode !== 'name' && (
+              <EntryCorrection
+                key={`${correction.entry.id}:${correction.mode}`}
+                tournament={tournament}
+                entry={correction.entry}
+                mode={correction.mode}
+                pending={
+                  pending &&
+                  'entryId' in pending &&
+                  pending.kind !== 'identity' &&
+                  pending.kind !== 'name'
+                    ? pending
+                    : null
+                }
+                disabled={deliveryDisabled}
+                attempt={correctionAttempt}
+                onDeliver={deliver}
+                onClose={() => {
+                  if (!busy && !pending) setCorrection(null);
+                }}
+                onUpdate={onUpdate}
+              />
+            )}
+
+            {correction?.mode === 'name' ? (
+              <EntryName
+                key={`${correction.entry.id}:name`}
+                tournament={tournament}
+                entry={correction.entry}
+                pending={pending?.kind === 'name' ? pending : null}
+                disabled={mutationDisabled}
+                error={error}
+                retryDisabled={!ready || busy || storageBlocked}
+                closeDisabled={busy || !!pending}
+                onExportPending={downloadPending}
+                attempt={correctionAttempt}
+                onDeliver={deliver}
+                onClose={() => {
+                  if (!busy && !pending) setCorrection(null);
+                }}
+              />
+            ) : null}
+          </>
+        }
         onUpdate={onUpdate}
       />
     </div>

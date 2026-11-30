@@ -199,6 +199,63 @@ export class RosterService {
     await enqueueLive(tx, { tournamentId, kind: 'roster' });
   }
 
+  async renameClub(id: string, clubId: string, dto: CreateClubDto, user: Principal) {
+    await this.auth.owner(user, id);
+    const command = { ...dto, clubId };
+    const result = await this.db.$transaction(async (tx) => {
+      await lockAdminMutation(tx, user, id);
+      const saved = await this.receipt(tx, id, 'CLUB_RENAMED', command, user.id);
+      if (saved !== null) return saved;
+      if (Object.keys(dto).some((key) => !['id', 'expectedRevision', 'name'].includes(key)))
+        throw new BadRequestException('UNEXPECTED_CLUB_PAYLOAD');
+      const tournament = await tx.tournament.findUnique({ where: { id } });
+      if (!tournament) throw new NotFoundException('TOURNAMENT_NOT_FOUND');
+      if (tournament.archivedAt) throw new ConflictException('TOURNAMENT_ARCHIVED');
+      if (tournament.rosterRevision !== dto.expectedRevision)
+        throw new ConflictException('VERSION_CONFLICT');
+      await assertUnusedCommandIds(tx, [dto.id], null);
+      const before = await tx.club.findFirst({ where: { id: clubId, tournamentId: id } });
+      if (!before) throw new NotFoundException('CLUB_NOT_FOUND');
+      const name = cleanName(dto.name);
+      if (name.length < 2 || name.length > 120) throw new BadRequestException('CLUB_NAME_REQUIRED');
+      if (before.name === name) throw new ConflictException('CLUB_NAME_UNCHANGED');
+      const normalized = normalizedName(name);
+      const duplicate = await tx.club.findUnique({
+        where: { tournamentId_normalizedName: { tournamentId: id, normalizedName: normalized } },
+      });
+      if (duplicate && duplicate.id !== clubId) throw new ConflictException('CLUB_ALREADY_EXISTS');
+      const club = await tx.club.update({
+        where: { id: clubId },
+        data: { name, normalizedName: normalized },
+        include: { _count: { select: { entries: { where: { archivedAt: null } } } } },
+      });
+      // Only display metadata of this tournament changes. Sporting journals, draws and PDFs remain snapshots.
+      const affected = await tx.entry.findMany({
+        where: { clubId, category: { tournamentId: id } },
+        select: { id: true, club: true },
+      });
+      await tx.entry.updateMany({
+        where: { clubId, category: { tournamentId: id } },
+        data: { club: name },
+      });
+      const updated = await tx.tournament.update({
+        where: { id },
+        data: { rosterRevision: { increment: 1 } },
+      });
+      const response = json({
+        revision: updated.rosterRevision,
+        club: { id: club.id, name: club.name, _count: club._count },
+      });
+      await this.record(tx, id, user, 'CLUB_RENAMED', command, response, clubId, {
+        before: json(before),
+        entriesBefore: json(affected),
+      });
+      return response;
+    });
+    this.live.notify({ kind: 'result', tournamentId: id });
+    return result;
+  }
+
   async createClub(id: string, dto: CreateClubDto, user: Principal) {
     await this.auth.owner(user, id);
     let result: Prisma.JsonValue | Prisma.InputJsonValue;

@@ -37,6 +37,14 @@ export class RosterController {
   ) {
     return this.service.createClub(id, dto, user);
   }
+  @Post(':id/clubs/:clubId/name') renameClub(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Body() dto: CreateClubDto,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.service.renameClub(id, clubId, dto, user);
+  }
   @Post(':id/roster/preview') preview(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RosterPreviewDto,

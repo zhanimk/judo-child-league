@@ -739,43 +739,6 @@
   scroll-margin-top: 24px;
 }
 
-/* Keep name corrections at the current list position, including delivery recovery. */
-.club-roster .roster-name-dialog {
-  width: min(720px, calc(100% - 32px));
-  max-height: calc(100dvh - 32px);
-  padding: 0;
-  border: 0;
-  border-radius: 16px;
-  color: var(--ink);
-  background: var(--surface);
-  box-shadow: 0 24px 80px #101e3540;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.roster-name-dialog::backdrop {
-  background: #14223c80;
-}
-body:has(.roster-name-dialog[open]) {
-  overflow: hidden;
-}
-.club-roster .roster-name-dialog .roster-card {
-  border: 0;
-  border-radius: 0;
-}
-.club-roster .roster-name-dialog .roster-card-header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--surface);
-  align-items: center;
-}
-.club-roster .roster-name-dialog .roster-card-header button {
-  flex-shrink: 0;
-}
-.club-roster .roster-name-dialog .roster-card-body > .info-note {
-  padding-top: 0;
-  margin-top: 0;
-}
 .roster-row-actions {
   display: flex;
   flex-wrap: wrap;
@@ -793,4 +756,75 @@ body:has(.roster-name-dialog[open]) {
 }
 .club-roster .roster-row-actions .roster-entry-actions {
   margin: 0;
+}
+
+/* The editor belongs to the selected participant and leaves the list in place. */
+.club-roster .roster-editing-row {
+  background: #edf3fb;
+}
+.club-roster .roster-saved td.roster-inline-cell {
+  padding: 0 20px 20px;
+  white-space: normal;
+  background: #edf3fb;
+}
+.roster-inline-editor {
+  width: min(680px, calc(100vw - 88px));
+  border: 1px solid #c9d8eb;
+  border-radius: 12px;
+  background: var(--surface);
+  margin-top: 4px;
+}
+.club-roster .roster-inline-editor .roster-card-header {
+  padding: 16px 20px;
+  align-items: center;
+}
+.club-roster .roster-inline-editor .roster-card-body {
+  padding: 16px 20px;
+}
+.club-roster .roster-inline-editor .roster-card-body > .field-note {
+  margin-top: 0;
+}
+.roster-name-comment {
+  margin: 16px 0;
+}
+.roster-name-comment summary {
+  cursor: pointer;
+  min-height: 36px;
+  align-content: center;
+  color: #435672;
+}
+@media (max-width: 640px) {
+  .club-roster .roster-inline-editor .roster-card-header,
+  .club-roster .roster-inline-editor .roster-card-body {
+    padding: 14px;
+  }
+}
+
+.roster-club-name-action {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+}
+.roster-club-name-action strong {
+  overflow-wrap: anywhere;
+}
+.roster-club-rename {
+  max-width: 680px;
+  padding: 20px;
+  margin: 16px 0;
+  background: #f3f7fc;
+  border: 1px solid #c9d8eb;
+  border-radius: 12px;
+  display: grid;
+  gap: 16px;
+}
+.roster-club-rename h3,
+.roster-club-rename p {
+  margin: 0;
+}
+.roster-club-name-preview {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
 }

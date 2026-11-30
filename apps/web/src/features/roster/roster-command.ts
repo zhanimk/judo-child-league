@@ -25,6 +25,12 @@ export type PendingRosterCommand =
     })
   | (Base & { kind: 'club'; payload: { id: string; expectedRevision: number; name: string } })
   | (Base & {
+      kind: 'club-rename';
+      clubId: string;
+      previousName: string;
+      payload: { id: string; expectedRevision: number; name: string };
+    })
+  | (Base & {
       kind: 'roster';
       draftRows: DraftRow[];
       payload: {
@@ -83,9 +89,17 @@ export function readPendingRoster(store: Store, tournamentId: string): PendingRo
   if (
     !value ||
     value.tournamentId !== tournamentId ||
-    !['club', 'roster', 'update', 'archive', 'restore', 'identity', 'name', 'archive-all'].includes(
-      value.kind,
-    ) ||
+    ![
+      'club',
+      'club-rename',
+      'roster',
+      'update',
+      'archive',
+      'restore',
+      'identity',
+      'name',
+      'archive-all',
+    ].includes(value.kind) ||
     !value.payload ||
     typeof value.payload.id !== 'string' ||
     !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(value.payload.id) ||
@@ -98,6 +112,13 @@ export function readPendingRoster(store: Store, tournamentId: string): PendingRo
         value.payload.reason.length > 500 ||
         (value.payload.reason.trim().length > 0 && value.payload.reason.trim().length < 3))) ||
     (value.kind === 'club' && typeof value.payload.name !== 'string') ||
+    (value.kind === 'club-rename' &&
+      (!isUuid(value.clubId) ||
+        typeof value.previousName !== 'string' ||
+        typeof value.payload.name !== 'string' ||
+        cleanName(value.payload.name).length < 2 ||
+        cleanName(value.payload.name).length > 120 ||
+        Object.keys(value.payload).sort().join(',') !== 'expectedRevision,id,name')) ||
     (value.kind === 'roster' &&
       (!Array.isArray(value.payload.entries) ||
         !value.payload.entries.length ||
@@ -241,17 +262,21 @@ export async function deliverRosterCommand(
 ): Promise<{ kind: 'success'; receipt: Receipt } | { kind: 'retry' | 'rejected'; error: unknown }> {
   try {
     const receipt = await send(
-      `/tournaments/${command.tournamentId}/${command.kind === 'club' ? 'clubs' : command.kind === 'roster' ? 'roster' : command.kind === 'archive-all' ? 'roster/archive' : `roster/entries/${command.entryId}/${command.kind}`}`,
+      `/tournaments/${command.tournamentId}/${command.kind === 'club-rename' ? `clubs/${command.clubId}/name` : command.kind === 'club' ? 'clubs' : command.kind === 'roster' ? 'roster' : command.kind === 'archive-all' ? 'roster/archive' : `roster/entries/${command.entryId}/${command.kind}`}`,
       structuredClone(command.payload),
     );
     if (
       !Number.isSafeInteger(receipt?.revision) ||
       receipt.revision <= command.payload.expectedRevision ||
-      (command.kind === 'club'
+      (command.kind === 'club' || command.kind === 'club-rename'
         ? !('club' in receipt) ||
           !(receipt as ClubReceipt).club?.id ||
           typeof receipt.club.name !== 'string' ||
-          !Number.isSafeInteger(receipt.club._count?.entries)
+          !Number.isSafeInteger(receipt.club._count?.entries) ||
+          receipt.club._count.entries < 0 ||
+          (command.kind === 'club-rename' &&
+            (receipt.club.id !== command.clubId ||
+              receipt.club.name !== cleanName(command.payload.name)))
         : command.kind === 'roster'
           ? !('entries' in receipt) ||
             (receipt as RosterReceipt).clubId !== command.payload.clubId ||

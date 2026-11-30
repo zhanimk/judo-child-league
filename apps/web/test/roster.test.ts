@@ -379,3 +379,84 @@ test('acknowledging submitted rows preserves later draft rows and can be repeate
   assert.deepEqual(remaining, [later]);
   assert.deepEqual(removeSubmittedDraft(remaining, submitted), [later]);
 });
+
+test('club rename updates labels by stable club ID without changing entry or draw identities; stale receipts cannot roll names back', () => {
+  const before = tournament();
+  before.categories[0].entries = [
+    { id: commandId, firstName: 'Ali', lastName: 'QA', clubId, club: 'Клуб' },
+    { id: tournamentId, firstName: 'Other', lastName: 'QA', clubId: categoryId, club: 'Other' },
+  ];
+  before.categories[0].draw = { status: 'CONFIRMED', publishedAt: null, _count: { contests: 1 } };
+  const receipt = { revision: 5, club: { id: clubId, name: 'Қыран', _count: { entries: 1 } } };
+  const after = mergeRosterReceipt(before, receipt);
+  assert.equal(after.clubs.length, 1);
+  assert.equal(after.clubs[0].name, 'Қыран');
+  assert.deepEqual(after.categories[0].entries?.[0], {
+    ...before.categories[0].entries[0],
+    club: 'Қыран',
+  });
+  assert.deepEqual(after.categories[0].entries?.[1], before.categories[0].entries[1]);
+  assert.deepEqual(after.categories[0].draw, before.categories[0].draw);
+  assert.equal(before.clubs[0].name, 'Клуб');
+  assert.equal(
+    mergeRosterReceipt(after, { ...receipt, revision: 4, club: before.clubs[0] }),
+    after,
+  );
+});
+
+test('club rename retries the exact stored intent and rejects a receipt for the wrong club or name', async () => {
+  const command: PendingRosterCommand = {
+    kind: 'club-rename',
+    tournamentId,
+    clubId,
+    previousName: 'Клуб',
+    payload: { id: commandId, expectedRevision: 4, name: '  New   Club  ' },
+  };
+  const store = storage();
+  savePendingRoster(store, command);
+  const recovered = readPendingRoster(store, tournamentId)!;
+  assert.deepEqual(recovered, command);
+  const receipt = { revision: 5, club: { id: clubId, name: 'New Club', _count: { entries: 2 } } };
+  const sent: unknown[] = [];
+  const send = async (path: string, body: unknown) => {
+    assert.equal(path, `/tournaments/${tournamentId}/clubs/${clubId}/name`);
+    sent.push(structuredClone(body));
+    return receipt;
+  };
+  const lost = await deliverRosterCommand(recovered, async (path, body) => {
+    await send(path, body);
+    throw new TypeError('lost response');
+  });
+  assert.equal(lost.kind, 'retry');
+  assert.equal((await deliverRosterCommand(recovered, send)).kind, 'success');
+  assert.deepEqual(sent[0], sent[1]);
+  for (const club of [
+    { ...receipt.club, id: categoryId },
+    { ...receipt.club, name: 'Unexpected' },
+  ]) {
+    assert.equal(
+      (await deliverRosterCommand(recovered, async () => ({ ...receipt, club }))).kind,
+      'retry',
+    );
+  }
+  assert.deepEqual(readPendingRoster(store, tournamentId), command);
+});
+
+test('corrupt club rename packets cannot become valid pending commands', () => {
+  const base = {
+    kind: 'club-rename',
+    tournamentId,
+    clubId,
+    previousName: 'Club',
+    payload: { id: commandId, expectedRevision: 4, name: 'New Club' },
+  };
+  for (const value of [
+    { ...base, clubId: 'invalid' },
+    { ...base, payload: { ...base.payload, name: ' ' } },
+    { ...base, payload: { ...base.payload, extra: true } },
+  ]) {
+    const store = storage();
+    store.setItem(`judo.roster.pending.${tournamentId}`, JSON.stringify(value));
+    assert.throws(() => readPendingRoster(store, tournamentId), /ROSTER_STORAGE_INVALID/);
+  }
+});

@@ -48,7 +48,6 @@ export function EntryName({
   const [reason, setReason] = useState(pending?.payload.reason ?? '');
   const [review, setReview] = useState<NameReview | null>(null);
   const [showErrors, setShowErrors] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const category = tournament.categories.find((value) => value.id === entry.categoryId);
   const latest = category?.entries?.find((value) => value.id === entry.id);
@@ -66,10 +65,7 @@ export function EntryName({
     tournament.rosterRevision,
   );
   useEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
     heading.current?.focus({ preventScroll: true });
-    return () => element?.close();
   }, []);
   useEffect(() => {
     setReview(null);
@@ -98,105 +94,102 @@ export function EntryName({
   }
 
   return (
-    <dialog
-      ref={dialog}
-      className="roster-name-dialog"
+    <section
+      id="entry-name-editor"
+      className="roster-name roster-inline-editor"
       aria-labelledby="entry-name-heading"
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!closeDisabled) onClose();
-      }}
     >
-      <section className="panel roster-card roster-name">
-        <div className="roster-card-header">
-          <div>
-            <h2 id="entry-name-heading" ref={heading} tabIndex={-1}>
-              {text('Исправить ФИО', 'Аты-жөнін түзету')}
-            </h2>
-            <p className="field-note">
-              {category?.name ?? entry.categoryId} · {before.club}
-            </p>
-          </div>
-          <button type="button" disabled={closeDisabled} onClick={onClose}>
-            {text('Закрыть', 'Жабу')}
-          </button>
-        </div>
-        <div className="roster-card-body">
-          {error && (
-            <p className="error-box" role="alert">
-              {error}
-            </p>
-          )}
-          <p className="info-note">
-            {text(
-              'Исправление относится только к этому турниру. Связь со спортсменом, категория, клуб, встречи и результаты сохраняются. Исправленные имена появятся в табло, сетках, публичных списках и новых PDF.',
-              'Түзету тек осы турнирге қатысты. Спортшымен байланыс, санат, клуб, кездесулер және нәтижелер сақталады. Түзетілген есімдер таблода, торларда, ашық тізімдерде және жаңа PDF-терде көрсетіледі.',
-            )}
+      <div className="roster-card-header">
+        <div>
+          <h2 id="entry-name-heading" ref={heading} tabIndex={-1}>
+            {text('Исправить ФИО', 'Аты-жөнін түзету')}
+          </h2>
+          <p className="field-note">
+            {category?.name ?? entry.categoryId} · {before.club}
           </p>
-          {pending && (
-            <div className="roster-pending" role="status">
-              <p>
-                {text(
-                  'Результат отправки пока не подтверждён. Повторите сохранённую команду, чтобы проверить исправление.',
-                  'Жіберу нәтижесі әлі расталмады. Түзетуді тексеру үшін сақталған команданы қайталаңыз.',
-                )}
-              </p>
-              <div className="roster-actions">
-                <button
-                  type="button"
-                  className="solid-button"
-                  disabled={retryDisabled}
-                  onClick={() => void onDeliver(pending)}
-                >
-                  {text('Проверить результат', 'Нәтижені тексеру')}
-                </button>
-                <button type="button" onClick={onExportPending}>
-                  {text('Скачать исходную команду', 'Бастапқы команданы жүктеу')}
-                </button>
-              </div>
-            </div>
+        </div>
+        <button type="button" disabled={closeDisabled} onClick={onClose}>
+          {text('Отмена', 'Бас тарту')}
+        </button>
+      </div>
+      <div className="roster-card-body">
+        {error && (
+          <p className="error-box" role="alert">
+            {error}
+          </p>
+        )}
+        <p className="field-note">
+          {text(
+            'Меняется только имя в этом турнире. Сетка и результаты сохранятся.',
+            'Тек осы турнирдегі аты-жөні өзгереді. Тор мен нәтижелер сақталады.',
           )}
-          {!available && !pending && (
-            <p className="error-box" role="alert">
-              {rosterMessage('NAME_CORRECTION_NOT_ALLOWED', locale === 'kk')}
+        </p>
+        {pending && (
+          <div className="roster-pending" role="status">
+            <p>
+              {text(
+                'Результат отправки пока не подтверждён. Повторите сохранённую команду, чтобы проверить исправление.',
+                'Жіберу нәтижесі әлі расталмады. Түзетуді тексеру үшін сақталған команданы қайталаңыз.',
+              )}
             </p>
-          )}
-          <div className="roster-name-fields">
-            <label>
-              {text('Фамилия', 'Тегі')}
-              <input
-                value={lastName}
-                maxLength={80}
-                autoComplete="off"
-                disabled={blocked}
-                onChange={(event) => setLastName(event.target.value)}
-              />
-            </label>
-            <label>
-              {text('Имя', 'Аты')}
-              <input
-                value={firstName}
-                maxLength={80}
-                autoComplete="off"
-                disabled={blocked}
-                onChange={(event) => setFirstName(event.target.value)}
-              />
-            </label>
-          </div>
-          <div className="roster-before-after roster-name-review">
-            <div>
-              <h3>{text('Сейчас', 'Қазір')}</h3>
-              <p>
-                {before.lastName} {before.firstName}
-              </p>
-            </div>
-            <div>
-              <h3>{text('После исправления', 'Түзетілгеннен кейін')}</h3>
-              <p>
-                {normalizeEntryName(lastName) || '—'} {normalizeEntryName(firstName) || '—'}
-              </p>
+            <div className="roster-actions">
+              <button
+                type="button"
+                className="solid-button"
+                disabled={retryDisabled}
+                onClick={() => void onDeliver(pending)}
+              >
+                {text('Проверить результат', 'Нәтижені тексеру')}
+              </button>
+              <button type="button" onClick={onExportPending}>
+                {text('Скачать исходную команду', 'Бастапқы команданы жүктеу')}
+              </button>
             </div>
           </div>
+        )}
+        {!available && !pending && (
+          <p className="error-box" role="alert">
+            {rosterMessage('NAME_CORRECTION_NOT_ALLOWED', locale === 'kk')}
+          </p>
+        )}
+        <div className="roster-name-fields">
+          <label>
+            {text('Фамилия', 'Тегі')}
+            <input
+              value={lastName}
+              maxLength={80}
+              autoComplete="off"
+              disabled={blocked}
+              onChange={(event) => setLastName(event.target.value)}
+            />
+          </label>
+          <label>
+            {text('Имя', 'Аты')}
+            <input
+              value={firstName}
+              maxLength={80}
+              autoComplete="off"
+              disabled={blocked}
+              onChange={(event) => setFirstName(event.target.value)}
+            />
+          </label>
+        </div>
+        <div className="roster-before-after roster-name-review">
+          <div>
+            <h3>{text('Сейчас', 'Қазір')}</h3>
+            <p>
+              {before.lastName} {before.firstName}
+            </p>
+          </div>
+          <div>
+            <h3>{text('После исправления', 'Түзетілгеннен кейін')}</h3>
+            <p>
+              {normalizeEntryName(lastName) || '—'} {normalizeEntryName(firstName) || '—'}
+            </p>
+          </div>
+        </div>
+        <details className="roster-name-comment">
+          <summary>{text('Добавить комментарий', 'Түсініктеме қосу')}</summary>
           <label className="roster-correction-reason">
             {text('Комментарий (необязательно)', 'Түсініктеме (міндетті емес)')}
             <textarea
@@ -211,41 +204,41 @@ export function EntryName({
               )}
             />
           </label>
-          {showErrors && !!errors.length && (
-            <ul className="roster-errors" role="alert">
-              {errors.map((code) => (
-                <li key={code}>{rosterMessage(code, locale === 'kk')}</li>
-              ))}
-            </ul>
-          )}
-          {review && !pending && (
-            <p className="field-note" role="status">
-              {reviewed
-                ? text(
-                    'Сверьте имя до и после, затем сохраните исправление.',
-                    'Бастапқы және түзетілген аты-жөнін салыстырып, түзетуді сақтаңыз.',
-                  )
-                : text(
-                    'Данные изменились. Повторно проверьте исправление перед сохранением.',
-                    'Деректер өзгерді. Сақтау алдында түзетуді қайта тексеріңіз.',
-                  )}
-            </p>
-          )}
-          <div className="roster-actions">
-            <button type="button" disabled={blocked} onClick={check}>
-              {text('Проверить исправление', 'Түзетуді тексеру')}
-            </button>
-            <button
-              type="button"
-              className="solid-button"
-              disabled={blocked || !reviewed || !!errors.length}
-              onClick={commit}
-            >
-              {text('Сохранить ФИО', 'Аты-жөнін сақтау')}
-            </button>
-          </div>
+        </details>
+        {showErrors && !!errors.length && (
+          <ul className="roster-errors" role="alert">
+            {errors.map((code) => (
+              <li key={code}>{rosterMessage(code, locale === 'kk')}</li>
+            ))}
+          </ul>
+        )}
+        {review && !pending && (
+          <p className="field-note" role="status">
+            {reviewed
+              ? text(
+                  'Сверьте имя до и после, затем сохраните исправление.',
+                  'Бастапқы және түзетілген аты-жөнін салыстырып, түзетуді сақтаңыз.',
+                )
+              : text(
+                  'Данные изменились. Повторно проверьте исправление перед сохранением.',
+                  'Деректер өзгерді. Сақтау алдында түзетуді қайта тексеріңіз.',
+                )}
+          </p>
+        )}
+        <div className="roster-actions">
+          <button type="button" disabled={blocked} onClick={check}>
+            {text('Проверить', 'Тексеру')}
+          </button>
+          <button
+            type="button"
+            className="solid-button"
+            disabled={blocked || !reviewed || !!errors.length}
+            onClick={commit}
+          >
+            {text('Сохранить ФИО', 'Аты-жөнін сақтау')}
+          </button>
         </div>
-      </section>
-    </dialog>
+      </div>
+    </section>
   );
 }
