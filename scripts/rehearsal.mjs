@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { format } from 'prettier';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -178,8 +179,9 @@ try {
   }
   await admin.$disconnect();
   report.finishedAt = new Date().toISOString();
-  await writeFile(`${output}/report.json`, JSON.stringify(report, null, 2) + '\n');
+  const formattedReport = await format(JSON.stringify(report), { parser: 'json', printWidth: 100 });
+  await writeFile(`${output}/report.json`, formattedReport);
   await mkdir('docs/reports', { recursive: true });
-  await writeFile('docs/reports/latest-rehearsal.json', JSON.stringify(report, null, 2) + '\n');
+  await writeFile('docs/reports/latest-rehearsal.json', formattedReport);
   console.log(`Report: ${output}/report.json`);
 }

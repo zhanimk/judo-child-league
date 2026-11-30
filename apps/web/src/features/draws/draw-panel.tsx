@@ -19,6 +19,7 @@ import {
 } from './pending-draw';
 import { TiebreakReview } from './tiebreak-review';
 import { WithdrawEntry } from './withdraw-entry';
+import { RebuildCategory, type RebuildSender } from './rebuild-category';
 import { ProtocolDownload } from './protocol-download';
 import { CompetitionDraw } from './competition-draw';
 import { request } from '../tournaments/api';
@@ -54,11 +55,13 @@ export function DrawPanel({
   onUpdate,
   administrationBlocked = false,
   onSchedule,
+  onRebuild,
 }: {
   tournament: Tournament;
   onUpdate: () => Promise<void>;
   administrationBlocked?: boolean;
   onSchedule: () => Promise<void>;
+  onRebuild: RebuildSender;
 }) {
   const { text, locale } = useLanguage();
   const searchParams = useSearchParams();
@@ -507,8 +510,12 @@ export function DrawPanel({
                           'Қатысушысыз санат басталған кезде өткізілмейді. Өтінім енгізу үшін баптаулары сақталады.',
                         )
                       : text(
-                          'Для сетки нужен соперник. В категории один участник; добавьте второго или исправьте заявку до запуска.',
-                          'Тор үшін қарсылас қажет. Санатта бір қатысушы бар; екіншісін қосыңыз немесе басталғанға дейін өтінімді түзетіңіз.',
+                          tournament.rulesSnapshot?.drawPolicy === 'KNOCKOUT_FROM_FIVE'
+                            ? 'В категории один участник. Если соперников больше не будет, создайте и подтвердите первое место без схватки. Подтверждение фиксирует состав категории.'
+                            : 'Для сетки нужен соперник. В категории один участник; добавьте второго или исправьте заявку до запуска.',
+                          tournament.rulesSnapshot?.drawPolicy === 'KNOCKOUT_FROM_FIVE'
+                            ? 'Санатта бір қатысушы бар. Қарсылас болмаса, белдесусіз бірінші орынды жасап, растаңыз. Растау санат құрамын бекітеді.'
+                            : 'Тор үшін қарсылас қажет. Санатта бір қатысушы бар; екіншісін қосыңыз немесе басталғанға дейін өтінімді түзетіңіз.',
                         )}
                   </p>
                 )}
@@ -537,7 +544,11 @@ export function DrawPanel({
                       <span className="draw-action-done">✓ {text('Готово', 'Дайын')}</span>
                     ) : (
                       <button
-                        disabled={blocked || activeEntryCount(category) < 2}
+                        disabled={
+                          blocked ||
+                          activeEntryCount(category) <
+                            (tournament.rulesSnapshot?.drawPolicy === 'KNOCKOUT_FROM_FIVE' ? 1 : 2)
+                        }
                         onClick={() => action('preview')}
                       >
                         {draw
@@ -563,7 +574,9 @@ export function DrawPanel({
                         disabled={blocked || !draw || draw.status === 'STALE'}
                         onClick={() => action('confirm')}
                       >
-                        {text('Подтвердить сетку', 'Торды растау')}
+                        {draw?.snapshot.singleEntryAward === 'PENDING'
+                          ? text('Подтвердить 1-е место без схватки', 'Белдесусіз 1-орынды растау')
+                          : text('Подтвердить сетку', 'Торды растау')}
                       </button>
                     )}
                   </section>
@@ -592,6 +605,18 @@ export function DrawPanel({
                 </div>
                 {draw && draw.status !== 'STALE' && (
                   <>
+                    {draw.status === 'CONFIRMED' && (
+                      <RebuildCategory
+                        key={`${category.id}:${draw.version}`}
+                        tournamentId={tournament.id}
+                        categoryId={category.id}
+                        entries={category.entries ?? []}
+                        disabled={
+                          blocked || !!tournament.archivedAt || tournament.status === 'FINISHED'
+                        }
+                        send={onRebuild}
+                      />
+                    )}
                     <div className="draw-canvas-panel">
                       <DrawView
                         key={draw.id + ':' + draw.version}
@@ -646,17 +671,21 @@ export function DrawPanel({
                     </details>
                     <details className="draw-bottom-section">
                       <summary>{text('Параметры жеребьёвки', 'Жеребе параметрлері')}</summary>
-                      {['KNOCKOUT_FROM_SIX', 'TWO_FORMATS'].includes(
+                      {['KNOCKOUT_FROM_SIX', 'TWO_FORMATS', 'KNOCKOUT_FROM_FIVE'].includes(
                         tournament.rulesSnapshot?.drawPolicy ?? '',
                       ) && (
                         <p className="field-note">
                           {text(
-                            tournament.rulesSnapshot?.drawPolicy === 'TWO_FORMATS'
-                              ? '2–5 — круговая таблица · от 6 — сетка с утешением и двумя бронзами'
-                              : '2–5 — круговая · 6–7 — сетка с двумя бронзами · с 8 — выбранная система',
-                            tournament.rulesSnapshot?.drawPolicy === 'TWO_FORMATS'
-                              ? '2–5 — айналмалы кесте · 6-дан — жұбаныш пен екі қоласы бар тор'
-                              : '2–5 — айналмалы · 6–7 — екі қоласы бар тор · 8-ден — таңдалған жүйе',
+                            tournament.rulesSnapshot?.drawPolicy === 'KNOCKOUT_FROM_FIVE'
+                              ? '2–4 — круговая · от 5 — сетка с утешением и двумя бронзами'
+                              : tournament.rulesSnapshot?.drawPolicy === 'TWO_FORMATS'
+                                ? '2–5 — круговая таблица · от 6 — сетка с утешением и двумя бронзами'
+                                : '2–5 — круговая · 6–7 — сетка с двумя бронзами · с 8 — выбранная система',
+                            tournament.rulesSnapshot?.drawPolicy === 'KNOCKOUT_FROM_FIVE'
+                              ? '2–4 — айналмалы · 5-тен — жұбаныш пен екі қоласы бар тор'
+                              : tournament.rulesSnapshot?.drawPolicy === 'TWO_FORMATS'
+                                ? '2–5 — айналмалы кесте · 6-дан — жұбаныш пен екі қоласы бар тор'
+                                : '2–5 — айналмалы · 6–7 — екі қоласы бар тор · 8-ден — таңдалған жүйе',
                           )}
                         </p>
                       )}

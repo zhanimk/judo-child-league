@@ -139,3 +139,79 @@ test('v6: six/seven competitors use a real knockout with BYEs and two distinct b
         );
       }
 });
+
+test('v8 switches at five without changing v7; every five-person outcome has four distinct medalists and no fake bye contest', () => {
+  for (const format of ['REPECHAGE', 'ROUND_ROBIN', 'MIXED'])
+    for (let n = 2; n <= 128; n++)
+      assert.equal(
+        drawFormat(generateDraw(format, entries(n), 42, 'KNOCKOUT_FROM_FIVE')),
+        n <= 4 ? 'ROUND_ROBIN' : 'REPECHAGE',
+      );
+  assert.equal(drawFormat(generateDraw('REPECHAGE', entries(5), 42, 'TWO_FORMATS')), 'ROUND_ROBIN');
+  for (let seed = 0; seed < 16; seed++) {
+    const draw = generateDraw('REPECHAGE', entries(5), seed, 'KNOCKOUT_FROM_FIVE');
+    assert.equal(draw.matches.length, 5);
+    assert.equal(draw.bronzeByes?.length, 1);
+    for (let bits = 0; bits < 32; bits++) {
+      const winners: Record<string, string> = {};
+      for (const [i, match] of draw.matches.entries()) {
+        const row = resolveMatches(draw, winners).find((row) => row.id === match.id)!;
+        assert.ok(row.ready);
+        winners[match.id] = (bits & (1 << i) ? row.whiteEntryId : row.blueEntryId)!;
+      }
+      const places = placements(draw, winners)!;
+      assert.deepEqual(places.map((p) => p.place).sort(), [1, 2, 3, 3]);
+      assert.equal(new Set(places.map((p) => p.entryId)).size, 4);
+    }
+  }
+});
+
+test('v8 five-person bronze BYE survives every withdrawal subset and completed prefix without fictional results', async () => {
+  const { withdrawalProgress, drawProgress } = await import('../src/draw/index.ts');
+  const original = {
+    ...generateDraw('REPECHAGE', entries(5), 42, 'KNOCKOUT_FROM_FIVE'),
+    tieRanking: 'WINS_ONLY' as const,
+    tieMany: 'ADMIN_REVIEW' as const,
+    tieBreak: 'REMATCH' as const,
+  };
+  const history: Record<string, string> = {};
+  for (let prefix = 0; prefix <= original.matches.length; prefix++) {
+    for (let mask = 0; mask < 32; mask++) {
+      const removed = entries(5)
+        .filter((_, i) => mask & (1 << i))
+        .map((e) => e.id);
+      let result = withdrawalProgress({ ...original, withdrawnEntryIds: removed }, history);
+      for (
+        let i = 0;
+        i < original.matches.length && !drawProgress(result.snapshot, result.winners).complete;
+        i++
+      ) {
+        const row = resolveMatches(result.snapshot, result.winners).find((m) => m.ready)!;
+        assert.ok(row);
+        result = withdrawalProgress(result.snapshot, {
+          ...result.winners,
+          [row.id]: row.whiteEntryId!,
+        });
+      }
+      const places = placements(result.snapshot, result.winners)!;
+      assert.ok(places);
+      assert.equal(new Set(places.map((p) => p.entryId)).size, places.length);
+      assert.ok(places.every((p) => !removed.includes(p.entryId)));
+      for (const [key, winner] of Object.entries(history))
+        assert.equal(result.winners[key], winner);
+    }
+    const ready = resolveMatches(original, history).find((m) => m.ready);
+    if (ready) history[ready.id] = ready.whiteEntryId!;
+  }
+});
+
+test('a sole v8 entrant gets gold only after explicit category confirmation, with no contest or score', () => {
+  const pending = generateDraw('REPECHAGE', entries(1), 42, 'KNOCKOUT_FROM_FIVE');
+  assert.equal(pending.algorithm, 'custom-round-robin-v1');
+  assert.deepEqual(pending.matches, []);
+  assert.equal(placements(pending, {}), null);
+  const approved = { ...pending, singleEntryAward: 'CONFIRMED' as const };
+  assert.deepEqual(placements(approved, {}), [{ place: 1, entryId: 'e0' }]);
+  assert.deepEqual(resolveMatches(approved, {}), []);
+  assert.throws(() => generateDraw('REPECHAGE', entries(1), 42, 'TWO_FORMATS'), /ENTRY_COUNT/);
+});

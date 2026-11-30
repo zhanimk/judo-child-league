@@ -16,6 +16,10 @@ export async function assertUnusedCommandIds(
 ) {
   if (new Set(ids).size !== ids.length) throw new ConflictException('COMMAND_ID_REUSED');
   await lockCommandIds(tx, ids);
+  const deleted = await tx.$queryRaw<
+    { id: string }[]
+  >`SELECT id FROM "AuditEvent" WHERE id = ANY(${ids}::text[]) AND action IN ('ADMINISTRATION_TOURNAMENT_DELETED', 'DELETED_COMMAND_ID') LIMIT 1`;
+  if (deleted.length) throw new ConflictException('COMMAND_ID_REUSED');
   if (await tx.tournamentCommand.findFirst({ where: { id: { in: ids } }, select: { id: true } }))
     throw new ConflictException('COMMAND_ID_REUSED');
   if (await tx.rosterCommand.findFirst({ where: { id: { in: ids } }, select: { id: true } }))

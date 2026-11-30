@@ -1,5 +1,6 @@
 export function resultReasonLabel(reason: string | null | undefined, locale: 'ru' | 'kk') {
   const labels: Record<string, [string, string]> = {
+    MANUAL_DECISION: ['Ручной результат', 'Қолмен енгізілген нәтиже'],
     IPPON: ['Иппон', 'Иппон'],
     COMBINATION: ['Два Waza-ari', 'Екі Waza-ari'],
     TIME: ['Преимущество по оценкам', 'Бағалар бойынша басымдық'],

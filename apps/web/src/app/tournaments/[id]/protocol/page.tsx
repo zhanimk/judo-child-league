@@ -1,5 +1,5 @@
-import { DrawProtocol } from '../../../../features/draws/draw-protocol';
+import { redirect } from 'next/navigation';
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <DrawProtocol tournamentId={id} />;
+  redirect(`/tournaments/${id}?section=protocols`);
 }

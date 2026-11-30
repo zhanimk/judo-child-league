@@ -7,25 +7,77 @@
   gap: 24px;
   min-width: 0;
 }
-.tournament-information h2 {
-  margin: 0 0 12px;
+.tournament-information h2,
+.tournament-information h3 {
+  margin: 0;
+}
+.information-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 14px;
+}
+.information-fact,
+.information-poster {
+  padding: clamp(16px, 2.5vw, 24px);
+  border: 1px solid #d8e2ee;
+  border-radius: 14px;
+  background: #f4f8fd;
+}
+.information-fact h2,
+.information-poster h2 {
+  font-size: 1.1rem;
+}
+.information-layout {
+  display: grid;
+  gap: clamp(18px, 4vw, 36px);
+  align-items: start;
+}
+.information-layout-poster {
+  grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr);
+}
+.information-program {
+  min-width: 0;
+}
+.information-program-section {
+  border-top: 1px solid #d8e2ee;
+  padding-top: 14px;
+  margin-top: 16px;
+}
+.information-program-section h3 {
+  font-size: 1.05rem;
+  line-height: 1.35;
 }
 .information-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.65;
+  margin: 8px 0 0;
 }
 .information-image {
   display: block;
-  width: auto;
-  max-width: 100%;
+  width: 100%;
+  max-width: 580px;
   height: auto;
-  margin-top: 16px;
+  margin: 14px 0;
+  border-radius: 8px;
   border: 1px solid #d5dce5;
 }
-.information-image-link {
-  display: inline-block;
-  margin: 8px 0;
+.information-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 6px 12px;
+  border: 1px solid #9fb4cc;
+  border-radius: 8px;
+  color: #163a66;
+  font-weight: 650;
+  background: #fff;
+}
+@media (max-width: 700px) {
+  .information-layout-poster {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .information-editor {
   display: grid;

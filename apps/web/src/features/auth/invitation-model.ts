@@ -30,7 +30,7 @@ export function restoreInvitationPending(raw: string, tatamiId: string): Invitat
     p.kind !== 'REVOKE' ||
     !isUuid(p.invitationId) ||
     typeof p.body.reason !== 'string' ||
-    p.body.reason.trim().length < 3 ||
+    (p.body.reason.trim().length > 0 && p.body.reason.trim().length < 3) ||
     p.body.reason.length > 500
   )
     throw new Error('SAVED_INVITATION_INVALID');

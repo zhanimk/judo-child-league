@@ -72,7 +72,7 @@ try {
       );
     const d = await call(`/categories/${c.body.id}/draw/preview`, {});
     assert.equal(d.status, 201);
-    assert.equal(d.body.snapshot.matches.length, (n * (n - 1)) / 2);
+    assert.equal(d.body.snapshot.matches.length, n === 5 ? 5 : (n * (n - 1)) / 2);
   }
   await Promise.all([
     call(`/tournaments/${tournament}/publish`, {}),
@@ -104,7 +104,7 @@ try {
       null,
     );
     await call(`/categories/${id}/draw/publication`, { published: true, expectedRevision: 0 });
-    assert.equal(c.body.contests.length, id === cats[0] ? 1 : 10);
+    assert.equal(c.body.contests.length, id === cats[0] ? 1 : 5);
     const ready = c.body.contests.find((contest) => contest.status === 'READY');
     assert.equal(
       (

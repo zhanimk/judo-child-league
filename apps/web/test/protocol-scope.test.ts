@@ -46,3 +46,14 @@ test('team standings use only participating categories for both all and selected
     'active',
   ]);
 });
+
+test('final results omit empty categories in both all and selected scope', () => {
+  assert.deepEqual(
+    exportCategories(categories, 'RESULTS').map((c) => c.id),
+    ['active'],
+  );
+  assert.deepEqual(
+    exportSelection(categories, 'RESULTS', ['empty', 'archived', 'active', 'missing']),
+    ['active'],
+  );
+});

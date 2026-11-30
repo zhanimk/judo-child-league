@@ -13,7 +13,12 @@ export type Entry = {
 export type Club = { id: string; name: string; _count: { entries: number } };
 export type Category = {
   homeTatamiId?: string | null;
-  draw?: { status: string; publishedAt: string | null; _count: { contests: number } } | null;
+  draw?: {
+    snapshot?: { singleEntryAward?: 'PENDING' | 'CONFIRMED' };
+    status: string;
+    publishedAt: string | null;
+    _count: { contests: number };
+  } | null;
   format: string;
   id: string;
   name: string;
@@ -27,6 +32,7 @@ export type Category = {
   _count?: { entries: number };
 };
 export type Tournament = {
+  archivedAt?: string | null;
   administrationRevision: number;
   rulesSnapshot?: {
     version: string;

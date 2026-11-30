@@ -331,7 +331,7 @@ test('two work roles preserve technical role identities', () => {
   assert.equal(workRole('OPERATOR'), 'JUDGE');
   assert.equal(workRole('HEAD_REFEREE'), null);
 });
-test('access DTOs require UUID/version/token and a meaningful takeover/revoke reason', async () => {
+test('access DTOs require UUID/version/token and valid optional takeover/revoke comments', async () => {
   const h = harness();
   const invite = {
     id: randomUUID(),
@@ -351,9 +351,9 @@ test('access DTOs require UUID/version/token and a meaningful takeover/revoke re
   for (const [Type, value] of [
     [InviteDto, { ...invite, token: 'short' }],
     [InviteDto, { ...invite, expectedRevision: -1 }],
-    [ControlAccessDto, h.packet('TAKEOVER')],
+    [ControlAccessDto, h.packet('TAKEOVER', { reason: 'x' })],
     [ControlAccessDto, h.packet('RELEASE', { deviceId: 'other' })],
-    [RevokeInvitationDto, { id: randomUUID(), expectedRevision: 0, reason: '' }],
+    [RevokeInvitationDto, { id: randomUUID(), expectedRevision: 0, reason: 'x' }],
   ])
     assert.ok((await validate(plainToInstance(Type, value))).length > 0);
 });

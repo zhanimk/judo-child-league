@@ -6,7 +6,7 @@ import type { ProtocolKind } from './protocol-model.js';
 export function protocolScope<
   T extends { entries: readonly unknown[]; draw: { status: string } | null },
 >(categories: readonly T[], kind: ProtocolKind) {
-  if (kind !== 'DRAW' && kind !== 'TEAMS') return categories;
+  if (kind !== 'DRAW' && kind !== 'TEAMS' && kind !== 'RESULTS') return categories;
   const active = categories.filter((category) => category.entries.length > 0);
   if (!active.length) throw new ConflictException('NO_ACTIVE_CATEGORIES');
   if (kind === 'DRAW' && active.some((category) => category.draw?.status === 'STALE'))

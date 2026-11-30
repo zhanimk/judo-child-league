@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useLanguage } from '../../shared/i18n/provider';
 import { request } from '../tournaments/api';
 import { pollSnapshots } from '../../shared/live/snapshot-poller';
@@ -13,16 +14,20 @@ import {
   pendingProtocolJson,
   readPendingProtocol,
   savePendingProtocol,
-  protocolKinds,
+  creatableProtocolKinds,
   type PendingProtocol,
   type ProtocolArtifact,
   type ProtocolKind,
 } from './protocol-model';
 import { useProtocolHistory } from './use-protocol-history';
 import './protocol-publications.css';
+import '../draws/protocol-download.css';
 
 export function ProtocolPublications({ tournamentId }: { tournamentId: string }) {
   const { text, locale } = useLanguage();
+  const initialCategory = useSearchParams().get('categoryId');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const dialogTitle = useId();
   const [beforeVersion, setBeforeVersion] = useState<number | undefined>();
   const {
     history,
@@ -33,8 +38,8 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
   const [categoriesReady, setCategoriesReady] = useState(false);
   const [kind, setKind] = useState<ProtocolKind>('DRAW'),
     [lang, setLang] = useState<'ru' | 'kk'>(locale);
-  const [scope, setScope] = useState<'ALL' | 'SELECTED'>('ALL'),
-    [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [scope, setScope] = useState<'ALL' | 'SELECTED'>(initialCategory ? 'SELECTED' : 'ALL'),
+    [selectedIds, setSelectedIds] = useState<string[]>(initialCategory ? [initialCategory] : []);
   const [reason, setReason] = useState('');
   const [pending, setPending] = useState<PendingProtocol | null>(null),
     [ready, setReady] = useState(false);
@@ -60,7 +65,8 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
     history?.revision,
     visibilityReason,
   ]);
-  const validReason = (value: string) => value.trim().length >= 3 && value.trim().length <= 500;
+  const validReason = (value: string) =>
+    (value.trim().length === 0 || value.trim().length >= 3) && value.trim().length <= 500;
 
   useEffect(() => {
     mounted.current = true;
@@ -118,6 +124,7 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
     try {
       const result = await deliverProtocol(command, (path, body) => request(path, body));
       if (result.kind === 'retry') {
+        dialog.current?.close();
         if (mounted.current)
           setError(
             text(
@@ -134,6 +141,7 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
         clearPendingProtocol(sessionStorage, command);
         if (mounted.current) {
           setPending(null);
+          if (command.action === 'CREATE') dialog.current?.close();
           setSelection(null);
           setApproved('');
           setReason('');
@@ -150,6 +158,7 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
           );
         }
       } else {
+        dialog.current?.close();
         clearPendingProtocol(sessionStorage, command);
         if (mounted.current) {
           setPending(null);
@@ -164,6 +173,7 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
         await refresh();
       }
     } catch {
+      dialog.current?.close();
       if (mounted.current)
         setError(
           text(
@@ -292,7 +302,8 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
                 ? text(...protocolLabels[pending.body.kind])
                 : `${text(...protocolLabels[pending.artifactSnapshot.kind])} · ${text('Версия', 'Нұсқа')} ${pending.artifactSnapshot.version}`}
               {' · '}
-              {text('Причина', 'Себебі')}: {pending.body.reason}
+              {text('Комментарий (необязательно)', 'Түсініктеме (міндетті емес)')}:{' '}
+              {pending.body.reason}
             </p>
             <p className="field-note">
               {text('ID команды', 'Команда ID')}: <code>{pending.body.id}</code>
@@ -317,112 +328,133 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
             {text('Повторно открыть сохранённые данные', 'Сақталған деректерді қайта ашу')}
           </button>
         )}
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            create();
-          }}
+        <button
+          className="solid-button"
+          disabled={blocked}
+          onClick={() => dialog.current?.showModal()}
         >
-          <fieldset disabled={blocked || !!selection}>
-            <legend>{text('Создать новую версию', 'Жаңа нұсқа жасау')}</legend>
-            <div className="protocol-fields">
-              <label>
-                {text('Документ', 'Құжат')}
-                <select
-                  value={kind}
-                  onChange={(event) => setKind(event.target.value as ProtocolKind)}
-                >
-                  {protocolKinds.map((value) => (
-                    <option key={value} value={value}>
-                      {text(...protocolLabels[value])}
+          {text('Создать протоколы', 'Хаттамаларды жасау')}
+        </button>
+        <dialog ref={dialog} className="protocol-export" aria-labelledby={dialogTitle}>
+          <button type="button" onClick={() => dialog.current?.close()}>
+            {text('Закрыть', 'Жабу')} ×
+          </button>
+          <h2 id={dialogTitle}>{text('Создать протоколы', 'Хаттамаларды жасау')}</h2>
+          <p>
+            {text(
+              'Выберите вид документа. Все категории турнира включаются одним действием.',
+              'Құжат түрін таңдаңыз. Турнирдің барлық санаттары бір әрекетпен қосылады.',
+            )}
+          </p>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              create();
+            }}
+          >
+            <fieldset disabled={blocked || !!selection}>
+              <legend>{text('Создать новую версию', 'Жаңа нұсқа жасау')}</legend>
+              <div className="protocol-fields">
+                <label>
+                  {text('Документ', 'Құжат')}
+                  <select
+                    value={kind}
+                    onChange={(event) => setKind(event.target.value as ProtocolKind)}
+                  >
+                    {creatableProtocolKinds.map((value) => (
+                      <option key={value} value={value}>
+                        {text(...protocolLabels[value])}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {text('Язык PDF', 'PDF тілі')}
+                  <select
+                    value={lang}
+                    onChange={(event) => setLang(event.target.value as 'ru' | 'kk')}
+                  >
+                    <option value="ru">Русский</option>
+                    <option value="kk">Қазақша</option>
+                  </select>
+                </label>
+                <label>
+                  {text('Категории', 'Санаттар')}
+                  <select
+                    value={scope}
+                    onChange={(event) => setScope(event.target.value as 'ALL' | 'SELECTED')}
+                  >
+                    <option value="ALL">{text('Все категории', 'Барлық санаттар')}</option>
+                    <option value="SELECTED">
+                      {text('Выбрать категории', 'Санаттарды таңдау')}
                     </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {text('Язык PDF', 'PDF тілі')}
-                <select
-                  value={lang}
-                  onChange={(event) => setLang(event.target.value as 'ru' | 'kk')}
-                >
-                  <option value="ru">Русский</option>
-                  <option value="kk">Қазақша</option>
-                </select>
-              </label>
-              <label>
-                {text('Категории', 'Санаттар')}
-                <select
-                  value={scope}
-                  onChange={(event) => setScope(event.target.value as 'ALL' | 'SELECTED')}
-                >
-                  <option value="ALL">{text('Все категории', 'Барлық санаттар')}</option>
-                  <option value="SELECTED">{text('Выбрать категории', 'Санаттарды таңдау')}</option>
-                </select>
-              </label>
-            </div>
-            {!categoriesReady && (
-              <p role="status">
-                {text(
-                  'Проверяем актуальные категории. Создание файла доступно после загрузки.',
-                  'Қазіргі санаттар тексерілуде. Файл жасау жүктелгеннен кейін қолжетімді.',
-                )}
-              </p>
-            )}
-            {scope === 'SELECTED' && (
-              <div className="protocol-category-options">
-                {eligible.map((category) => (
-                  <label key={category.id}>
-                    <input
-                      type="checkbox"
-                      checked={chosen.includes(category.id)}
-                      onChange={(event) =>
-                        setSelectedIds((current) =>
-                          event.target.checked
-                            ? [...current, category.id]
-                            : current.filter((id) => id !== category.id),
-                        )
-                      }
-                    />
-                    {category.name}
-                  </label>
-                ))}
+                  </select>
+                </label>
               </div>
-            )}
-            {kind === 'TEAMS' && (
-              <p className="field-note">
-                {text(
-                  'Золото, серебро, бронза. Каждая включённая категория должна быть полностью подтверждена; неразрешённое равенство блокирует итог.',
-                  'Алтын, күміс, қола. Әр қосылған санат толық расталуы керек; шешілмеген теңдік қорытындыны бұғаттайды.',
-                )}
-              </p>
-            )}
-            <label>
-              {text('Причина выпуска версии', 'Нұсқаны шығару себебі')}
-              <textarea
-                rows={2}
-                maxLength={500}
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                placeholder={text('3–500 символов', '3–500 таңба')}
-              />
-            </label>
-            <button
-              className="solid-button"
-              type="submit"
-              disabled={
-                blocked ||
-                !categoriesReady ||
-                !eligible.length ||
-                !validReason(reason) ||
-                (scope === 'SELECTED' && !chosen.length)
-              }
-            >
-              {busy
-                ? text('Сохраняем…', 'Сақталуда…')
-                : text('Создать PDF для проверки', 'Тексеру үшін PDF жасау')}
-            </button>
-          </fieldset>
-        </form>
+              {!categoriesReady && (
+                <p role="status">
+                  {text(
+                    'Проверяем актуальные категории. Создание файла доступно после загрузки.',
+                    'Қазіргі санаттар тексерілуде. Файл жасау жүктелгеннен кейін қолжетімді.',
+                  )}
+                </p>
+              )}
+              {scope === 'SELECTED' && (
+                <div className="protocol-category-options">
+                  {eligible.map((category) => (
+                    <label key={category.id}>
+                      <input
+                        type="checkbox"
+                        checked={chosen.includes(category.id)}
+                        onChange={(event) =>
+                          setSelectedIds((current) =>
+                            event.target.checked
+                              ? [...current, category.id]
+                              : current.filter((id) => id !== category.id),
+                          )
+                        }
+                      />
+                      {category.name}
+                    </label>
+                  ))}
+                </div>
+              )}
+              {(kind === 'RESULTS' || kind === 'TEAMS') && (
+                <p className="field-note">
+                  {text(
+                    'Призёры по категориям и общий командный зачёт по медалям в одном PDF. Каждая включённая категория должна быть полностью подтверждена; неразрешённое равенство блокирует итог.',
+                    'Санаттар бойынша жүлдегерлер мен медальдар бойынша командалық есеп бір PDF ішінде. Әр қосылған санат толық расталуы керек; шешілмеген теңдік қорытындыны бұғаттайды.',
+                  )}
+                </p>
+              )}
+              <label>
+                {text('Комментарий (необязательно)', 'Түсініктеме (міндетті емес)')}
+                <textarea
+                  rows={2}
+                  maxLength={500}
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  placeholder={text('3–500 символов', '3–500 таңба')}
+                />
+              </label>
+              <button
+                className="solid-button"
+                type="submit"
+                disabled={
+                  blocked ||
+                  !categoriesReady ||
+                  !eligible.length ||
+                  !validReason(reason) ||
+                  (scope === 'SELECTED' && !chosen.length)
+                }
+              >
+                {busy
+                  ? text('Сохраняем…', 'Сақталуда…')
+                  : text('Создать протоколы', 'Хаттамаларды жасау')}
+              </button>
+            </fieldset>
+          </form>
+        </dialog>
       </section>
       {selection && (
         <section className="panel protocol-publish-card">
@@ -437,7 +469,7 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
             {selection.artifact.lang.toUpperCase()}
           </p>
           <label>
-            {text('Причина', 'Себебі')}
+            {text('Комментарий (необязательно)', 'Түсініктеме (міндетті емес)')}
             <textarea
               value={visibilityReason}
               maxLength={500}

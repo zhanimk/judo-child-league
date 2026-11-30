@@ -12,6 +12,7 @@ export const reasons: Record<string, string> = {
   IPPON: 'Иппон',
   COMBINATION: 'Комбинация оценок',
   TIME: 'Преимущество по оценкам',
+  MANUAL_DECISION: 'Ручной результат',
   ACCUMULATED_SHIDO: 'Накопление Shido',
   GOLDEN_SCORE: 'Оценка в Golden Score',
 };

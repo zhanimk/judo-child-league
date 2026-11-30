@@ -149,7 +149,7 @@ export function WithdrawEntry({
       disabled ||
       lock.current ||
       pendingRef.current ||
-      reason.trim().length < 3 ||
+      (reason.trim().length > 0 && reason.trim().length < 3) ||
       !restored ||
       storageError
     )
@@ -257,7 +257,7 @@ export function WithdrawEntry({
             </select>
           </label>
           <label>
-            {text('Причина', 'Себебі')}
+            {text('Комментарий (необязательно)', 'Түсініктеме (міндетті емес)')}
             <textarea
               value={reason}
               maxLength={500}
@@ -291,7 +291,12 @@ export function WithdrawEntry({
                 </p>
               )}
               <button
-                disabled={disabled || busy || impact.blocked || reason.trim().length < 3}
+                disabled={
+                  disabled ||
+                  busy ||
+                  impact.blocked ||
+                  (reason.trim().length > 0 && reason.trim().length < 3)
+                }
                 onClick={approve}
               >
                 {text(

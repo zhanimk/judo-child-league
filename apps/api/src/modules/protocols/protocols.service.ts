@@ -26,7 +26,7 @@ export class ProtocolsService {
     categoryIds?: string[],
   ) {
     await this.auth.owner(user, id);
-    if (kind !== 'DRAW' && kind !== 'PARTICIPANTS' && kind !== 'TEAMS')
+    if (!['DRAW', 'PARTICIPANTS', 'RESULTS', 'TEAMS'].includes(kind))
       throw new ConflictException('PROTOCOL_NOT_AVAILABLE');
     if (categoryId && categoryIds) throw new BadRequestException('AMBIGUOUS_CATEGORY_SCOPE');
     const ids = categoryIds ?? (categoryId ? [categoryId] : undefined);
@@ -54,7 +54,7 @@ export class ProtocolsService {
     if (ids && t.categories.length !== new Set(ids).size)
       throw new NotFoundException('CATEGORY_NOT_FOUND');
     const categories = [...protocolScope(t.categories, kind)];
-    if (kind === 'TEAMS') requireTeamResults(categories);
+    if (kind === 'TEAMS' || kind === 'RESULTS') requireTeamResults(categories);
     return renderProtocol({ ...t, categories }, kind, lang, ids ? 'SELECTED' : 'ALL');
   }
 }

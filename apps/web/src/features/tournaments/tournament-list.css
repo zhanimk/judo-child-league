@@ -52,3 +52,163 @@
     width: 100%;
   }
 }
+
+.tournament-delete {
+  padding: 12px;
+}
+.tournament-delete input {
+  width: 100%;
+}
+
+/* A card has two sibling actions: the primary link and the destructive footer. */
+.platform .tournament-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 20px;
+}
+.platform .tournament-grid.single-tournament {
+  grid-template-columns: minmax(0, 1fr);
+}
+.platform .tournament-item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid #d6dfeb;
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
+  box-shadow: 0 2px 8px #18243b05;
+}
+.platform .tournament-item > .tournament-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 24px;
+  border: 0;
+  border-radius: 0;
+}
+.platform .tournament-item > .tournament-card:hover {
+  background: #f7faff;
+  box-shadow: none;
+}
+.platform .tournament-item > .tournament-card:focus-visible {
+  outline: 3px solid #245bbe;
+  outline-offset: -3px;
+}
+.platform .tournament-item .card-top {
+  margin: 0 0 16px;
+}
+.platform .tournament-item .draft {
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+.platform .tournament-item[data-status='RUNNING'] .draft {
+  color: #146046;
+  background: #eaf7f0;
+  border-color: #bbdfcb;
+}
+.platform .tournament-item[data-status='FINISHED'] .draft,
+.platform .tournament-item[data-status='ARCHIVED'] .draft {
+  color: #47566e;
+  background: #f0f3f8;
+  border-color: #d6dfeb;
+}
+.platform .tournament-item h3 {
+  margin: 0 0 10px;
+  color: #17253e;
+  font-size: 20px;
+  line-height: 1.4;
+}
+.platform .tournament-item .tournament-card > p {
+  margin: 0;
+  color: #52647e;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.platform .tournament-item .card-date {
+  margin: 16px 0 20px;
+  color: #354966;
+  font-size: 13px;
+  font-weight: 600;
+}
+.platform .tournament-item footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+  margin: auto 0 0;
+  padding: 16px 0 0;
+}
+.platform .tournament-item footer span {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #f0f4f9;
+  color: #354966;
+  font-size: 12px;
+  font-weight: 600;
+}
+.platform .tournament-item .tournament-open {
+  margin-top: 16px;
+  padding-top: 16px;
+  line-height: 1.5;
+  color: #214d87;
+}
+.platform .tournament-item .tournament-delete {
+  padding: 12px 24px;
+  border-top: 1px solid #e3e9f1;
+  background: #fafbfd;
+}
+.platform .tournament-delete-trigger {
+  min-height: 36px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: #934044;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+.platform .tournament-delete-trigger:hover:enabled {
+  color: #a41c26;
+  text-decoration: underline;
+  background: transparent;
+}
+.platform .tournament-delete.is-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 24px;
+  background: #fff6f5;
+}
+.platform .tournament-delete.is-open > p,
+.platform .tournament-delete.is-open > label {
+  width: 100%;
+  margin: 0;
+  color: #6b3036;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.platform .tournament-delete.is-open > label {
+  display: grid;
+  gap: 8px;
+  font-weight: 600;
+}
+@media (max-width: 1100px) {
+  .platform .tournament-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .platform .tournament-item > .tournament-card {
+    padding: 18px;
+  }
+  .platform .tournament-item h3 {
+    font-size: 18px;
+  }
+  .platform .tournament-item .tournament-delete {
+    padding: 12px 18px;
+  }
+}

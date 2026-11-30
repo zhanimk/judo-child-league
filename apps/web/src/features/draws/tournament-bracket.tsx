@@ -85,9 +85,24 @@ export function TournamentBracket({
       ...(showMedals
         ? medals.cards.map((node) => {
             const contest = contests.find((c) => c.key === node.matchId);
+            const sourceId =
+              node.id.startsWith('bronze-bye-') && node.white && 'loserOf' in node.white
+                ? node.white.loserOf
+                : null;
+            const byeSource = sourceId ? contests.find((c) => c.key === sourceId) : null;
+            const byeEntryId =
+              byeSource?.status === 'CONFIRMED' && byeSource.winnerEntryId
+                ? byeSource.winnerEntryId === byeSource.whiteEntryId
+                  ? byeSource.blueEntryId
+                  : byeSource.whiteEntryId
+                : null;
             return {
               ...node,
-              white: contest?.whiteEntryId ? { entryId: contest.whiteEntryId } : node.white,
+              white: byeEntryId
+                ? { entryId: byeEntryId }
+                : contest?.whiteEntryId
+                  ? { entryId: contest.whiteEntryId }
+                  : node.white,
               blue: contest?.blueEntryId ? { entryId: contest.blueEntryId } : node.blue,
             };
           })
@@ -99,16 +114,20 @@ export function TournamentBracket({
   };
   useEffect(() => {
     const width = viewport.current?.clientWidth;
-    if (width) setScale(width < 760 ? 1 : Math.max(0.25, Math.min(1, (width - 40) / layout.width)));
+    if (width) setScale(width < 760 ? 1 : Math.max(0.25, Math.min(1, (width - 84) / layout.width)));
   }, [layout.width]);
   const stage = (matchId: string | null) => draw.matches.find((m) => m.id === matchId)?.stage;
   const cardTitle = (card: (typeof layout.cards)[number]) =>
-    stage(card.matchId) === 'BRONZE'
-      ? text('За 3-е место', '3-орын үшін')
-      : stage(card.matchId) === 'REPECHAGE'
-        ? text('Утешение', 'Жұбаныш')
-        : roundName(card.round);
+    card.id.startsWith('bronze-bye-')
+      ? text('Бронза без схватки', 'Белдесусіз қола')
+      : stage(card.matchId) === 'BRONZE'
+        ? text('За 3-е место', '3-орын үшін')
+        : stage(card.matchId) === 'REPECHAGE'
+          ? text('Утешение', 'Жұбаныш')
+          : roundName(card.round);
   const entryMap = new Map(entries.map((e) => [e.id, e]));
+  const matchNumbers = new Map(draw.matches.map((match, index) => [match.id, index + 1]));
+  const matchLabel = (id: string) => `№ ${matchNumbers.get(id) ?? id}`;
   const roundName = (r: number) =>
     r === rounds
       ? text('Финал', 'Финал')
@@ -137,8 +156,9 @@ export function TournamentBracket({
             </>
           ) : slot ? (
             <>
-              <strong>{slotLabel(slot)}</strong>
-              <small>{text('Ожидаем результат', 'Нәтижені күтеміз')}</small>
+              <strong aria-label={text('Участник ещё не определён', 'Қатысушы әлі анықталмаған')}>
+                —
+              </strong>
             </>
           ) : (
             <>
@@ -157,8 +177,8 @@ export function TournamentBracket({
   }
   function slotLabel(slot: Slot | null) {
     if (!slot) return 'BYE';
-    if ('winnerOf' in slot) return text('Победитель ', 'Жеңімпаз ') + slot.winnerOf;
-    if ('loserOf' in slot) return text('Проигравший ', 'Жеңілген ') + slot.loserOf;
+    if ('winnerOf' in slot) return text('Победитель ', 'Жеңімпаз ') + matchLabel(slot.winnerOf);
+    if ('loserOf' in slot) return text('Проигравший ', 'Жеңілген ') + matchLabel(slot.loserOf);
     if ('pool' in slot) return text('Группа ', 'Топ ') + slot.pool + ' · ' + slot.place;
     const entry = entryMap.get(slot.entryId);
     return entry
@@ -234,7 +254,7 @@ export function TournamentBracket({
                   0.25,
                   Math.min(
                     1,
-                    ((viewport.current?.clientWidth ?? layout.width) - 40) / layout.width,
+                    ((viewport.current?.clientWidth ?? layout.width) - 84) / layout.width,
                   ),
                 ),
               )
@@ -272,7 +292,7 @@ export function TournamentBracket({
       >
         <div
           style={{
-            width: layout.width * scale + 40,
+            width: layout.width * scale + 84,
             height: layout.height * scale + 32,
             position: 'relative',
           }}
@@ -323,15 +343,24 @@ export function TournamentBracket({
                   className={`bracket-match ${c.round === rounds && stage(c.matchId) !== 'BRONZE' && stage(c.matchId) !== 'REPECHAGE' ? 'final' : ''} ${stage(c.matchId) === 'BRONZE' ? 'bronze' : ''} ${!c.matchId ? 'bye' : ''} ${selected === c.id ? 'selected' : ''}`}
                   style={{ left: c.x, top: c.y, width: CARD_WIDTH, height: CARD_HEIGHT }}
                 >
+                  {c.matchId && (
+                    <span
+                      className="bracket-match-number"
+                      aria-label={`${text('Схватка', 'Белдесу')} ${matchLabel(c.matchId)}`}
+                    >
+                      <small aria-hidden="true">№</small>
+                      <b>{matchNumbers.get(c.matchId)}</b>
+                    </span>
+                  )}
                   <button
                     type="button"
                     className="bracket-card-main"
                     aria-pressed={selected === c.id}
                     onClick={() => setSelected((v) => (v === c.id ? null : c.id))}
-                    aria-label={`${cardTitle(c)} · ${c.id}. ${slotLabel(c.white)} / ${slotLabel(c.blue)}`}
+                    aria-label={`${cardTitle(c)} · ${c.matchId ? matchLabel(c.matchId) : 'BYE'}. ${slotLabel(c.white)} / ${slotLabel(c.blue)}`}
                   >
                     <span className="bracket-match-heading">
-                      <b>{c.matchId ?? 'BYE'}</b>
+                      <b>{c.matchId ? matchLabel(c.matchId) : 'BYE'}</b>
                       <span>{!c.matchId ? text('Свободный проход', 'Бос өту') : cardTitle(c)}</span>
                     </span>
                     {athlete(c.white, 'white', !c.matchId)}
@@ -339,7 +368,11 @@ export function TournamentBracket({
                   </button>
                   <div className="bracket-match-footer">
                     {!c.matchId ? (
-                      <span>{text('Проход без схватки', 'Белдесусіз өту')}</span>
+                      <span>
+                        {c.id.startsWith('bronze-bye-')
+                          ? text('Бронза без схватки', 'Белдесусіз қола')
+                          : text('Проход без схватки', 'Белдесусіз өту')}
+                      </span>
                     ) : contest?.status === 'CONFIRMED' ? (
                       <span className="bracket-assigned">
                         {text('Победитель', 'Жеңімпаз')}:{' '}
@@ -377,7 +410,7 @@ export function TournamentBracket({
         <section className="bracket-details" aria-live="polite">
           <div>
             <strong>
-              {cardTitle(detail)} · {detail.matchId ?? 'BYE'}
+              {cardTitle(detail)} · {detail.matchId ? matchLabel(detail.matchId) : 'BYE'}
             </strong>
             <button
               type="button"
@@ -392,7 +425,7 @@ export function TournamentBracket({
             return (
               <p key={i}>
                 <b>{i === 0 ? text('Белый', 'Ақ') : text('Синий', 'Көк')}: </b>
-                {e ? `${e.lastName} ${e.firstName} · ${e.club}` : slotLabel(slot)}
+                {e ? `${e.lastName} ${e.firstName} · ${e.club}` : slot ? '—' : 'BYE'}
               </p>
             );
           })}

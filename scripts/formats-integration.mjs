@@ -72,8 +72,13 @@ try {
         birthYear: 2012,
       });
     const preview = await post(`/categories/${c.id}/draw/preview`);
-    if (count < 6) assert.equal(preview.snapshot.algorithm, 'custom-round-robin-v1');
-    else assert.equal(preview.snapshot.matches.filter((m) => m.stage === 'BRONZE').length, 2);
+    if (count < 5) assert.equal(preview.snapshot.algorithm, 'custom-round-robin-v1');
+    else
+      assert.equal(
+        preview.snapshot.matches.filter((m) => m.stage === 'BRONZE').length +
+          (preview.snapshot.bronzeByes?.length ?? 0),
+        2,
+      );
     assert.equal((await call(`/tournaments/${tournament}/start`, {})).status, 409);
     await post(`/categories/${c.id}/draw/confirm`, { version: preview.version });
     await post(`/categories/${c.id}/draw/publication`, { published: true, expectedRevision: 0 });
@@ -95,18 +100,18 @@ try {
   );
   const frozen = (await db.tournament.findUniqueOrThrow({ where: { id: tournament } }))
     .rulesSnapshot;
-  assert.equal(frozen.version, 'custom-2026-v7');
+  assert.equal(frozen.version, 'custom-2026-v8');
   assert.equal(frozen.tieRanking, 'WINS_ONLY');
   assert.equal(frozen.tieMany, 'ADMIN_REVIEW');
   assert.equal(frozen.roundRobinMedals, 'TWO_BRONZE_FOR_FOUR_FIVE');
-  assert.equal(frozen.drawPolicy, 'TWO_FORMATS');
+  assert.equal(frozen.drawPolicy, 'KNOCKOUT_FROM_FIVE');
   for (const c of await db.category.findMany({
     where: { tournamentId: tournament },
     include: { _count: { select: { entries: true } } },
   })) {
     assert.equal(
       frozen.categories[c.id].resolvedFormat,
-      c._count.entries < 6 ? 'ROUND_ROBIN' : c.format,
+      c._count.entries < 5 ? 'ROUND_ROBIN' : c.format,
     );
   }
   const mats = (await call(`/tournaments/${tournament}/tatamis`)).body;
@@ -191,8 +196,8 @@ try {
     (n, d) => n + d.snapshot.matches.filter((m) => m.tieBreakRound).length,
     0,
   );
-  // v7 normalizes the requested MIXED12 into a 12-person knockout (15 bouts).
-  assert.equal(completed, 59 + extra);
+  // v8 normalizes the requested MIXED12 into a 12-person knockout (15 bouts).
+  assert.equal(completed, 54 + extra);
   assert.ok(shidoLoser, 'the semifinals must exercise a third-Shido loss');
   const shidoCategory = await db.category.findFirstOrThrow({
     where: { tournamentId: tournament, name: 'REPECHAGE8' },
@@ -297,7 +302,7 @@ try {
       printed.rows.map((r) => r.entry.id),
       result.places.filter((p) => p.place <= 3).map((p) => p.entryId),
     );
-    if ([4, 5].includes(c.entries.length)) {
+    if (c.entries.length === 4) {
       assert.equal(result.draw.roundRobinMedals, 'TWO_BRONZE_FOR_FOUR_FIVE');
       assert.deepEqual(
         printed.rows.map((r) => r.place),
@@ -317,7 +322,7 @@ try {
       );
       assert.ok(drawPlaces(pending).rows.every((r) => !r.entry));
     }
-    if (c.entries.length >= 6) {
+    if (c.entries.length >= 5) {
       assert.deepEqual(
         printed.rows.map((r) => r.place),
         [1, 2, 3, 3],

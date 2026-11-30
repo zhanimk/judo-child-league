@@ -1,221 +1,36 @@
 {
-  "startedAt": "2026-10-28T13:30:50.535Z",
-  "schema": "qa_rehearsal_e5504b69e74c448296c59509199c94fe",
-  "passed": true,
+  "startedAt": "2026-11-30T08:29:29.349Z",
+  "schema": "qa_rehearsal_81554159b81443a9be1cbce9dafaf7e0",
+  "passed": false,
   "suites": [
-    {
-      "name": "migrations",
-      "passed": true,
-      "durationMs": 809
-    },
-    {
-      "name": "migrations-repeat",
-      "passed": true,
-      "durationMs": 626
-    },
-    {
-      "name": "integration",
-      "passed": true,
-      "durationMs": 229
-    },
-    {
-      "name": "auth-integration",
-      "passed": true,
-      "durationMs": 332
-    },
-    {
-      "name": "auth-safety-integration",
-      "passed": true,
-      "durationMs": 1162
-    },
-    {
-      "name": "roster-integration",
-      "passed": true,
-      "durationMs": 921
-    },
-    {
-      "name": "roster-corrections-integration",
-      "passed": true,
-      "durationMs": 1090
-    },
-    {
-      "name": "draw-integration",
-      "passed": true,
-      "durationMs": 507
-    },
-    {
-      "name": "scheduling-integration",
-      "passed": true,
-      "durationMs": 966
-    },
-    {
-      "name": "public-integration",
-      "passed": true,
-      "durationMs": 390
-    },
-    {
-      "name": "public-snapshot-integration",
-      "passed": true,
-      "durationMs": 340
-    },
-    {
-      "name": "control-integration",
-      "passed": true,
-      "durationMs": 903
-    },
-    {
-      "name": "formats-integration",
-      "passed": true,
-      "durationMs": 6181
-    },
-    {
-      "name": "tournament-matrix-integration",
-      "passed": true,
-      "durationMs": 87804
-    },
-    {
-      "name": "scoreboard-protocol-integration",
-      "passed": true,
-      "durationMs": 9852
-    },
-    {
-      "name": "rematches-integration",
-      "passed": true,
-      "durationMs": 3632
-    },
-    {
-      "name": "live-integration",
-      "passed": true,
-      "durationMs": 22348
-    },
-    {
-      "name": "roster-name-integration",
-      "passed": true,
-      "durationMs": 849
-    },
-    {
-      "name": "clock-correction-integration",
-      "passed": true,
-      "durationMs": 4890
-    },
-    {
-      "name": "tatami-access-integration",
-      "passed": true,
-      "durationMs": 1590
-    },
-    {
-      "name": "access-session-race-integration",
-      "passed": true,
-      "durationMs": 528
-    },
-    {
-      "name": "draw-session-race-integration",
-      "passed": true,
-      "durationMs": 433
-    },
-    {
-      "name": "athlete-identity-integration",
-      "passed": true,
-      "durationMs": 949
-    },
-    {
-      "name": "protocol-integration",
-      "passed": true,
-      "durationMs": 6708
-    },
-    {
-      "name": "draw-v4-integration",
-      "passed": true,
-      "durationMs": 6215
-    },
-    {
-      "name": "draw-128-integration",
-      "passed": true,
-      "durationMs": 10252
-    },
-    {
-      "name": "administration-integration",
-      "passed": true,
-      "durationMs": 647
-    },
-    {
-      "name": "protocol-publication-integration",
-      "passed": true,
-      "durationMs": 976
-    },
-    {
-      "name": "realtime-outbox-integration",
-      "passed": true,
-      "durationMs": 681
-    },
-    {
-      "name": "encrypted-backup-integration",
-      "passed": true,
-      "durationMs": 2220
-    },
-    {
-      "name": "actual-process-restart-and-persistence",
-      "passed": true
-    },
-    {
-      "name": "offline-full-tournament-with-real-transport-failures",
-      "passed": true
-    },
-    {
-      "name": "verified-backup-with-outbox-sequence-and-pdf-bytes",
-      "passed": true,
-      "durationMs": 1049
-    }
+    { "name": "migrations", "passed": true, "durationMs": 746 },
+    { "name": "migrations-repeat", "passed": true, "durationMs": 643 },
+    { "name": "integration", "passed": true, "durationMs": 234 },
+    { "name": "auth-integration", "passed": true, "durationMs": 341 },
+    { "name": "auth-safety-integration", "passed": true, "durationMs": 1173 },
+    { "name": "roster-integration", "passed": true, "durationMs": 935 },
+    { "name": "roster-corrections-integration", "passed": true, "durationMs": 1309 },
+    { "name": "draw-integration", "passed": true, "durationMs": 539 },
+    { "name": "scheduling-integration", "passed": true, "durationMs": 1053 },
+    { "name": "public-integration", "passed": true, "durationMs": 395 },
+    { "name": "public-snapshot-integration", "passed": true, "durationMs": 348 },
+    { "name": "control-integration", "passed": true, "durationMs": 955 },
+    { "name": "formats-integration", "passed": true, "durationMs": 5436 },
+    { "name": "tournament-matrix-integration", "passed": true, "durationMs": 102156 },
+    { "name": "scoreboard-protocol-integration", "passed": true, "durationMs": 10339 },
+    { "name": "rematches-integration", "passed": true, "durationMs": 3494 },
+    { "name": "live-integration", "passed": true, "durationMs": 22770 },
+    { "name": "roster-name-integration", "passed": true, "durationMs": 1068 },
+    { "name": "clock-correction-integration", "passed": true, "durationMs": 5417 },
+    { "name": "tatami-access-integration", "passed": true, "durationMs": 1868 },
+    { "name": "access-session-race-integration", "passed": true, "durationMs": 666 },
+    { "name": "draw-session-race-integration", "passed": true, "durationMs": 510 },
+    { "name": "athlete-identity-integration", "passed": true, "durationMs": 1189 },
+    { "name": "protocol-integration", "passed": false, "durationMs": 535 }
   ],
-  "output": "tmp/rehearsal/qa_rehearsal_e5504b69e74c448296c59509199c94fe",
-  "suiteBoundaryRestarts": 10,
-  "persistence": {
-    "tournamentId": "a7aa5c23-bca1-4431-9e15-896bf868cdeb",
-    "confirmedBouts": 3,
-    "crashRestarts": 2,
-    "gracefulRestarts": 1,
-    "checks": [
-      "running hold checkpoint",
-      "fresh DB connection",
-      "paused clock recovery",
-      "session recovery",
-      "club/roster retry after crash without duplicate entries or audit",
-      "update/archive/restore original receipts and archived row after crash",
-      "assignment retry after crash without clock or audit changes",
-      "hold without duplication",
-      "confirmed result and draw recovery",
-      "confirmation retry after crash",
-      "third shido ippon",
-      "completed tournament public results",
-      "PDF after restart"
-    ]
-  },
-  "offlinePersistence": {
-    "passed": true,
-    "tournamentId": "b5bf1b4a-846f-4281-8e06-07ccee255e7d",
-    "schema": "qa_rehearsal_e5504b69e74c448296c59509199c94fe",
-    "inheritedSchema": "public",
-    "crashRestarts": 5,
-    "gracefulRestarts": 1,
-    "offlineEventCount": 136,
-    "packetSizes": [128, 8],
-    "checks": [
-      "real TCP disconnect before request",
-      "response lost after OFFLINE_OPEN commit",
-      "prefix response lost and API killed",
-      "malformed 200 after final commit",
-      "exact immutable retry after restart",
-      "unsent journal tail retained",
-      "one terminal hold award",
-      "v4 cyclic group and manual places after crash",
-      "withdrawal receipt and empty branch after crash",
-      "complete tournament and three published PDF byte hashes after restart"
-    ],
-    "limits": [
-      "JSON checkpoint is not browser IndexedDB or service worker acceptance",
-      "No physical power loss or venue Wi-Fi test"
-    ]
-  },
+  "output": "tmp/rehearsal/qa_rehearsal_81554159b81443a9be1cbce9dafaf7e0",
+  "suiteBoundaryRestarts": 5,
+  "error": "AssertionError [ERR_ASSERTION]: protocol-integration failed; see tmp/rehearsal/qa_rehearsal_81554159b81443a9be1cbce9dafaf7e0/protocol-integration.log\n\n1 !== 0\n\n    at run (file:///Users/zhanetta/Desktop/judo%20competition/scripts/rehearsal.mjs:52:10)\n    at async file:///Users/zhanetta/Desktop/judo%20competition/scripts/rehearsal.mjs:136:5",
   "cleanedUp": true,
-  "finishedAt": "2026-10-28T13:34:01.676Z"
+  "finishedAt": "2026-11-30T08:32:15.547Z"
 }

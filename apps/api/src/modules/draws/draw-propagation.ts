@@ -241,8 +241,9 @@ export async function tournamentComplete(tx: Prisma.TransactionClient, tournamen
   if (!categories.length) return false;
   return categories.every((category) => {
     const record = category.draw;
-    if (!record || record.status !== 'CONFIRMED' || category.entries.length < 2) return false;
+    if (!record || record.status !== 'CONFIRMED' || category.entries.length < 1) return false;
     const snapshot = record.snapshot as unknown as Draw;
+    if (category.entries.length === 1 && snapshot.singleEntryAward !== 'CONFIRMED') return false;
     const members = snapshot.positions.flatMap((entry) => (entry ? [entry.id] : []));
     const memberIds = new Set(members),
       matchIds = new Set(snapshot.matches.map((match) => match.id));

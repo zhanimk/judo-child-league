@@ -1,7 +1,13 @@
 import { scoreboardScores, type MatchState } from '@judo/engine/match';
 import type { Contest } from '@prisma/client';
 import { ProtocolPdf, ink } from './pdf-document.js';
-export type BoutCard = { label: string; white: string; blue: string; record?: Contest };
+export type BoutCard = {
+  label: string;
+  white: string;
+  blue: string;
+  record?: Contest;
+  number?: number;
+};
 /** Per-side scores retain their meaning: I/W/Y/S, never an invented combined judo score. */
 export function paintBoutCard(
   pdf: ProtocolPdf,

@@ -156,7 +156,7 @@ test('bad saved correction metadata blocks new commands instead of guessing the 
   for (const corrupt of [
     { ...command('archive'), entryId: uuid(99) },
     { ...command('restore'), entrySnapshot: entry() },
-    { ...command('archive'), payload: { ...command('archive').payload, reason: ' ' } },
+    { ...command('archive'), payload: { ...command('archive').payload, reason: 'x' } },
   ]) {
     const saved = storage();
     saved.setItem(`judo.roster.pending.${tournamentId}`, JSON.stringify(corrupt));

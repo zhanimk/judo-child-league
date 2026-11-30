@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLanguage } from '../../shared/i18n/provider';
 import Link from 'next/link';
@@ -17,7 +17,33 @@ export function TournamentCreate() {
     endDate: '',
     tatamiCount: 2,
   });
+  const [draftReady, setDraftReady] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('judo.tournament.create.draft');
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (
+          ['name', 'city', 'venue', 'startDate', 'endDate'].every(
+            (key) => typeof saved[key] === 'string',
+          ) &&
+          Number.isInteger(saved.tatamiCount)
+        )
+          setForm(saved);
+      }
+    } catch {}
+    setDraftReady(true);
+  }, []);
+  useEffect(() => {
+    if (draftReady)
+      try {
+        sessionStorage.setItem('judo.tournament.create.draft', JSON.stringify(form));
+      } catch {}
+  }, [form, draftReady]);
   const administration = useAdministrationCommand('new', (_command, receipt) => {
+    try {
+      sessionStorage.removeItem('judo.tournament.create.draft');
+    } catch {}
     router.push(`/tournaments/${receipt.id}`);
   });
   const busy = administration.blocked;

@@ -1,4 +1,5 @@
 import {
+  ValidateIf,
   ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
@@ -13,7 +14,8 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
-export const PUBLISHED_PROTOCOL_KINDS = ['DRAW', 'PARTICIPANTS', 'TEAMS'] as const;
+// TEAMS remains readable/retryable for historical artifacts and immutable pending commands.
+export const PUBLISHED_PROTOCOL_KINDS = ['DRAW', 'PARTICIPANTS', 'RESULTS', 'TEAMS'] as const;
 export type PublishedProtocolKind = (typeof PUBLISHED_PROTOCOL_KINDS)[number];
 export class ProtocolHistoryQuery {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) beforeVersion?: number;
@@ -22,7 +24,10 @@ export class ProtocolHistoryQuery {
 export class ProtocolCreateDto {
   @IsUUID() id!: string;
   @IsInt() @Min(0) expectedRevision!: number;
-  @IsString() @Length(3, 500) reason!: string;
+  @ValidateIf((_o, value) => typeof value !== 'string' || value.trim().length > 0)
+  @IsString()
+  @Length(3, 500)
+  reason: string = '';
   @IsIn(PUBLISHED_PROTOCOL_KINDS) kind!: PublishedProtocolKind;
   @IsIn(['ru', 'kk']) lang!: 'ru' | 'kk';
   @IsOptional()
@@ -37,7 +42,10 @@ export class ProtocolCreateDto {
 export class ProtocolVisibilityDto {
   @IsUUID() id!: string;
   @IsInt() @Min(0) expectedRevision!: number;
-  @IsString() @Length(3, 500) reason!: string;
+  @ValidateIf((_o, value) => typeof value !== 'string' || value.trim().length > 0)
+  @IsString()
+  @Length(3, 500)
+  reason: string = '';
   @IsIn(['PUBLISH', 'UNPUBLISH']) type!: 'PUBLISH' | 'UNPUBLISH';
   @IsString() @Length(64, 64) sha256!: string;
 }

@@ -4,7 +4,7 @@ export type ExportCategory = {
   _count?: { entries: number };
   entries?: { archivedAt?: string | null }[];
 };
-export type ExportKind = 'DRAW' | 'PARTICIPANTS' | 'TEAMS';
+export type ExportKind = 'DRAW' | 'PARTICIPANTS' | 'RESULTS' | 'TEAMS';
 
 export function exportEntryCount(category: ExportCategory) {
   return category.entries
@@ -13,7 +13,7 @@ export function exportEntryCount(category: ExportCategory) {
 }
 
 export function exportCategories(categories: readonly ExportCategory[], kind: ExportKind) {
-  return kind === 'DRAW' || kind === 'TEAMS'
+  return kind === 'DRAW' || kind === 'TEAMS' || kind === 'RESULTS'
     ? categories.filter((category) => exportEntryCount(category) > 0)
     : categories;
 }

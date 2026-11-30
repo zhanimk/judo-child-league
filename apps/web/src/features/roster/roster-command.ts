@@ -19,6 +19,10 @@ import {
 } from './entry-name-model.ts';
 type Base = { tournamentId: string };
 export type PendingRosterCommand =
+  | (Base & {
+      kind: 'archive-all';
+      payload: { id: string; expectedRevision: number; expectedCount: number; reason: string };
+    })
   | (Base & { kind: 'club'; payload: { id: string; expectedRevision: number; name: string } })
   | (Base & {
       kind: 'roster';
@@ -79,12 +83,20 @@ export function readPendingRoster(store: Store, tournamentId: string): PendingRo
   if (
     !value ||
     value.tournamentId !== tournamentId ||
-    !['club', 'roster', 'update', 'archive', 'restore', 'identity', 'name'].includes(value.kind) ||
+    !['club', 'roster', 'update', 'archive', 'restore', 'identity', 'name', 'archive-all'].includes(
+      value.kind,
+    ) ||
     !value.payload ||
     typeof value.payload.id !== 'string' ||
     !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(value.payload.id) ||
     !Number.isSafeInteger(value.payload.expectedRevision) ||
     value.payload.expectedRevision < 0 ||
+    (value.kind === 'archive-all' &&
+      (!Number.isSafeInteger(value.payload.expectedCount) ||
+        value.payload.expectedCount < 1 ||
+        typeof value.payload.reason !== 'string' ||
+        value.payload.reason.length > 500 ||
+        (value.payload.reason.trim().length > 0 && value.payload.reason.trim().length < 3))) ||
     (value.kind === 'club' && typeof value.payload.name !== 'string') ||
     (value.kind === 'roster' &&
       (!Array.isArray(value.payload.entries) ||
@@ -102,7 +114,7 @@ export function readPendingRoster(store: Store, tournamentId: string): PendingRo
         !validSavedEntry(value.entrySnapshot) ||
         value.entrySnapshot.id !== value.entryId ||
         typeof value.payload.reason !== 'string' ||
-        value.payload.reason.trim().length < 3 ||
+        (value.payload.reason.trim().length > 0 && value.payload.reason.trim().length < 3) ||
         value.payload.reason.length > 500 ||
         (value.kind === 'restore'
           ? value.entrySnapshot.archivedAt === null
@@ -229,7 +241,7 @@ export async function deliverRosterCommand(
 ): Promise<{ kind: 'success'; receipt: Receipt } | { kind: 'retry' | 'rejected'; error: unknown }> {
   try {
     const receipt = await send(
-      `/tournaments/${command.tournamentId}/${command.kind === 'club' ? 'clubs' : command.kind === 'roster' ? 'roster' : `roster/entries/${command.entryId}/${command.kind}`}`,
+      `/tournaments/${command.tournamentId}/${command.kind === 'club' ? 'clubs' : command.kind === 'roster' ? 'roster' : command.kind === 'archive-all' ? 'roster/archive' : `roster/entries/${command.entryId}/${command.kind}`}`,
       structuredClone(command.payload),
     );
     if (
@@ -255,7 +267,12 @@ export async function deliverRosterCommand(
                 entry.categoryId !== command.payload.entries[index].categoryId ||
                 entry.gender !== command.payload.entries[index].gender,
             )
-          : !validCorrectionReceipt(command, receipt))
+          : command.kind === 'archive-all'
+            ? !('archivedEntryIds' in receipt) ||
+              !validCategoryIds(receipt.archivedEntryIds) ||
+              receipt.archivedEntryIds.length !== command.payload.expectedCount ||
+              !validCategoryIds(receipt.invalidatedCategoryIds)
+            : !validCorrectionReceipt(command, receipt))
     )
       throw new Error('ROSTER_RESPONSE_INVALID');
     return { kind: 'success', receipt };

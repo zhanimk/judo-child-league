@@ -95,7 +95,7 @@
 }
 .bracket-canvas {
   position: absolute;
-  left: 20px;
+  left: 64px;
   top: 16px;
 }
 .platform .bracket-round {
@@ -148,6 +148,31 @@
 .bracket-match.final {
   border-color: #cda653;
   box-shadow: 0 3px 12px #a67b1910;
+}
+.bracket-match-number {
+  position: absolute;
+  right: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #cdd7e5;
+  border-radius: 7px;
+  background: #fff;
+  color: #1b2b43;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.bracket-match-number small {
+  font-size: 10px;
+  color: #607089;
+}
+.bracket-match-number b {
+  font-size: 17px;
 }
 .bracket-match.bye {
   border-style: dashed;

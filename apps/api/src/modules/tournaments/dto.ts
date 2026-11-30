@@ -47,3 +47,32 @@ export class TournamentInformationDto extends AdministrationCommandDto {
   @IsString() @Length(0, 2000) mapUrl!: string;
   @IsString() @Length(0, 700000) imageData!: string;
 }
+
+export class TournamentDetailsDto extends AdministrationCommandDto {
+  @IsString() @Length(3, 120) name!: string;
+  @IsString() @Length(2, 80) city!: string;
+  @IsString() @Length(2, 160) venue!: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) startDate!: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) endDate!: string;
+}
+export class CategoryNameDto extends AdministrationCommandDto {
+  @IsUUID() categoryId!: string;
+  @IsString() @Length(2, 100) name!: string;
+}
+export class DeleteEmptyCategoryDto extends AdministrationCommandDto {
+  @IsUUID() categoryId!: string;
+  @IsString() @Length(2, 100) confirmationName!: string;
+}
+export class RebuildCategoryImpactDto {
+  @IsUUID() categoryId!: string;
+  @IsUUID() entryId!: string;
+}
+export class DeleteTournamentDto extends AdministrationCommandDto {
+  @IsString() @Length(3, 120) confirmationName!: string;
+}
+export class RebuildCategoryDto extends AdministrationCommandDto {
+  @IsUUID() categoryId!: string;
+  @IsUUID() entryId!: string;
+  @IsInt() @Min(1) expectedVersion!: number;
+  @IsString() @Matches(/^[a-f0-9]{64}$/) impactToken!: string;
+}

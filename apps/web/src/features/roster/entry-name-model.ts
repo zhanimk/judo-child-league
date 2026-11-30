@@ -53,7 +53,8 @@ export function nameCorrectionErrors(
   const errors = [];
   if (names.some((name) => !name)) errors.push('NAME_REQUIRED');
   if (names.some((name) => name.length > 80)) errors.push('NAME_TOO_LONG');
-  if (reason.trim().length < 3 || reason.trim().length > 500) errors.push('REASON_REQUIRED');
+  if ((reason.trim().length > 0 && reason.trim().length < 3) || reason.trim().length > 500)
+    errors.push('REASON_REQUIRED');
   if (
     names[0] === normalizeEntryName(before.firstName) &&
     names[1] === normalizeEntryName(before.lastName)
@@ -138,7 +139,7 @@ export function validNameCorrectionPayload(value: unknown): value is NameCorrect
         normalizeEntryName(name).length <= 80,
     ) &&
     typeof payload.reason === 'string' &&
-    payload.reason.trim().length >= 3 &&
+    (payload.reason.trim().length === 0 || payload.reason.trim().length >= 3) &&
     payload.reason.length <= 500
   );
 }

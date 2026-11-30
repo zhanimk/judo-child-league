@@ -7,6 +7,7 @@ import { useLanguage } from '../../shared/i18n/provider';
 import { subscribeTournament } from '../../shared/live/subscribe';
 import { pollSnapshots } from '../../shared/live/snapshot-poller';
 import './control.css';
+import './announcer.css';
 import { ControlQueue, type QueueBout } from './control-queue';
 import { useAdminCommand } from './use-admin-command';
 import { PendingControlReview } from './pending-review';
@@ -85,6 +86,8 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
   const [filter, setFilter] = useState('OPEN'),
     [matFilter, setMatFilter] = useState('ALL'),
     [search, setSearch] = useState('');
+  const [manualMode, setManualMode] = useState(false);
+  const [winner, setWinner] = useState<'' | 'WHITE' | 'BLUE'>('');
   const [review, setReview] = useState<{ row: Row; type: Action; impact: Impact } | null>(null),
     [reason, setReason] = useState(''),
     [target, setTarget] = useState(''),
@@ -148,6 +151,7 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
       RESET: text('Отменить схватку и поставить заново', 'Белдесуді тоқтатып, қайта қою'),
       REOPEN: text('Отменить подтверждение победы', 'Жеңісті растауды қайтару'),
       REMOVE: text('Снять с очереди', 'Кезектен алу'),
+      MANUAL_RESULT: text('Внести победителя вручную', 'Жеңімпазды қолмен енгізу'),
       EDIT_TIME: text('Исправить время', 'Уақытты түзету'),
     })[a];
   function message(e: unknown) {
@@ -244,6 +248,7 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
     setNotice('');
     setTarget('');
     setTimeValue('');
+    setWinner('');
     try {
       const impact = await request<Impact>(`/tournaments/${tournamentId}/control/${row.id}/impact`);
       if (currentTournament.current !== tournamentId || preparing.current !== attempt) return;
@@ -274,7 +279,10 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
       };
       let payload: AdminCommandPayload;
       if (review.type === 'MOVE') payload = { ...base, type: 'MOVE', tatamiId: target };
-      else if (review.type === 'EDIT_TIME') {
+      else if (review.type === 'MANUAL_RESULT') {
+        if (!winner) return;
+        payload = { ...base, type: 'MANUAL_RESULT', winner };
+      } else if (review.type === 'EDIT_TIME') {
         if (!review.impact.clockState) return;
         payload = {
           ...base,
@@ -426,6 +434,14 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
         <Link className="outline-link" href={`/tournaments/${tournamentId}`}>
           ← {text('Турнир', 'Турнир')}
         </Link>
+        <Link
+          className="outline-link"
+          href={`/tournaments/${tournamentId}/announcer`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {text('Экран объявляющего ↗', 'Жариялаушы экраны ↗')}
+        </Link>
       </div>
       {!connected && (
         <p className="error-box" role="alert">
@@ -435,6 +451,25 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
           )}
         </p>
       )}
+      <div className="control-summary">
+        <button
+          type="button"
+          aria-pressed={manualMode}
+          onClick={() => setManualMode((value) => !value)}
+        >
+          {manualMode
+            ? text('Выйти из ручного режима', 'Қол режимінен шығу')
+            : text('Ручной режим', 'Қол режимі')}
+        </button>
+        {manualMode && (
+          <span>
+            {text(
+              'Фиксируйте победителя по решению судьи. Для записи нужна связь с сервером турнира.',
+              'Төрешінің шешімі бойынша жеңімпазды белгілеңіз. Сақтау үшін турнир серверіне қосылу керек.',
+            )}
+          </span>
+        )}
+      </div>
       {error && (
         <p className="error-box" role="alert">
           {error}
@@ -660,6 +695,33 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
                       )}
             </p>
           )}
+          {review.type === 'MANUAL_RESULT' && (
+            <fieldset disabled={commandsBlocked} className="manual-winner-options">
+              <legend>{text('Выберите победителя', 'Жеңімпазды таңдаңыз')}</legend>
+              {(['WHITE', 'BLUE'] as const).map((side) => (
+                <label key={side} className={side === 'BLUE' ? 'manual-blue' : 'manual-white'}>
+                  <input
+                    type="radio"
+                    name="manual-winner"
+                    checked={winner === side}
+                    onChange={() => setWinner(side)}
+                  />
+                  <span>
+                    {side === 'WHITE'
+                      ? text('Белое кимоно', 'Ақ кимоно')
+                      : text('Синее кимоно', 'Көк кимоно')}
+                  </span>
+                  <strong>{name(side === 'WHITE' ? review.row.white : review.row.blue)}</strong>
+                </label>
+              ))}
+              <p>
+                {text(
+                  'Выбор стороны не записывает результат. Проверьте пару и подтвердите действие ниже.',
+                  'Тарапты таңдау нәтижені сақтамайды. Жұпты тексеріп, төменде әрекетті растаңыз.',
+                )}
+              </p>
+            </fieldset>
+          )}
           {review.type === 'MOVE' && (
             <fieldset className="control-destinations" disabled={commandsBlocked}>
               <legend>{text('Куда перенести схватку', 'Белдесуді қайда ауыстыру керек')}</legend>
@@ -742,7 +804,7 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
             </fieldset>
           )}
           <label>
-            {text('Причина для журнала', 'Журналға арналған себеп')}
+            {text('Комментарий (необязательно)', 'Түсініктеме (міндетті емес)')}
             <input
               value={reason}
               onChange={(e) => setReason(e.target.value)}
@@ -756,8 +818,9 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
               className="solid-button"
               disabled={
                 commandsBlocked ||
-                reason.trim().length < 3 ||
+                (reason.trim().length > 0 && reason.trim().length < 3) ||
                 (review.type === 'REOPEN' && review.impact.blocked) ||
+                (review.type === 'MANUAL_RESULT' && !winner) ||
                 !!moveBlocked ||
                 timeBlocked
               }
@@ -841,6 +904,9 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
                         ? (['RELEASE_OFFLINE'] as Action[])
                         : ['READY', 'ACTIVE'].includes(c.status)
                           ? ([
+                              ...(manualMode && c.tatamiId && c.white && c.blue
+                                ? ['MANUAL_RESULT']
+                                : []),
                               'MOVE',
                               'RESET',
                               ...(c.status === 'ACTIVE' ? ['EDIT_TIME'] : []),

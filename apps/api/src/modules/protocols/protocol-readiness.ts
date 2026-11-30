@@ -17,7 +17,11 @@ export function teamReadiness(category: ProtocolCategory): TeamReadinessReason |
   if (record.contests.some(hasOfflineOwnership)) return 'OFFLINE_OWNED';
   try {
     const draw = record.snapshot as unknown as Draw;
-    if (!Array.isArray(draw.matches) || !draw.matches.length || !Array.isArray(draw.positions))
+    if (
+      !Array.isArray(draw.matches) ||
+      (!draw.matches.length && draw.singleEntryAward !== 'CONFIRMED') ||
+      !Array.isArray(draw.positions)
+    )
       return 'RESULTS_INCONSISTENT';
     const matchIds = new Set(draw.matches.map((match) => match.id));
     const contestIds = new Set(record.contests.map((contest) => contest.key));
@@ -28,7 +32,7 @@ export function teamReadiness(category: ProtocolCategory): TeamReadinessReason |
       contestIds.size !== record.contests.length ||
       matchIds.size !== contestIds.size ||
       [...contestIds].some((id) => !matchIds.has(id)) ||
-      entryIds.size < 2 ||
+      entryIds.size < (draw.singleEntryAward === 'CONFIRMED' ? 1 : 2) ||
       entryIds.size !== category.entries.length ||
       positionIds.length !== entryIds.size ||
       new Set(positionIds).size !== positionIds.length ||

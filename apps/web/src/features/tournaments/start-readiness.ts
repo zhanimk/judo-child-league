@@ -10,7 +10,14 @@ export function activeEntryCount(category: Category) {
 export function startReadiness(categories: Category[]) {
   const empty = categories.filter((category) => activeEntryCount(category) === 0);
   const active = categories.filter((category) => activeEntryCount(category) > 0);
-  const single = active.filter((category) => activeEntryCount(category) === 1);
+  const single = active.filter(
+    (category) =>
+      activeEntryCount(category) === 1 &&
+      !(
+        category.draw?.status === 'CONFIRMED' &&
+        category.draw.snapshot?.singleEntryAward === 'CONFIRMED'
+      ),
+  );
   const unconfirmed = active.filter((category) => category.draw?.status !== 'CONFIRMED');
   return {
     empty,

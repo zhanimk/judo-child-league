@@ -84,7 +84,9 @@ export function restoreControlPending(raw: string, tatamiId: string): PendingCon
     ) ||
     (c.type === 'TAKEOVER' && c.reason === undefined) ||
     (c.reason !== undefined &&
-      (typeof c.reason !== 'string' || c.reason.trim().length < 3 || c.reason.length > 500))
+      (typeof c.reason !== 'string' ||
+        (c.reason.trim().length > 0 && c.reason.trim().length < 3) ||
+        c.reason.length > 500))
   )
     throw new Error('SAVED_CONTROL_INVALID');
   return structuredClone(p);

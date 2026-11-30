@@ -3,6 +3,7 @@ import { scoreboardScores, type MatchState } from '@judo/engine/match';
 import { categoryResults, type ProtocolCategory } from './protocol-model.js';
 import { drawPlaces } from './pdf-draw-places.js';
 import { ProtocolPdf, ink } from './pdf-document.js';
+import { matchNumberGutter, paintMatchNumber } from './pdf-match-number.js';
 
 type CompactWindow = {
   start: number;
@@ -47,14 +48,16 @@ export function compactDraw(
   const measureWidth = extra.some((m) => m.stage === 'REPECHAGE')
     ? Math.min(width, (523.28 - 36) / 4)
     : width;
-  let half = 28;
+  let half = 22;
   for (const pair of all)
     for (const slot of [pair.white, pair.blue]) {
       const [person, ...club] = pdf.safe(name(slot)).split('\n');
       d.font('Bold').fontSize(6.5);
-      const nh = d.heightOfString(person, { width: measureWidth - 12 });
+      const nh = d.heightOfString(person, { width: measureWidth - matchNumberGutter - 12 });
       d.font('Regular').fontSize(6);
-      const ch = club.length ? d.heightOfString(club.join(' '), { width: measureWidth - 12 }) : 0;
+      const ch = club.length
+        ? d.heightOfString(club.join(' '), { width: measureWidth - matchNumberGutter - 12 })
+        : 0;
       half = Math.max(half, nh + ch + 10);
     }
   const height = 11 + half * 2,
@@ -66,7 +69,7 @@ export function compactDraw(
   const subtitleHeight = d.heightOfString(pdf.safe(subtitle), { width: 523.28 });
   const top = Math.max(96, 49 + titleHeight + 5 + subtitleHeight + 12),
     treeHeight = pitch * 2 ** (rounds - 1);
-  const extraHeight = extra.length ? height + 22 : 0;
+  const extraHeight = extra.length ? height + 22 + (draw.bronzeByes?.length ? 16 : 0) : 0;
   if (top + treeHeight > 785 || extra.length > 4) return false;
   const extraPage = top + treeHeight + extraHeight > 785;
   const podium = drawPlaces(c);
@@ -108,12 +111,17 @@ export function compactDraw(
     w: number,
   ) => {
     const row = c.draw?.contests.find((r) => r.key === id);
-    d.roundedRect(x, y, w, height, 3).fillAndStroke('#fff', ink.line);
+    if (id) {
+      paintMatchNumber(pdf, draw.matches.findIndex((m) => m.id === id) + 1, x, y, height);
+      x += matchNumberGutter;
+      w -= matchNumberGutter;
+    }
+    d.lineWidth(0.5).rect(x, y, w, height).fillAndStroke('#fff', ink.navy);
     d.rect(x + 1, y + 1, w - 2, 10).fill(ink.pale);
     d.font('Bold')
       .fontSize(6)
       .fillColor(ink.muted)
-      .text(id ? `${number(id)} · ${resultLabel(id)}` : 'BYE', x + 4, y + 1, {
+      .text(id ? resultLabel(id) : 'BYE', x + 4, y + 1, {
         width: w - 8,
         height: 9,
       });
@@ -240,6 +248,19 @@ export function compactDraw(
     }
     paint(bronze.id, bronze.white, bronze.blue, gx + (rep ? w + 10 : 0), ey, rep ? w : groupWidth);
   }
+  if (draw.bronzeByes?.length) {
+    d.font('Regular')
+      .fontSize(7)
+      .fillColor(ink.muted)
+      .text(
+        pdf.text('Бронза без схватки', 'Белдесусіз қола') +
+          ': ' +
+          draw.bronzeByes.map((source) => name(source).replace(/\n/g, ' · ')).join('; '),
+        36,
+        ey + height + 3,
+        { width: pdf.width, height: 14 },
+      );
+  }
   const places = drawPlaces(c);
   const final = cards.find((n) => n.round === maxRound)!;
   const py = final.y + height + 18,
@@ -270,7 +291,7 @@ export function compactDraw(
     }
   } else {
     // Short trees leave a wide strip below; no repeated podium cards.
-    const py2 = ey + (extra.length ? height + 12 : 0);
+    const py2 = ey + (extra.length ? height + 12 : 0) + (draw.bronzeByes?.length ? 16 : 0);
     d.y = py2;
     pdf.table(
       [pdf.text('Место', 'Орын'), pdf.text('Участник', 'Қатысушы'), pdf.text('Клуб', 'Клуб')],

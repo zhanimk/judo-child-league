@@ -18,13 +18,16 @@ export class ControlAccessDto {
   @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) expectedRevision!: number;
   @IsUUID() deviceId!: string;
   @IsIn(['CLAIM', 'RELEASE', 'TAKEOVER']) type!: 'CLAIM' | 'RELEASE' | 'TAKEOVER';
-  @ValidateIf((o: ControlAccessDto) => o.type === 'TAKEOVER' || o.reason !== undefined)
+  @ValidateIf((_o, value) => typeof value !== 'string' || value.trim().length > 0)
   @IsString()
   @Length(3, 500)
-  reason?: string;
+  reason: string = '';
 }
 export class RevokeInvitationDto {
   @IsUUID() id!: string;
   @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) expectedRevision!: number;
-  @IsString() @Length(3, 500) reason!: string;
+  @ValidateIf((_o, value) => typeof value !== 'string' || value.trim().length > 0)
+  @IsString()
+  @Length(3, 500)
+  reason: string = '';
 }

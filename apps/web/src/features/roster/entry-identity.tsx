@@ -53,7 +53,8 @@ export function EntryIdentity({
     generation = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const blocked = disabled || checking;
-  const validReason = reason.trim().length >= 3 && reason.trim().length <= 500;
+  const validReason =
+    (reason.trim().length === 0 || reason.trim().length >= 3) && reason.trim().length <= 500;
   const signature = identitySignature(selected?.id ?? '', reason, tournament.rosterRevision);
   const current =
     checked?.signature === signature && checked.data.revision === tournament.rosterRevision;
@@ -191,7 +192,7 @@ export function EntryIdentity({
           />
         )}
         <label className="roster-correction-reason">
-          {text('Причина изменения связи', 'Байланысты өзгерту себебі')}
+          {text('Комментарий (необязательно)', 'Түсініктеме (міндетті емес)')}
           <textarea
             rows={3}
             maxLength={500}

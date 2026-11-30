@@ -281,11 +281,26 @@ try {
   assert.equal(publicRows.find((row) => row.id === a.id).sourceCurrent, false);
   assert.ok(publicRows.every((row) => !('bytes' in row) && !('createdById' in row)));
   await reject(root(), await command('TEAMS'), 409, 'TEAMS_NOT_READY');
+  await reject(root(), await command('RESULTS'), 409, 'TEAMS_NOT_READY');
   for (const lang of ['ru', 'kk'])
-    for (const kind of ['PARTICIPANTS', 'TEAMS']) {
+    for (const kind of ['PARTICIPANTS', 'RESULTS', 'TEAMS']) {
       const file = (await ok(root(), await command(kind, lang, scope))).artifact;
+      await bytes(file, '', true, 404);
       await ok(`${root()}/${file.id}/command`, await visibility(file));
       const content = await bytes(file, '', true);
+      if (kind === 'RESULTS') {
+        const printed = pdfText(content).replace(/\s+/g, ' ');
+        assert.ok(
+          printed.includes(
+            lang === 'ru' ? 'Призёры по категориям' : 'Санаттар бойынша жүлдегерлер',
+          ),
+        );
+        assert.ok(
+          printed
+            .toLocaleLowerCase()
+            .includes(lang === 'ru' ? 'итоговый командный зачёт' : 'қорытынды командалық есеп'),
+        );
+      }
       proof.push({
         kind,
         lang,
@@ -446,7 +461,7 @@ try {
     401,
   );
   console.log(
-    'PASS protocol publication: immutable DRAW/PARTICIPANTS/TEAMS RU/KK bytes, review/hash/source guards, name correction snapshot history, multiple published versions, guest-only downloads/revoke, exact old receipts, concurrent versions, live Session, admin/judge/owner/global-ID guards, transactional audit/outbox, PDF proof files',
+    'PASS protocol publication: immutable DRAW/PARTICIPANTS/RESULTS and legacy TEAMS RU/KK bytes, review/hash/source guards, name correction snapshot history, multiple published versions, guest-only downloads/revoke, exact old receipts, concurrent versions, live Session, admin/judge/owner/global-ID guards, transactional audit/outbox, PDF proof files',
   );
 } finally {
   if (tournament) {

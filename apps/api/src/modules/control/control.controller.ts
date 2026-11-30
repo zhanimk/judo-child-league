@@ -6,6 +6,12 @@ import { ControlCommandDto } from './control.dto.js';
 @Controller('tournaments/:tournamentId/control')
 export class ControlController {
   constructor(private readonly service: ControlService) {}
+  @Get('announcer') @Header('Cache-Control', 'no-store') announcer(
+    @Param('tournamentId', ParseUUIDPipe) id: string,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.service.announcer(id, user);
+  }
   @Get() @Header('Cache-Control', 'no-store') get(
     @Param('tournamentId', ParseUUIDPipe) id: string,
     @CurrentUser() user: Principal,

@@ -8,6 +8,7 @@ import {
   EntryPreviewDto,
   EntryUpdateDto,
   EntryArchiveDto,
+  ArchiveRosterDto,
   EntryNameDto,
   EntryRestoreDto,
   EntryIdentityPreviewDto,
@@ -71,6 +72,14 @@ export class RosterController {
     @CurrentUser() user: Principal,
   ) {
     return this.service.updateEntry(id, entryId, dto, user);
+  }
+  @Post(':id/roster/archive')
+  archiveRoster(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ArchiveRosterDto,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.service.archiveRoster(id, dto, user);
   }
   @Post(':id/roster/entries/:entryId/archive') archiveEntry(
     @Param('id', ParseUUIDPipe) id: string,

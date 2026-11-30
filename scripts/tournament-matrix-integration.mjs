@@ -17,7 +17,7 @@ assert.match(schema ?? '', /^qa_rehearsal_[a-f0-9]{32}$/);
 const base = process.env.TEST_API_URL;
 assert.ok(base, 'Run only through the isolated rehearsal');
 const db = new PrismaClient();
-const sizes = [2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65, 127, 128];
+const sizes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 17, 31, 32, 33, 63, 64, 65, 127, 128];
 const output = 'tmp/pdfs/full-tournament-matrix';
 const report = {
   schema,
@@ -45,7 +45,7 @@ async function call(path, data, auth = cookie) {
 try {
   await mkdir(output, { recursive: true });
   // Every supported count, with distinct champions/bronzes and no unresolved real bouts.
-  for (let n = 2; n <= 128; n++)
+  for (let n = 1; n <= 128; n++)
     for (const format of ['REPECHAGE', 'ROUND_ROBIN', 'MIXED']) {
       const draw = {
         ...generateDraw(
@@ -55,8 +55,9 @@ try {
             clubId: 'c' + (i % 5),
           })),
           n * 17,
-          'TWO_FORMATS',
+          'KNOCKOUT_FROM_FIVE',
         ),
+        ...(n === 1 ? { singleEntryAward: 'CONFIRMED' } : {}),
         tieBreak: 'REMATCH',
         tieRanking: 'WINS_ONLY',
         tieMany: 'ADMIN_REVIEW',
@@ -75,13 +76,13 @@ try {
       const places = placements(draw, winners);
       assert.ok(places, `No places for ${n}/${format}`);
       assert.equal(new Set(places.map((p) => p.entryId)).size, places.length);
-      if (n >= 6)
+      if (n >= 5)
         assert.deepEqual(
           places.filter((p) => p.place <= 3).map((p) => p.place),
           [1, 2, 3, 3],
         );
       assert.equal(Object.keys(winners).length, draw.matches.length);
-      assert.equal(drawFormat(draw), n <= 5 ? 'ROUND_ROBIN' : 'REPECHAGE');
+      assert.equal(drawFormat(draw), n <= 4 ? 'ROUND_ROBIN' : 'REPECHAGE');
       report.core.push({ n, requested: format, actual: drawFormat(draw), bouts: count });
     }
   owner = await createTestUser(db);
@@ -92,14 +93,14 @@ try {
   assert.equal(login.status, 201);
   cookie = login.headers.get('set-cookie').split(';')[0];
   tournament = await call('/tournaments', {
-    name: 'ТЕСТ QA · Полный турнир v7 · 19 размеров',
+    name: 'ТЕСТ QA · Полный турнир v8 · 20 размеров',
     city: 'Тест',
     venue: 'Изолированная QA-схема',
     startDate: '2026-10-28',
     endDate: '2026-10-28',
     tatamiCount: 3,
   });
-  assert.equal(tournament.rulesSnapshot.version, 'custom-2026-v7');
+  assert.equal(tournament.rulesSnapshot.version, 'custom-2026-v8');
   for (const n of sizes) {
     const category = await call(`/tournaments/${tournament.id}/categories`, {
       name: `QA ${String(n).padStart(3, '0')} участников`,
@@ -123,7 +124,7 @@ try {
       })),
     );
     const preview = await call(`/categories/${category.id}/draw/preview`, {});
-    assert.equal(drawFormat(preview.snapshot), n <= 5 ? 'ROUND_ROBIN' : 'REPECHAGE');
+    assert.equal(drawFormat(preview.snapshot), n <= 4 ? 'ROUND_ROBIN' : 'REPECHAGE');
     await call(`/categories/${category.id}/draw/confirm`, { version: preview.version });
     await call(`/categories/${category.id}/draw/publication`, {
       published: true,
@@ -294,6 +295,65 @@ try {
       await writeFile(file, bytes);
       report.pdfs.push({ kind, lang, file, sha256: artifact.sha256, bytes: bytes.length });
     }
+  // Finish -> archive -> restore and metadata correction never rewrite sporting history or PDF bytes.
+  const sportSnapshot = () =>
+    db.drawRecord.findMany({
+      where: { category: { tournamentId: tournament.id } },
+      orderBy: { id: 'asc' },
+      include: { contests: { orderBy: { id: 'asc' } } },
+    });
+  const sportingBefore = await sportSnapshot();
+  let latest = await call(`/tournaments/${tournament.id}`);
+  const archiveCommand = { id: randomUUID(), expectedRevision: latest.administrationRevision };
+  const archived = await call(`/tournaments/${tournament.id}/archive`, archiveCommand);
+  assert.equal(archived.status, 'FINISHED');
+  assert.ok(archived.archivedAt);
+  assert.deepEqual(await call(`/tournaments/${tournament.id}/archive`, archiveCommand), archived);
+  latest = await call(`/tournaments/${tournament.id}`);
+  assert.ok(latest.archivedAt);
+  const restored = await call(`/tournaments/${tournament.id}/restore`, {
+    id: randomUUID(),
+    expectedRevision: latest.administrationRevision,
+  });
+  assert.equal(restored.archivedAt, null);
+  assert.equal(restored.status, 'FINISHED');
+  latest = await call(`/tournaments/${tournament.id}`);
+  const details = {
+    id: randomUUID(),
+    expectedRevision: latest.administrationRevision,
+    name: latest.name + ' · исправлено',
+    city: latest.city,
+    venue: latest.venue,
+    startDate: latest.startDate,
+    endDate: latest.endDate,
+  };
+  const corrected = await call(`/tournaments/${tournament.id}/details`, details);
+  assert.deepEqual(await call(`/tournaments/${tournament.id}/details`, details), corrected);
+  latest = await call(`/tournaments/${tournament.id}`);
+  await call(`/tournaments/${tournament.id}/category-name`, {
+    id: randomUUID(),
+    expectedRevision: latest.administrationRevision,
+    categoryId: latest.categories[0].id,
+    name: latest.categories[0].name + ' · исправлено',
+  });
+  assert.deepEqual(await sportSnapshot(), sportingBefore);
+  const savedHistory = await call(`/tournaments/${tournament.id}/protocols`);
+  assert.ok(savedHistory.artifacts.every((artifact) => !artifact.sourceCurrent));
+  for (const artifact of savedHistory.artifacts) {
+    const response = await fixtureRequest(
+      base,
+      `/public/tournaments/${tournament.id}/protocols/${artifact.id}.pdf`,
+      undefined,
+      '',
+    );
+    assert.equal(response.status, 200);
+    assert.equal(
+      createHash('sha256')
+        .update(Buffer.from(await response.arrayBuffer()))
+        .digest('hex'),
+      artifact.sha256,
+    );
+  }
   assert.ok(notices.some((n) => n.kind === 'result'));
   assert.ok(notices.some((n) => n.kind === 'protocol'));
   Object.assign(report, {
@@ -305,7 +365,7 @@ try {
     notices: notices.length,
   });
   console.log(
-    `PASS full v7 matrix: ${sizes.length} categories, ${completed} actual API bouts, 381 complete engine grids, 6 published PDFs`,
+    `PASS full v8 matrix: ${sizes.length} categories, ${completed} actual API bouts, 384 complete engine grids, 6 published PDFs`,
   );
 } finally {
   socket?.disconnect();

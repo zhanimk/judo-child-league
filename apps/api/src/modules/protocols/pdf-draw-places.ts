@@ -8,7 +8,7 @@ export function drawPlaces(c: ProtocolCategory) {
   const places = data?.places;
   const expected = [
     1,
-    2,
+    ...(data?.draw.singleEntryAward ? [] : [2]),
     ...Array.from({ length: data ? bronzeMedalCount(data.draw) : 0 }, () => 3),
   ];
   const rows = places

@@ -327,9 +327,8 @@ export function Invitations({ tatamiId }: { tatamiId: string }) {
                 }}
               >
                 <label>
-                  {text('Причина отзыва', 'Күшін жою себебі')}
+                  {text('Комментарий (необязательно)', 'Түсініктеме (міндетті емес)')}
                   <textarea
-                    required
                     minLength={3}
                     maxLength={500}
                     disabled={disabled}
@@ -337,7 +336,9 @@ export function Invitations({ tatamiId }: { tatamiId: string }) {
                     onChange={(e) => setReason(e.target.value)}
                   />
                 </label>
-                <button disabled={disabled || reason.trim().length < 3}>
+                <button
+                  disabled={disabled || (reason.trim().length > 0 && reason.trim().length < 3)}
+                >
                   {text('Подтвердить отзыв', 'Күшін жоюды растау')}
                 </button>
                 <button type="button" disabled={busy} onClick={() => setRevoking(null)}>

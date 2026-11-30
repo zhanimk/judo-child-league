@@ -216,7 +216,7 @@ export function PendingMatchReview({
               !proof ||
               proof.clockState?.status === 'RUNNING' ||
               !checked ||
-              reason.trim().length < 3
+              (reason.trim().length > 0 && reason.trim().length < 3)
             }
             onClick={() => void archive()}
           >

@@ -63,3 +63,12 @@ test('archived entrants do not keep an unused category active', () => {
     ['archive'],
   );
 });
+
+test('an explicitly confirmed sole-entrant award admits a tournament without creating bouts', () => {
+  const c = category('sole', 1, 'CONFIRMED');
+  c.draw!.snapshot = { singleEntryAward: 'CONFIRMED' };
+  c.draw!._count.contests = 0;
+  assert.equal(startReadiness([c]).ready, true);
+  c.draw!.snapshot.singleEntryAward = 'PENDING';
+  assert.equal(startReadiness([c]).ready, false);
+});

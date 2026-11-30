@@ -2,7 +2,8 @@ import type { MatchState } from '@judo/engine/match';
 import { isRevision, isUuid } from '../auth/control-model.ts';
 import { ApiError } from '../tournaments/api.ts';
 
-export type AdminAction = 'MOVE' | 'RESET' | 'REOPEN' | 'REMOVE' | 'RELEASE_OFFLINE' | 'EDIT_TIME';
+export type AdminAction =
+  'MOVE' | 'RESET' | 'REOPEN' | 'REMOVE' | 'RELEASE_OFFLINE' | 'EDIT_TIME' | 'MANUAL_RESULT';
 type CommandBase = {
   id: string;
   expectedRevision: number;
@@ -13,7 +14,8 @@ export type AdminCommandPayload = CommandBase &
   (
     | { type: 'MOVE'; tatamiId: string }
     | { type: 'EDIT_TIME'; phase: 'REGULAR' | 'GOLDEN'; elapsedMs: number }
-    | { type: Exclude<AdminAction, 'MOVE' | 'EDIT_TIME'> }
+    | { type: 'MANUAL_RESULT'; winner: 'WHITE' | 'BLUE' }
+    | { type: Exclude<AdminAction, 'MOVE' | 'EDIT_TIME' | 'MANUAL_RESULT'> }
   );
 export type PendingAdminCommand = {
   tournamentId: string;
@@ -46,6 +48,7 @@ export function restoreAdminPending(raw: string, tournamentId: string): PendingA
   const p = JSON.parse(raw) as PendingAdminCommand;
   const body = p?.payload;
   const fields = ['id', 'expectedRevision', 'impactToken', 'reason', 'type'];
+  if (body?.type === 'MANUAL_RESULT') fields.push('winner');
   if (body?.type === 'MOVE') fields.push('tatamiId');
   if (body?.type === 'EDIT_TIME') fields.push('phase', 'elapsedMs');
   if (
@@ -56,10 +59,19 @@ export function restoreAdminPending(raw: string, tournamentId: string): PendingA
     !isRevision(body?.expectedRevision) ||
     !/^[a-f0-9]{64}$/i.test(body?.impactToken ?? '') ||
     !boundedText(body?.reason, 300) ||
-    body.reason.trim().length < 3 ||
+    (body.reason.trim().length > 0 && body.reason.trim().length < 3) ||
     body.reason !== body.reason.trim() ||
-    !['MOVE', 'RESET', 'REOPEN', 'REMOVE', 'RELEASE_OFFLINE', 'EDIT_TIME'].includes(body?.type) ||
+    ![
+      'MOVE',
+      'RESET',
+      'REOPEN',
+      'REMOVE',
+      'RELEASE_OFFLINE',
+      'EDIT_TIME',
+      'MANUAL_RESULT',
+    ].includes(body?.type) ||
     Object.keys(body).some((field) => !fields.includes(field)) ||
+    (body.type === 'MANUAL_RESULT' && !['WHITE', 'BLUE'].includes(body.winner)) ||
     (body.type === 'MOVE' && !isUuid(body.tatamiId)) ||
     (body.type === 'EDIT_TIME' &&
       (!['REGULAR', 'GOLDEN'].includes(body.phase) ||
@@ -156,7 +168,12 @@ export function archiveAdminPending(
   archiveId: string,
   now = new Date().toISOString(),
 ) {
-  if (!checked || reason.trim().length < 3 || reason.trim().length > 300 || !isUuid(archiveId))
+  if (
+    !checked ||
+    (reason.trim().length > 0 && reason.trim().length < 3) ||
+    reason.trim().length > 300 ||
+    !isUuid(archiveId)
+  )
     throw new Error('ADMIN_ARCHIVE_REVIEW_REQUIRED');
   const raw = storage.getItem(adminPendingKey(tournamentId));
   if (raw === null) throw new Error('ADMIN_PENDING_MISSING');

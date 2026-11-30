@@ -1,6 +1,7 @@
 import { ProtocolPdf, ink } from './pdf-document.js';
 import { scoreboardScores, type MatchState } from '@judo/engine/match';
 import type { BoutCard } from './pdf-bout-card.js';
+import { matchNumberGutter, paintMatchNumber } from './pdf-match-number.js';
 
 /** Website-style white/blue competitors, match header and explicit result footer. */
 export function paintDrawCard(
@@ -11,6 +12,11 @@ export function paintDrawCard(
   width: number,
   height: number,
 ) {
+  if (bout.number !== undefined) {
+    paintMatchNumber(pdf, bout.number, x, y, height);
+    x += matchNumberGutter;
+    width -= matchNumberGutter;
+  }
   const d = pdf.doc;
   const header = 15,
     footer = 17,

@@ -282,7 +282,8 @@ export class DrawsService {
   }
   async tiebreak(id: string, dto: TiebreakCommandDto, user: Principal) {
     const category = await this.category(id, user);
-    if (dto.reason.trim().length < 3) throw new BadRequestException('REASON_REQUIRED');
+    if (dto.reason.trim().length > 0 && dto.reason.trim().length < 3)
+      throw new BadRequestException('REASON_REQUIRED');
     const result = await this.db
       .$transaction(async (tx) => {
         await lockAdminMutation(tx, user, category.tournamentId);
@@ -400,7 +401,8 @@ export class DrawsService {
   }
   async withdraw(id: string, dto: WithdrawalCommandDto, user: Principal) {
     const category = await this.category(id, user);
-    if (dto.reason.trim().length < 3) throw new BadRequestException('REASON_REQUIRED');
+    if (dto.reason.trim().length > 0 && dto.reason.trim().length < 3)
+      throw new BadRequestException('REASON_REQUIRED');
     const result = await this.db
       .$transaction(async (tx) => {
         await lockAdminMutation(tx, user, category.tournamentId);
@@ -547,12 +549,15 @@ export class DrawsService {
         where: { categoryId: id, archivedAt: null },
         orderBy: { id: 'asc' },
       });
-      if (entries.length < 2 || entries.length > 128)
-        throw new BadRequestException('DRAW_ENTRY_COUNT');
       const tournament = await tx.tournament.findUniqueOrThrow({
         where: { id: category.tournamentId },
       });
       const rules = profile(tournament.rulesSnapshot);
+      if (
+        entries.length < (rules.drawPolicy === 'KNOCKOUT_FROM_FIVE' ? 1 : 2) ||
+        entries.length > 128
+      )
+        throw new BadRequestException('DRAW_ENTRY_COUNT');
       if (!rules.drawPolicy) {
         if (category.format === 'REPECHAGE' && entries.length < 8)
           throw new BadRequestException('REPECHAGE_MIN_8');
@@ -642,7 +647,13 @@ export class DrawsService {
       });
       const result = await tx.drawRecord.update({
         where: { id: draw.id },
-        data: { status: 'CONFIRMED', confirmedAt: new Date() },
+        data: {
+          status: 'CONFIRMED',
+          confirmedAt: new Date(),
+          ...((draw.snapshot as unknown as Draw).singleEntryAward === 'PENDING'
+            ? { snapshot: json({ ...(draw.snapshot as object), singleEntryAward: 'CONFIRMED' }) }
+            : {}),
+        },
       });
       await tx.auditEvent.create({
         data: {

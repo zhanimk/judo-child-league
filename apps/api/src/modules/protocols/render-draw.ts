@@ -4,6 +4,7 @@ import { ProtocolPdf, ink } from './pdf-document.js';
 import { compactDrawPages } from './pdf-compact-draw.js';
 import { paintDrawCard } from './pdf-draw-card.js';
 import { paintRoundMatrix } from './pdf-round-matrix.js';
+import { paintRoundPlaces, paintRoundSchedule } from './pdf-round-schedule.js';
 import { paintDrawPlaces } from './pdf-draw-places.js';
 import { scoreLegend } from './pdf-bout-card.js';
 /** Paginate by three rounds/eight source slots, never shrink an entire 128-person bracket onto A4. */
@@ -25,14 +26,14 @@ export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: stri
         !winners[slot.winnerOf] &&
         !draw.voidMatches?.includes(slot.winnerOf)
       )
-        return text('Победитель схватки ', 'Белдесу жеңімпазы ') + number(slot.winnerOf);
+        return '—';
       if (
         slot &&
         'loserOf' in slot &&
         !winners[slot.loserOf] &&
         !draw.voidMatches?.includes(slot.loserOf)
       )
-        return text('Проигравший схватки ', 'Белдесуде жеңілген ') + number(slot.loserOf);
+        return '—';
       return pdf.safe(rawName(slot));
     };
   const number = (id: string) => `№ ${draw.matches.findIndex((m) => m.id === id) + 1}`;
@@ -42,6 +43,7 @@ export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: stri
       IPPON: ['Иппон', 'Иппон'],
       COMBINATION: ['Два Waza-ari', 'Екі Waza-ari'],
       TIME: ['По оценкам', 'Бағалар бойынша'],
+      MANUAL_DECISION: ['Ручной результат', 'Қолмен енгізілген нәтиже'],
       ACCUMULATED_SHIDO: ['Три Shido', 'Үш Shido'],
       WALKOVER: ['Проход без борьбы', 'Күрессіз өту'],
       WITHDRAWAL: ['Соперник удалён', 'Қарсылас шығарылды'],
@@ -66,10 +68,12 @@ export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: stri
       pdf.section(
         title,
         `${subtitle} · ${pool.id ? text('Группа ', 'Топ ') + pool.id : text('Каждый с каждым', 'Әрқайсысы әрқайсысымен')}`,
+        false,
+        true,
       );
       paintRoundMatrix(pdf, c, pool.id || undefined);
-      pdf.ensure(160);
-      paintDrawPlaces(pdf, c, 36, pdf.doc.y, pdf.width, true);
+      paintRoundSchedule(pdf, c, name, resultLabel, pool.id || undefined);
+      if (!draw.pools) paintRoundPlaces(pdf, c);
     }
   }
   if (draw.algorithm !== 'custom-round-robin-v1') {
@@ -157,9 +161,10 @@ export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: stri
         paintDrawCard(
           pdf,
           {
-            label: card.matchId
-              ? `${card.id} · ${number(card.matchId)} · ${resultLabel(card.matchId)}`
-              : 'BYE',
+            label: card.matchId ? `${card.id} · ${resultLabel(card.matchId)}` : 'BYE',
+            number: card.matchId
+              ? draw.matches.findIndex((m) => m.id === card.matchId) + 1
+              : undefined,
             white: name(card.white),
             blue: name(card.blue),
             record: c.draw?.contests.find((m) => m.key === card.matchId),
@@ -221,7 +226,8 @@ export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: stri
       paintDrawCard(
         pdf,
         {
-          label: `${label} · ${number(bout.id)} · ${resultLabel(bout.id)}`,
+          label: `${label} · ${resultLabel(bout.id)}`,
+          number: draw.matches.findIndex((m) => m.id === bout.id) + 1,
           white: name(bout.white),
           blue: name(bout.blue),
           record: c.draw?.contests.find((m) => m.key === bout.id),

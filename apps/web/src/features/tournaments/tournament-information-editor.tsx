@@ -35,7 +35,12 @@ export function TournamentInformationEditor({
     [retry, setRetry] = useState(0);
   const baseRevision = useRef(0);
   const [dirty, setDirty] = useState(false);
+  const publication = useRef(tournamentPublished);
+  const hasLocalChanges = useRef(false);
   useEffect(() => {
+    const publicationChanged = publication.current !== tournamentPublished;
+    publication.current = tournamentPublished;
+    if (publicationChanged && hasLocalChanges.current) return;
     let active = true;
     setLoaded(false);
     setError('');
@@ -43,6 +48,7 @@ export function TournamentInformationEditor({
       .then((value) => {
         if (active) {
           setContent(value.draft);
+          hasLocalChanges.current = false;
           setDirty(false);
           setPublished(!!value.published);
           baseRevision.current = value.administrationRevision;
@@ -55,9 +61,10 @@ export function TournamentInformationEditor({
     return () => {
       active = false;
     };
-  }, [id, retry, saveVersion]);
+  }, [id, retry, saveVersion, tournamentPublished]);
   function change(key: keyof InformationContent, value: string) {
     setContent((current) => ({ ...current, [key]: value }));
+    hasLocalChanges.current = true;
     setDirty(true);
   }
   async function save(action: string) {
@@ -205,7 +212,7 @@ export function TournamentInformationEditor({
               {text('Сохранить черновик', 'Жобаны сақтау')}
             </button>
             <button disabled={disabled || !tournamentPublished} onClick={() => save('PUBLISH')}>
-              {text('Опубликовать информацию', 'Ақпаратты жариялау')}
+              {text('Опубликовать для зрителей', 'Көрермендер үшін жариялау')}
             </button>
             {published && (
               <button disabled={disabled} onClick={() => save('HIDE')}>

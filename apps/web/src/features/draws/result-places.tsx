@@ -14,7 +14,11 @@ export function ResultPlaces({
   const { text } = useLanguage();
   const resolved = places ?? [];
   const bronzeCount = bronzeSlots ?? resolved.filter((p) => p.place === 3).length;
-  const slots = [1, 2, ...Array.from({ length: bronzeCount }, () => 3)];
+  const slots = [
+    1,
+    ...(entries.length === 1 ? [] : [2]),
+    ...Array.from({ length: bronzeCount }, () => 3),
+  ];
   const bronze = resolved.filter((p) => p.place === 3);
   return (
     <section className="result-places">

@@ -140,11 +140,22 @@ function harness({ failAudit = false, failOutbox = false } = {}) {
       },
     },
     category: {
+      findFirst: async ({ where }) =>
+        structuredClone(
+          data.tournaments
+            .filter((t) => t.id === where.tournamentId)
+            .flatMap((t) => t.categories)
+            .find((c) => c.id === where.id) ?? null,
+        ),
+      delete: async ({ where }) => {
+        for (const t of data.tournaments)
+          t.categories = t.categories.filter((c) => c.id !== where.id);
+      },
       create: async ({ data: fields }) => {
         const category = {
           ...fields,
           id: randomUUID(),
-          _count: { entries: 0 },
+          _count: { entries: 0, drawCommands: 0 },
           draw: null,
           homeTatamiId: null,
         };
@@ -542,4 +553,88 @@ test('information: reject executable map URLs and disguised images', async () =>
     informationContent({ ...blank, mapUrl: ' https://maps.google.com/?q=Astana ' }).mapUrl,
     'https://maps.google.com/?q=Astana',
   );
+});
+
+test('archive requires completion, retains sporting data, retries exactly, restores without restart and rejects stale/conflicting commands', async () => {
+  const h = harness();
+  await assert.rejects(
+    h.service.archive(tournamentId, h.command(), owner, true),
+    errorIs(409, 'TOURNAMENT_NOT_FINISHED'),
+  );
+  h.mutate((s) => {
+    s.tournaments[0].status = 'FINISHED';
+  });
+  const before = h.snapshot().tournaments[0];
+  const command = h.command();
+  const receipt = await h.service.archive(tournamentId, command, owner, true);
+  assert.ok(receipt.archivedAt);
+  assert.equal(receipt.status, 'FINISHED');
+  assert.deepEqual(await h.service.archive(tournamentId, command, owner, true), receipt);
+  assert.equal(h.snapshot().commands.length, 1);
+  assert.deepEqual(h.snapshot().tournaments[0].categories, before.categories);
+  await assert.rejects(
+    h.service.archive(tournamentId, { ...command, id: randomUUID() }, owner, true),
+    errorIs(409, 'ADMINISTRATION_STALE'),
+  );
+  await assert.rejects(
+    h.service.archive(tournamentId, command, owner, false),
+    errorIs(409, 'COMMAND_ID_REUSED'),
+  );
+  const restored = await h.service.archive(tournamentId, h.command(), owner, false);
+  assert.equal(restored.archivedAt, null);
+  assert.equal(restored.status, 'FINISHED');
+  assert.equal(h.snapshot().audit.length, 2);
+  assert.equal(h.snapshot().outbox.length, 2);
+});
+
+test('archive rolls back when audit or outbox fails', async () => {
+  for (const options of [{ failAudit: true }, { failOutbox: true }]) {
+    const h = harness(options);
+    h.mutate((s) => {
+      s.tournaments[0].status = 'FINISHED';
+    });
+    const before = h.snapshot();
+    await assert.rejects(h.service.archive(tournamentId, h.command(), owner, true));
+    assert.deepEqual(h.snapshot(), before);
+  }
+});
+
+test('empty category deletion preserves a receipt and audit; exact retries do not delete again', async () => {
+  const h = harness();
+  const category = await h.service.category(tournamentId, categoryCommand(), owner);
+  const command = {
+    ...h.command(),
+    categoryId: category.id,
+    confirmationName: categoryCommand().name,
+  };
+  const result = await h.service.deleteEmptyCategory(tournamentId, command, owner);
+  assert.equal(h.snapshot().tournaments[0].categories.length, 0);
+  assert.equal(h.snapshot().audit.at(-1).action, 'ADMINISTRATION_DELETE_EMPTY_CATEGORY');
+  assert.deepEqual(await h.service.deleteEmptyCategory(tournamentId, command, owner), result);
+  assert.equal(h.snapshot().commands.length, 2);
+});
+
+test('empty category deletion rejects history, archived tournaments, stale revisions and wrong confirmation', async () => {
+  for (const scenario of ['entries', 'draw', 'drawCommands', 'archived', 'stale', 'name']) {
+    const h = harness();
+    const category = await h.service.category(tournamentId, categoryCommand(), owner);
+    const command = {
+      ...h.command(),
+      categoryId: category.id,
+      confirmationName: categoryCommand().name,
+    };
+    h.mutate((s) => {
+      const t = s.tournaments[0],
+        c = t.categories[0];
+      if (scenario === 'entries') c._count.entries = 1;
+      if (scenario === 'draw') c.draw = { status: 'CONFIRMED' };
+      if (scenario === 'drawCommands') c._count.drawCommands = 1;
+      if (scenario === 'archived') t.archivedAt = new Date();
+    });
+    if (scenario === 'stale') command.expectedRevision = 0;
+    if (scenario === 'name') command.confirmationName = 'Wrong name';
+    const before = h.snapshot();
+    await assert.rejects(h.service.deleteEmptyCategory(tournamentId, command, owner));
+    assert.deepEqual(h.snapshot(), before);
+  }
 });

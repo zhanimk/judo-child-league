@@ -67,7 +67,7 @@ function TrimmedReason() {
       validator: {
         validate: (value: unknown) =>
           typeof value === 'string' &&
-          [...value.trim()].length >= 3 &&
+          (value.trim().length === 0 || [...value.trim()].length >= 3) &&
           [...value.trim()].length <= 500,
         defaultMessage: () => 'reason must contain 3–500 characters after trimming',
       },
@@ -79,12 +79,15 @@ export class EntryPreviewDto extends EntryFieldsDto {
 export class EntryUpdateDto extends EntryPreviewDto {
   @IsUUID() id!: string;
   @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) expectedRevision!: number;
-  @IsString() @TrimmedReason() reason!: string;
+  @IsString() @TrimmedReason() reason: string = '';
 }
 export class EntryArchiveDto {
   @IsUUID() id!: string;
   @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) expectedRevision!: number;
-  @IsString() @TrimmedReason() reason!: string;
+  @IsString() @TrimmedReason() reason: string = '';
+}
+export class ArchiveRosterDto extends EntryArchiveDto {
+  @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) expectedCount!: number;
 }
 export class EntryNameDto extends EntryArchiveDto {
   @IsString() @Length(1, 80) firstName!: string;

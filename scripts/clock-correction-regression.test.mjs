@@ -566,7 +566,7 @@ test('clock fields are mandatory for EDIT_TIME and cannot be hidden in other adm
     h.send({ ...packet, type: 'RESET' }),
     rejects(400, 'UNEXPECTED_CLOCK_PAYLOAD'),
   );
-  await assert.rejects(h.send({ ...packet, reason: '   ' }), rejects(400, 'REASON_REQUIRED'));
+  await assert.rejects(h.send({ ...packet, reason: 'ab' }), rejects(400, 'REASON_REQUIRED'));
   assert.equal(h.snapshot().events.length, 0);
 });
 test('regular exact expiry proposes TIME without writing a winner or progressing dependencies; tie decision can be corrected', async () => {

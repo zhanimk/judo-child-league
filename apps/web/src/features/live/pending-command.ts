@@ -126,7 +126,7 @@ export function reviewedMatchArchive(
     !proof ||
     proof.contestId !== contestId ||
     proof.clockState?.status === 'RUNNING' ||
-    reason.trim().length < 3 ||
+    (reason.trim().length > 0 && reason.trim().length < 3) ||
     reason.trim().length > 300
   )
     throw new Error('MATCH_RECOVERY_REVIEW_REQUIRED');

@@ -69,7 +69,12 @@ export type RosterReceipt = {
   entries: (Entry & { categoryId: string; gender: 'MALE' | 'FEMALE'; clubId: string })[];
   invalidatedCategoryIds?: string[];
 };
-export type Receipt = ClubReceipt | RosterReceipt | EntryCorrectionReceipt;
+export type ArchiveRosterReceipt = {
+  revision: number;
+  archivedEntryIds: string[];
+  invalidatedCategoryIds: string[];
+};
+export type Receipt = ClubReceipt | RosterReceipt | EntryCorrectionReceipt | ArchiveRosterReceipt;
 export const isUuid = (value: unknown): value is string =>
   typeof value === 'string' &&
   /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(value);
@@ -246,9 +251,12 @@ export function mergeRosterReceipt(tournament: Tournament, receipt: Receipt): To
         ? tournament.clubs
         : [...tournament.clubs, receipt.club],
     };
+  const archived = new Set('archivedEntryIds' in receipt ? receipt.archivedEntryIds : []);
   const categories = tournament.categories.map((category) => {
     const corrected = 'entry' in receipt ? receipt.entry : null;
-    const entries = (category.entries ?? []).filter((entry) => entry.id !== corrected?.id);
+    const entries = (category.entries ?? []).filter(
+      (entry) => entry.id !== corrected?.id && !archived.has(entry.id),
+    );
     const incoming = corrected
       ? corrected.archivedAt === null && corrected.categoryId === category.id
         ? [corrected]

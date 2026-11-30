@@ -1,37 +1,37 @@
 {
-  "startedAt": "2026-10-16T15:35:35.308Z",
+  "startedAt": "2026-11-29T15:30:57.879Z",
   "passed": true,
-  "output": "tmp/backups/verified-2026-10-16T15-35-35.305Z-96724e6f",
-  "dumpPath": "tmp/backups/verified-2026-10-16T15-35-35.305Z-96724e6f/database.dump",
-  "schema": "qa_rehearsal_0c33621188ca4545a803ef12d2877450",
-  "verificationDatabase": "qa_restore_03c5bd9f31814265a222078abac9993a",
+  "output": "tmp/backups/verified-2026-11-29T15-30-57.877Z-7e40bb32",
+  "dumpPath": "tmp/backups/verified-2026-11-29T15-30-57.877Z-7e40bb32/database.dump",
+  "schema": "qa_rehearsal_b0b0f8cb5bbc4164b4fd1e7360b7da70",
+  "verificationDatabase": "qa_restore_38ea0060010a4a08a83f93dc2b819ab3",
   "verificationDatabaseRemoved": true,
   "versions": {
     "server": "180003",
-    "dump": "pg_dump (PostgreSQL) 18.3 (Postgres.app)",
-    "restore": "pg_restore (PostgreSQL) 18.3 (Postgres.app)"
+    "dump": "pg_dump (PostgreSQL) 18.7 (Postgres.app)",
+    "restore": "pg_restore (PostgreSQL) 18.7 (Postgres.app)"
   },
-  "dumpBytes": 810236,
-  "dumpSha256": "5560b7a28b09cace43221301f08edcdcf435bd68876d3f4bf841a55ef0e362f8",
+  "dumpBytes": 3323050,
+  "dumpSha256": "d5c57ebcbe0dadf2b2488ed7f97f391b443e45fca812aca7adf3848c34806374",
   "tables": [
     {
       "name": "AccessCommand",
-      "rows": 10,
+      "rows": 13,
       "matched": true
     },
     {
       "name": "Athlete",
-      "rows": 1232,
+      "rows": 1870,
       "matched": true
     },
     {
       "name": "AuditEvent",
-      "rows": 691,
+      "rows": 2851,
       "matched": true
     },
     {
       "name": "Category",
-      "rows": 15,
+      "rows": 35,
       "matched": true
     },
     {
@@ -41,22 +41,22 @@
     },
     {
       "name": "Contest",
-      "rows": 85,
+      "rows": 763,
       "matched": true
     },
     {
       "name": "DrawCommand",
-      "rows": 32,
+      "rows": 92,
       "matched": true
     },
     {
       "name": "DrawRecord",
-      "rows": 11,
+      "rows": 31,
       "matched": true
     },
     {
       "name": "Entry",
-      "rows": 57,
+      "rows": 693,
       "matched": true
     },
     {
@@ -66,22 +66,22 @@
     },
     {
       "name": "LiveOutbox",
-      "rows": 633,
+      "rows": 2769,
       "matched": true
     },
     {
       "name": "MatchEvent",
-      "rows": 721,
+      "rows": 2755,
       "matched": true
     },
     {
       "name": "ProtocolArtifact",
-      "rows": 3,
+      "rows": 9,
       "matched": true
     },
     {
       "name": "ProtocolCommand",
-      "rows": 6,
+      "rows": 18,
       "matched": true
     },
     {
@@ -91,35 +91,35 @@
     },
     {
       "name": "Session",
-      "rows": 6,
+      "rows": 7,
       "matched": true
     },
     {
       "name": "Tatami",
-      "rows": 14,
+      "rows": 17,
       "matched": true
     },
     {
       "name": "Tournament",
-      "rows": 11,
+      "rows": 12,
       "matched": true
     },
     {
       "name": "TournamentCommand",
-      "rows": 37,
+      "rows": 64,
       "matched": true
     },
     {
       "name": "User",
-      "rows": 6,
+      "rows": 7,
       "matched": true
     },
     {
       "name": "_prisma_migrations",
-      "rows": 18,
+      "rows": 19,
       "matched": true
     }
   ],
   "schemaStructureMatched": true,
-  "finishedAt": "2026-10-16T15:35:35.738Z"
+  "finishedAt": "2026-11-29T15:30:58.878Z"
 }

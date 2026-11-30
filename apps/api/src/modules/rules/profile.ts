@@ -1,7 +1,7 @@
 import type { Rules } from '@judo/engine/match';
 export type Profile = Omit<Rules, 'durationMs'> & {
   version: string;
-  drawPolicy?: 'REPECHAGE_ONLY' | 'KNOCKOUT_FROM_SIX' | 'TWO_FORMATS';
+  drawPolicy?: 'REPECHAGE_ONLY' | 'KNOCKOUT_FROM_SIX' | 'TWO_FORMATS' | 'KNOCKOUT_FROM_FIVE';
   official: false;
   tieBreak: 'PUBLISHED_LOT' | 'REMATCH';
   tieRanking?: 'WINS_ONLY';
@@ -28,8 +28,8 @@ export const legacyProfile = (): Profile => ({
 });
 export const currentProfile = (): Profile => ({
   ...legacyProfile(),
-  version: 'custom-2026-v7',
-  drawPolicy: 'TWO_FORMATS',
+  version: 'custom-2026-v8',
+  drawPolicy: 'KNOCKOUT_FROM_FIVE',
   roundRobinMedals: 'TWO_BRONZE_FOR_FOUR_FIVE',
   tieRanking: 'WINS_ONLY',
   tieMany: 'ADMIN_REVIEW',

@@ -236,11 +236,14 @@ try {
       assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
       await writeFile(`tmp/pdfs/exports/${kind.toLowerCase()}-${lang}.pdf`, bytes);
     }
-  for (const kind of ['BOUTS', 'RESULTS', 'MEDALS', 'ALL']) {
+  for (const kind of ['BOUTS', 'MEDALS', 'ALL']) {
     const disabled = await get(`kind=${kind}`);
     assert.equal(disabled.status, 409);
     assert.equal((await disabled.json()).message, 'PROTOCOL_NOT_AVAILABLE');
   }
+  const unfinishedResults = await get('kind=RESULTS');
+  assert.equal(unfinishedResults.status, 409);
+  assert.equal((await unfinishedResults.json()).message, 'TEAMS_NOT_READY');
   const unfinishedTeams = await get('kind=TEAMS');
   assert.equal(unfinishedTeams.status, 409);
   const unfinishedBody = await unfinishedTeams.json();

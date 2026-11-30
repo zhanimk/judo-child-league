@@ -140,7 +140,7 @@ export function TiebreakReview({
       pendingRef.current ||
       storageError ||
       !restored ||
-      reason.trim().length < 3 ||
+      (reason.trim().length > 0 && reason.trim().length < 3) ||
       review.blocked
     )
       return;
@@ -222,8 +222,8 @@ export function TiebreakReview({
         <>
           <p className="field-note">
             {text(
-              'Можно назначить дополнительный круг или вручную указать порядок мест среди равных участников с причиной, например по оценкам или шидо. Автоматического сравнения оценок нет. Проведённые встречи сохраняются.',
-              'Қосымша айналым тағайындауға немесе тең қатысушылардың орын ретін себебін көрсетіп, мысалы бағалар не шидо бойынша қолмен белгілеуге болады. Бағалар автоматты салыстырылмайды. Өткен белдесулер сақталады.',
+              'Можно назначить дополнительный круг или вручную указать порядок мест среди равных участников, например по оценкам или шидо. Автоматического сравнения оценок нет. Проведённые встречи сохраняются.',
+              'Қосымша айналым тағайындауға немесе тең қатысушылардың орын ретін, мысалы бағалар не шидо бойынша қолмен белгілеуге болады. Бағалар автоматты салыстырылмайды. Өткен белдесулер сақталады.',
             )}
           </p>
           {impact?.reviews.map((review) => (
@@ -268,7 +268,7 @@ export function TiebreakReview({
                   !restored ||
                   storageError ||
                   review.blocked ||
-                  reason.trim().length < 3
+                  (reason.trim().length > 0 && reason.trim().length < 3)
                 }
                 onClick={() => approve(review)}
               >
@@ -280,7 +280,7 @@ export function TiebreakReview({
                 review={review}
                 name={name}
                 disabled={disabled || busy || !restored || storageError}
-                canApprove={reason.trim().length >= 3}
+                canApprove={reason.trim().length === 0 || reason.trim().length >= 3}
                 onApprove={approve}
               />
             </article>

@@ -157,7 +157,7 @@ export function EntryName({
           </div>
         </div>
         <label className="roster-correction-reason">
-          {text('Причина исправления ФИО', 'Аты-жөнін түзету себебі')}
+          {text('Комментарий (необязательно)', 'Түсініктеме (міндетті емес)')}
           <textarea
             value={reason}
             rows={3}

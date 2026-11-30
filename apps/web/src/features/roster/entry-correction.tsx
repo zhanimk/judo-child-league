@@ -116,7 +116,8 @@ export function EntryCorrection({
   const generation = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const blocked = disabled || checking;
-  const validReason = reason.trim().length >= 3 && reason.trim().length <= 500;
+  const validReason =
+    (reason.trim().length === 0 || reason.trim().length >= 3) && reason.trim().length <= 500;
   const signature = correctionSignature(clubId, row, reason, tournament.rosterRevision);
   const previewCurrent =
     checked?.signature === signature && checked.data.revision === tournament.rosterRevision;
@@ -337,7 +338,7 @@ export function EntryCorrection({
           </>
         )}
         <label className="roster-correction-reason">
-          {text('Причина изменения', 'Өзгерту себебі')}
+          {text('Комментарий (необязательно)', 'Түсініктеме (міндетті емес)')}
           <textarea
             rows={3}
             maxLength={500}
@@ -347,15 +348,12 @@ export function EntryCorrection({
               setReason(event.target.value);
               setArchiveConfirmed(false);
             }}
-            placeholder={text(
-              'Укажите причину: от 3 до 500 символов',
-              'Себебін көрсетіңіз: 3–500 таңба',
-            )}
+            placeholder={text('Укажите причину: от 3 до 500 символов', 'Қажет болса: 3–500 таңба')}
           />
           <span className="field-note">
             {text(
-              'Причина сохранится в истории изменения состава.',
-              'Себеп құрам өзгерістері тарихында сақталады.',
+              'Изменение сохранится в истории автоматически.',
+              'Өзгеріс тарихта автоматты сақталады.',
             )}
           </span>
         </label>

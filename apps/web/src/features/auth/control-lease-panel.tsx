@@ -109,7 +109,8 @@ export function ControlLeasePanel({
           className="control-takeover"
           onSubmit={(e) => {
             e.preventDefault();
-            if (confirmed && reason.trim().length >= 3) lease.command('TAKEOVER', reason.trim());
+            if (confirmed && (reason.trim().length === 0 || reason.trim().length >= 3))
+              lease.command('TAKEOVER', reason.trim());
           }}
         >
           <p>
@@ -139,9 +140,8 @@ export function ControlLeasePanel({
             )}
           </p>
           <label>
-            {text('Причина передачи', 'Беру себебі')}
+            {text('Комментарий (необязательно)', 'Түсініктеме (міндетті емес)')}
             <textarea
-              required
               minLength={3}
               maxLength={500}
               value={reason}
@@ -162,7 +162,14 @@ export function ControlLeasePanel({
               'Беру мен уақыт және ұстап тұруды тексеруді растаймын.',
             )}
           </label>
-          <button disabled={disabled || offline || !confirmed || reason.trim().length < 3}>
+          <button
+            disabled={
+              disabled ||
+              offline ||
+              !confirmed ||
+              (reason.trim().length > 0 && reason.trim().length < 3)
+            }
+          >
             {text('Подтвердить передачу', 'Беруді растау')}
           </button>
         </form>

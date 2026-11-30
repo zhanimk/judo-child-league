@@ -274,7 +274,7 @@ export class AccessService {
         generation++;
       } else {
         if (workRole(user.role) !== 'ADMIN') throw new ForbiddenException('FORBIDDEN');
-        if (!dto.reason || dto.reason.trim().length < 3)
+        if (dto.reason.trim().length > 0 && dto.reason.trim().length < 3)
           throw new BadRequestException('REASON_REQUIRED');
         if (active.some(hasOfflineOwnership)) throw new ConflictException('OFFLINE_OWNED');
         await pauseControlledContests(tx, tatamiId, {
@@ -359,7 +359,8 @@ export class AccessService {
   }
 
   async revoke(user: Principal, invitationId: string, dto: RevokeInvitationDto) {
-    if (dto.reason.trim().length < 3) throw new BadRequestException('REASON_REQUIRED');
+    if (dto.reason.trim().length > 0 && dto.reason.trim().length < 3)
+      throw new BadRequestException('REASON_REQUIRED');
     return this.db.$transaction(async (tx) => {
       const invite = await tx.invitation.findUnique({ where: { id: invitationId } });
       if (!invite) throw new ForbiddenException('FORBIDDEN');

@@ -1,12 +1,22 @@
 import { informationContent, informationState } from './tournament-information.js';
 import { enqueueLive } from '../matches/live-outbox.js';
-import { drawFormat, type Draw } from '@judo/engine/draw';
+import { drawFormat, generateDraw, type Draw } from '@judo/engine/draw';
+import { createHash } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
+import { hasOfflineOwnership } from '../matches/offline-ownership.js';
+import { entryFingerprint } from '../draws/draws.service.js';
+import { normalizedName } from '../roster/roster-validation.js';
+import { unstartedContest } from '../draws/draw-propagation.js';
 import { currentProfile, profile } from '../rules/profile.js';
 import { scheduleCategories } from './scheduling.js';
 import { LiveService } from '../matches/live.service.js';
 import { AuthService } from '../auth/auth.service.js';
 import type { Principal } from '../auth/auth.types.js';
-import { assertSessionIdentity, lockAdminMutation } from '../auth/access-guards.js';
+import {
+  assertActivePrincipal,
+  assertSessionIdentity,
+  lockAdminMutation,
+} from '../auth/access-guards.js';
 import { requireCompetitionCategories } from './active-categories.js';
 import { ForbiddenException } from '@nestjs/common';
 import {
@@ -18,6 +28,12 @@ import {
 import { Prisma } from '@prisma/client';
 import { DatabaseService } from '../../database/database.service.js';
 import {
+  TournamentDetailsDto,
+  CategoryNameDto,
+  DeleteEmptyCategoryDto,
+  RebuildCategoryDto,
+  RebuildCategoryImpactDto,
+  DeleteTournamentDto,
   TournamentInformationDto,
   AdministrationCommandDto,
   CreateTournamentDto,
@@ -37,6 +53,158 @@ export class TournamentsService {
     private readonly auth: AuthService,
     private readonly roster: RosterService,
   ) {}
+  async deleteTournament(id: string, dto: DeleteTournamentDto, user: Principal) {
+    return this.db.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id=${id} FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM "Tatami" WHERE "tournamentId"=${id} ORDER BY id FOR UPDATE`;
+        await assertSessionIdentity(tx, user);
+        // The receipt outlives the deleted aggregate and its cascading command tables.
+        const saved = await tx.auditEvent.findUnique({ where: { id: dto.id } });
+        if (saved) {
+          const payload = saved.payload as unknown as {
+            command: DeleteTournamentDto;
+            response: Prisma.JsonValue;
+          };
+          if (
+            saved.action !== 'ADMINISTRATION_TOURNAMENT_DELETED' ||
+            saved.tournamentId !== id ||
+            saved.actorId !== user.id ||
+            !isDeepStrictEqual(payload.command, json(dto))
+          )
+            throw new ConflictException('COMMAND_ID_REUSED');
+          return payload.response;
+        }
+        await assertActivePrincipal(tx, user, { tournamentId: id });
+        const current = await this.requireRevision(tx, id, dto);
+        if (dto.confirmationName !== current.name)
+          throw new ConflictException('TOURNAMENT_CONFIRMATION_MISMATCH');
+        const backup = await tx.tournament.findUniqueOrThrow({
+          where: { id },
+          include: {
+            categories: {
+              include: {
+                entries: true,
+                draw: { include: { contests: { include: { events: true } } } },
+              },
+            },
+            clubs: true,
+            tatamis: { include: { invitations: true } },
+            rosterCommands: true,
+            accessCommands: true,
+            drawCommands: true,
+            protocolArtifacts: true,
+            protocolCommands: true,
+            tournamentCommands: true,
+            liveOutbox: true,
+          },
+        });
+        const contests = backup.categories.flatMap((c) => c.draw?.contests ?? []);
+        if (
+          contests.some(
+            (row) =>
+              hasOfflineOwnership(row) || !['READY', 'WAITING', 'CONFIRMED'].includes(row.status),
+          )
+        )
+          throw new ConflictException('TOURNAMENT_DELETE_ACTIVE');
+        const athleteIds = [
+          ...new Set(
+            backup.categories.flatMap((category) =>
+              category.entries.map((entry) => entry.athleteId),
+            ),
+          ),
+        ].sort();
+        for (const athleteId of athleteIds)
+          await tx.$queryRaw`SELECT id FROM "Athlete" WHERE id=${athleteId} FOR UPDATE`;
+        const aliases = await tx.entry.findMany({
+          where: { athleteId: { in: athleteIds } },
+          select: { id: true },
+        });
+        const aliasIds = aliases.map((entry) => entry.id);
+        if (
+          await tx.contest.findFirst({
+            where: {
+              status: 'ACTIVE',
+              OR: [{ whiteEntryId: { in: aliasIds } }, { blueEntryId: { in: aliasIds } }],
+            },
+            select: { id: true },
+          })
+        )
+          throw new ConflictException('TOURNAMENT_DELETE_ATHLETE_BUSY');
+        const oldCommandIds = new Set(
+          [
+            ...backup.tournamentCommands,
+            ...backup.rosterCommands,
+            ...backup.accessCommands,
+            ...backup.drawCommands,
+            ...backup.protocolCommands,
+            ...contests.flatMap((row) => row.events),
+          ].map((command) => command.id),
+        );
+        for (const event of contests.flatMap((row) => row.events)) {
+          const packet = event.payload as { events?: { id?: string }[] };
+          if (Array.isArray(packet.events))
+            for (const command of packet.events) if (command.id) oldCommandIds.add(command.id);
+        }
+        await tx.auditEvent.createMany({
+          data: [...oldCommandIds].map((commandId) => ({
+            id: commandId,
+            actorId: user.id,
+            tournamentId: id,
+            entityId: id,
+            action: 'DELETED_COMMAND_ID',
+            payload: json({ deletionId: dto.id }),
+          })),
+          skipDuplicates: true,
+        });
+        const encoded = gzipSync(
+          Buffer.from(
+            JSON.stringify(backup, (_key, value) =>
+              typeof value === 'bigint'
+                ? value.toString()
+                : value instanceof Uint8Array
+                  ? { type: 'Buffer', data: Array.from(value) }
+                  : value,
+            ),
+          ),
+        ).toString('base64');
+        const response = {
+          id,
+          deleted: true,
+          administrationRevision: current.administrationRevision + 1,
+          backupId: dto.id,
+        };
+        await tx.auditEvent.create({
+          data: {
+            id: dto.id,
+            actorId: user.id,
+            tournamentId: id,
+            entityId: id,
+            action: 'ADMINISTRATION_TOURNAMENT_DELETED',
+            payload: json({
+              command: dto,
+              response,
+              backupEncoding: 'gzip-json-v1',
+              backup: encoded,
+            }),
+          },
+        });
+        const mats = backup.tatamis.map((mat) => mat.id),
+          invitations = backup.tatamis.flatMap((mat) => mat.invitations.map((invite) => invite.id));
+        await tx.session.deleteMany({
+          where: { OR: [{ tatamiId: { in: mats } }, { invitationId: { in: invitations } }] },
+        });
+        await tx.contest.deleteMany({ where: { draw: { category: { tournamentId: id } } } });
+        await tx.drawRecord.deleteMany({ where: { category: { tournamentId: id } } });
+        await tx.entry.deleteMany({ where: { category: { tournamentId: id } } });
+        await tx.category.deleteMany({ where: { tournamentId: id } });
+        await tx.tatami.deleteMany({ where: { tournamentId: id } });
+        await tx.tournament.delete({ where: { id } });
+        return json(response);
+      },
+      { timeout: 30000 },
+    );
+  }
   private async receipt(
     tx: Prisma.TransactionClient,
     tournamentId: string | null,
@@ -96,6 +264,286 @@ export class TournamentsService {
     });
     await enqueueLive(tx, { tournamentId, kind });
     return json(response);
+  }
+  async details(id: string, dto: TournamentDetailsDto, user: Principal) {
+    await this.auth.owner(user, id);
+    for (const value of [dto.startDate, dto.endDate])
+      if (
+        !Number.isFinite(Date.parse(value)) ||
+        new Date(value).toISOString().slice(0, 10) !== value
+      )
+        throw new BadRequestException('INVALID_DATE');
+    if (dto.endDate < dto.startDate || !dto.name.trim() || !dto.city.trim() || !dto.venue.trim())
+      throw new BadRequestException('INVALID_TOURNAMENT_DETAILS');
+    return this.db.$transaction(async (tx) => {
+      await lockAdminMutation(tx, user, id);
+      const receipt = await this.receipt(tx, id, dto, 'DETAILS', user);
+      if (receipt) return receipt.response;
+      const before = await this.requireRevision(tx, id, dto);
+      const updated = await tx.tournament.update({
+        where: { id },
+        data: {
+          name: dto.name.trim(),
+          city: dto.city.trim(),
+          venue: dto.venue.trim(),
+          startDate: dto.startDate,
+          endDate: dto.endDate,
+          administrationRevision: { increment: 1 },
+        },
+      });
+      return this.record(
+        tx,
+        id,
+        dto,
+        'DETAILS',
+        user,
+        {
+          id,
+          administrationRevision: updated.administrationRevision,
+          before: {
+            name: before.name,
+            city: before.city,
+            venue: before.venue,
+            startDate: before.startDate,
+            endDate: before.endDate,
+          },
+        },
+        'protocol',
+      );
+    });
+  }
+  private async rebuildPlan(
+    tx: Prisma.TransactionClient,
+    id: string,
+    dto: RebuildCategoryImpactDto,
+    user: Principal,
+  ) {
+    await tx.$queryRaw`SELECT id FROM "Category" WHERE id=${dto.categoryId} FOR UPDATE`;
+    const category = await tx.category.findFirst({
+      where: { id: dto.categoryId, tournamentId: id },
+      include: {
+        entries: { where: { archivedAt: null }, orderBy: { id: 'asc' } },
+        draw: { include: { contests: { include: { events: true }, orderBy: { id: 'asc' } } } },
+      },
+    });
+    if (!category?.draw || category.draw.status !== 'CONFIRMED')
+      throw new ConflictException('DRAW_NOT_CONFIRMED');
+    await tx.$queryRaw`SELECT id FROM "Contest" WHERE "drawId"=${category.draw.id} ORDER BY id FOR UPDATE`;
+    const tournament = await tx.tournament.findUniqueOrThrow({ where: { id } });
+    if (tournament.archivedAt || tournament.status === 'FINISHED')
+      throw new ConflictException('TOURNAMENT_READ_ONLY');
+    if (!category.entries.some((entry) => entry.id === dto.entryId))
+      throw new NotFoundException('ENTRY_NOT_FOUND');
+    const remaining = category.entries.filter((entry) => entry.id !== dto.entryId);
+    const rules = profile(tournament.rulesSnapshot);
+    if (remaining.length < (rules.drawPolicy === 'KNOCKOUT_FROM_FIVE' ? 1 : 2))
+      throw new ConflictException('REBUILD_ENTRY_COUNT');
+    if (category.draw.contests.some((row) => !unstartedContest(row)))
+      throw new ConflictException('REBUILD_STARTED');
+    const impactToken = createHash('sha256')
+      .update(JSON.stringify({ actorId: user.id, tournament, category, entryId: dto.entryId }))
+      .digest('hex');
+    const snapshot = {
+      ...generateDraw(
+        category.format,
+        remaining.map((entry) => ({
+          id: entry.id,
+          clubId: entry.clubId ?? normalizedName(entry.club),
+        })),
+        Number.parseInt(impactToken.slice(0, 8), 16),
+        rules.drawPolicy ?? 'LEGACY',
+      ),
+      tieBreak: rules.tieBreak,
+      ...(rules.tieRanking ? { tieRanking: rules.tieRanking } : {}),
+      ...(rules.tieMany ? { tieMany: rules.tieMany } : {}),
+      ...(rules.roundRobinMedals ? { roundRobinMedals: rules.roundRobinMedals } : {}),
+    };
+    return { category, tournament, remaining, snapshot, impactToken };
+  }
+  async rebuildImpact(id: string, dto: RebuildCategoryImpactDto, user: Principal) {
+    await this.auth.owner(user, id);
+    return this.db.$transaction(async (tx) => {
+      await lockAdminMutation(tx, user, id);
+      const plan = await this.rebuildPlan(tx, id, dto, user);
+      return {
+        expectedRevision: plan.tournament.administrationRevision,
+        expectedVersion: plan.category.draw!.version,
+        impactToken: plan.impactToken,
+        entryId: dto.entryId,
+        entries: plan.remaining.map((entry) => ({
+          id: entry.id,
+          firstName: entry.firstName,
+          lastName: entry.lastName,
+          club: entry.club,
+        })),
+        snapshot: plan.snapshot,
+        oldContestCount: plan.category.draw!.contests.length,
+      };
+    });
+  }
+  async rebuildCategory(id: string, dto: RebuildCategoryDto, user: Principal) {
+    await this.auth.owner(user, id);
+    return this.db.$transaction(async (tx) => {
+      await lockAdminMutation(tx, user, id);
+      const receipt = await this.receipt(tx, id, dto, 'REBUILD_CATEGORY', user);
+      if (receipt) return receipt.response;
+      await this.requireRevision(tx, id, dto);
+      const plan = await this.rebuildPlan(tx, id, dto, user),
+        draw = plan.category.draw!;
+      if (dto.expectedVersion !== draw.version || dto.impactToken !== plan.impactToken)
+        throw new ConflictException('REBUILD_STALE');
+      await tx.entry.update({ where: { id: dto.entryId }, data: { archivedAt: new Date() } });
+      await tx.matchEvent.deleteMany({ where: { contest: { drawId: draw.id } } });
+      await tx.contest.deleteMany({ where: { drawId: draw.id } });
+      const updatedDraw = await tx.drawRecord.update({
+        where: { id: draw.id },
+        data: {
+          status: 'PREVIEW',
+          snapshot: json(plan.snapshot),
+          fingerprint: entryFingerprint(plan.remaining),
+          version: { increment: 1 },
+          publishedAt: null,
+          publicationRevision: { increment: 1 },
+          confirmedAt: null,
+        },
+      });
+      await tx.protocolArtifact.updateMany({
+        where: { tournamentId: id, categoryIds: { array_contains: [dto.categoryId] } },
+        data: { publishedAt: null },
+      });
+      const updated = await tx.tournament.update({
+        where: { id },
+        data: {
+          rosterRevision: { increment: 1 },
+          administrationRevision: { increment: 1 },
+          protocolRevision: { increment: 1 },
+        },
+      });
+      return this.record(
+        tx,
+        id,
+        dto,
+        'REBUILD_CATEGORY',
+        user,
+        {
+          id: dto.categoryId,
+          administrationRevision: updated.administrationRevision,
+          version: updatedDraw.version,
+          before: plan.category,
+          after: { snapshot: plan.snapshot, removedEntryId: dto.entryId },
+        },
+        'roster',
+      );
+    });
+  }
+  async deleteEmptyCategory(id: string, dto: DeleteEmptyCategoryDto, user: Principal) {
+    await this.auth.owner(user, id);
+    return this.db.$transaction(async (tx) => {
+      await lockAdminMutation(tx, user, id);
+      const receipt = await this.receipt(tx, id, dto, 'DELETE_EMPTY_CATEGORY', user);
+      if (receipt) return receipt.response;
+      const tournament = await this.requireRevision(tx, id, dto);
+      if (tournament.archivedAt) throw new ConflictException('TOURNAMENT_ARCHIVED');
+      const category = await tx.category.findFirst({
+        where: { id: dto.categoryId, tournamentId: id },
+        include: { _count: { select: { entries: true, drawCommands: true } }, draw: true },
+      });
+      if (!category) throw new NotFoundException('CATEGORY_NOT_FOUND');
+      if (dto.confirmationName !== category.name)
+        throw new ConflictException('CATEGORY_CONFIRMATION_MISMATCH');
+      // Count historical entries too: zero active athletes must not erase sporting history.
+      if (category._count.entries || category.draw || category._count.drawCommands)
+        throw new ConflictException('CATEGORY_NOT_EMPTY');
+      await tx.category.delete({ where: { id: category.id } });
+      const updated = await tx.tournament.update({
+        where: { id },
+        data: { administrationRevision: { increment: 1 }, rosterRevision: { increment: 1 } },
+      });
+      return this.record(
+        tx,
+        id,
+        dto,
+        'DELETE_EMPTY_CATEGORY',
+        user,
+        {
+          id: category.id,
+          administrationRevision: updated.administrationRevision,
+          before: category,
+        },
+        'roster',
+      );
+    });
+  }
+  async categoryName(id: string, dto: CategoryNameDto, user: Principal) {
+    await this.auth.owner(user, id);
+    if (!dto.name.trim()) throw new BadRequestException('NAME_REQUIRED');
+    return this.db.$transaction(async (tx) => {
+      await lockAdminMutation(tx, user, id);
+      const receipt = await this.receipt(tx, id, dto, 'CATEGORY_NAME', user);
+      if (receipt) return receipt.response;
+      await this.requireRevision(tx, id, dto);
+      const before = await tx.category.findFirst({
+        where: { id: dto.categoryId, tournamentId: id },
+      });
+      if (!before) throw new NotFoundException('CATEGORY_NOT_FOUND');
+      if (
+        await tx.category.findFirst({
+          where: { tournamentId: id, name: dto.name.trim(), id: { not: dto.categoryId } },
+        })
+      )
+        throw new ConflictException('CATEGORY_NAME_EXISTS');
+      await tx.category.update({ where: { id: dto.categoryId }, data: { name: dto.name.trim() } });
+      const updated = await tx.tournament.update({
+        where: { id },
+        data: { administrationRevision: { increment: 1 } },
+      });
+      return this.record(
+        tx,
+        id,
+        dto,
+        'CATEGORY_NAME',
+        user,
+        {
+          id: dto.categoryId,
+          administrationRevision: updated.administrationRevision,
+          before: { name: before.name },
+        },
+        'protocol',
+      );
+    });
+  }
+  async archive(id: string, dto: AdministrationCommandDto, user: Principal, archived: boolean) {
+    await this.auth.owner(user, id);
+    const type = archived ? 'ARCHIVE' : 'RESTORE';
+    return this.db.$transaction(async (tx) => {
+      await lockAdminMutation(tx, user, id);
+      const previous = await this.receipt(tx, id, dto, type, user);
+      if (previous) return previous.response;
+      const current = await this.requireRevision(tx, id, dto);
+      if (archived && current.status !== 'FINISHED')
+        throw new ConflictException('TOURNAMENT_NOT_FINISHED');
+      const updated = await tx.tournament.update({
+        where: { id },
+        data: {
+          archivedAt: archived ? (current.archivedAt ?? new Date()) : null,
+          administrationRevision: { increment: 1 },
+        },
+      });
+      return this.record(
+        tx,
+        id,
+        dto,
+        type,
+        user,
+        {
+          id,
+          status: updated.status,
+          archivedAt: updated.archivedAt,
+          administrationRevision: updated.administrationRevision,
+        },
+        'protocol',
+      );
+    });
   }
   async information(id: string, user: Principal) {
     await this.auth.owner(user, id);
@@ -216,7 +664,11 @@ export class TournamentsService {
           },
         });
         if (
-          categories.some((c) => (c.draw!.snapshot as unknown as Draw).withdrawnEntryIds?.length) &&
+          categories.some(
+            (c) =>
+              (c.draw!.snapshot as unknown as Draw).withdrawnEntryIds?.length ||
+              (c.draw!.snapshot as unknown as Draw).singleEntryAward === 'CONFIRMED',
+          ) &&
           (await tournamentComplete(tx, id))
         ) {
           updated = await tx.tournament.update({ where: { id }, data: { status: 'FINISHED' } });
@@ -226,7 +678,7 @@ export class TournamentsService {
               tournamentId: id,
               entityId: id,
               action: 'TOURNAMENT_FINISHED',
-              payload: json({ source: 'PRE_START_WITHDRAWALS', commandId: dto.id }),
+              payload: json({ source: 'PRE_START_RESOLUTIONS', commandId: dto.id }),
             },
           });
         }
@@ -334,7 +786,12 @@ export class TournamentsService {
           include: {
             entries: { where: { archivedAt: null }, orderBy: { lastName: 'asc' } },
             draw: {
-              select: { status: true, publishedAt: true, _count: { select: { contests: true } } },
+              select: {
+                snapshot: true,
+                status: true,
+                publishedAt: true,
+                _count: { select: { contests: true } },
+              },
             },
           },
         },
@@ -410,10 +867,9 @@ export class TournamentsService {
         const policy = profile(current.rulesSnapshot).drawPolicy;
         if (policy && dto.format === 'SINGLE_ELIMINATION')
           throw new BadRequestException('FORMAT_UNSUPPORTED');
-        const format =
-          policy === 'TWO_FORMATS'
-            ? 'REPECHAGE'
-            : (dto.format ?? (policy ? 'REPECHAGE' : 'SINGLE_ELIMINATION'));
+        const format = ['TWO_FORMATS', 'KNOCKOUT_FROM_FIVE'].includes(policy ?? '')
+          ? 'REPECHAGE'
+          : (dto.format ?? (policy ? 'REPECHAGE' : 'SINGLE_ELIMINATION'));
         if (policy && format === 'SINGLE_ELIMINATION')
           throw new BadRequestException('FORMAT_UNSUPPORTED');
         const { id: commandId, expectedRevision, ...fields } = dto;

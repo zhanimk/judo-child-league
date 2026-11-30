@@ -41,7 +41,7 @@ export function readPendingWithdrawal(
     p.expectedVersion < 1 ||
     !/^[a-f0-9]{64}$/.test(p.impactToken) ||
     typeof p.reason !== 'string' ||
-    p.reason.trim().length < 3 ||
+    (p.reason.trim().length > 0 && p.reason.trim().length < 3) ||
     p.reason.trim().length > 500
   )
     throw new Error('WITHDRAWAL_PENDING_CORRUPT');

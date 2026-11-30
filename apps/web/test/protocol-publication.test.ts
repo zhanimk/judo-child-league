@@ -246,3 +246,25 @@ test('corrupt restored visibility commands and unexpected payload fields fail cl
   store.setItem(key, JSON.stringify({ ...pending, body: { ...pending.body, publishedAt: 'now' } }));
   assert.throws(() => readPendingProtocol(store, tournamentId), /PROTOCOL_STORAGE_INVALID/);
 });
+
+test('new document creation exposes exactly participants, protocols and results while retaining exact legacy TEAMS packets', async () => {
+  const { creatableProtocolKinds, validProtocolArtifact } =
+    await import('../src/features/protocols/protocol-model.ts');
+  assert.deepEqual(creatableProtocolKinds, ['PARTICIPANTS', 'DRAW', 'RESULTS']);
+  for (const kind of ['RESULTS', 'TEAMS'] as const) {
+    const store = storage();
+    const pending = create();
+    if (pending.action !== 'CREATE') throw new Error('fixture');
+    pending.body.kind = kind;
+    pending.body.reason = '';
+    savePendingProtocol(store, pending);
+    assert.deepEqual(readPendingProtocol(store, tournamentId), pending);
+    const row = { ...artifact(), kind };
+    assert.equal(validProtocolArtifact(row), true);
+    const result = await deliverProtocol(pending, async (_path, body) => {
+      assert.deepEqual(body, pending.body);
+      return { revision: 1, artifact: row };
+    });
+    assert.equal(result.kind, 'success');
+  }
+});

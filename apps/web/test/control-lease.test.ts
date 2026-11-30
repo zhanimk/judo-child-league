@@ -93,7 +93,7 @@ test('lost control commands restore their original ID, device, revision and take
   assert.throws(
     () =>
       restoreControlPending(
-        JSON.stringify({ ...value, command: { ...value.command, reason: '' } }),
+        JSON.stringify({ ...value, command: { ...value.command, reason: 'x' } }),
         mat,
       ),
     /SAVED_CONTROL_INVALID/,

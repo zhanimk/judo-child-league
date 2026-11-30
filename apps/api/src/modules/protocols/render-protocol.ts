@@ -11,6 +11,7 @@ import {
 import { ProtocolPdf } from './pdf-document.js';
 import { renderDraw } from './render-draw.js';
 import { renderBouts } from './render-bouts.js';
+import { renderResults } from './render-results.js';
 /** Renders an immutable snapshot; authorization and database reads remain in the service. */
 export function renderProtocol(
   t: ProtocolTournament,
@@ -18,6 +19,7 @@ export function renderProtocol(
   lang: 'ru' | 'kk',
   scope: 'ALL' | 'SELECTED' = 'ALL',
 ) {
+  if (kind === 'RESULTS') return renderResults(t, lang, scope);
   const text = (ru: string, kk: string) => (lang === 'kk' ? kk : ru);
   const title =
     kind === 'TEAMS' && scope === 'SELECTED'

@@ -4,7 +4,7 @@ type CountedCategory = {
   id: string;
   name: string;
   _count: { entries: number };
-  draw: { status: string } | null;
+  draw: { status: string; snapshot?: unknown } | null;
 };
 
 /** Empty configurations remain saved; only active admissions enter competition.
@@ -12,7 +12,15 @@ type CountedCategory = {
 export function requireCompetitionCategories<T extends CountedCategory>(categories: readonly T[]) {
   const active = categories.filter((category) => category._count.entries > 0);
   if (!active.length) throw new ConflictException('NO_ACTIVE_CATEGORIES');
-  const single = active.filter((category) => category._count.entries === 1);
+  const single = active.filter(
+    (category) =>
+      category._count.entries === 1 &&
+      !(
+        category.draw?.status === 'CONFIRMED' &&
+        (category.draw.snapshot as { singleEntryAward?: string } | undefined)?.singleEntryAward ===
+          'CONFIRMED'
+      ),
+  );
   if (single.length)
     throw new ConflictException({
       message: 'CATEGORY_NEEDS_OPPONENT',

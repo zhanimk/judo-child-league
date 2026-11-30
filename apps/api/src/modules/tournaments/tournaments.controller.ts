@@ -3,6 +3,12 @@ import type { Principal } from '../auth/auth.types.js';
 import { Controller, Get, Post, Param, Body, ParseUUIDPipe } from '@nestjs/common';
 import { TournamentsService } from './tournaments.service.js';
 import {
+  TournamentDetailsDto,
+  CategoryNameDto,
+  DeleteEmptyCategoryDto,
+  RebuildCategoryDto,
+  RebuildCategoryImpactDto,
+  DeleteTournamentDto,
   TournamentInformationDto,
   AdministrationCommandDto,
   CreateTournamentDto,
@@ -12,6 +18,62 @@ import {
 @Controller('tournaments')
 export class TournamentsController {
   constructor(private readonly service: TournamentsService) {}
+  @Post(':id/delete') deleteTournament(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DeleteTournamentDto,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.service.deleteTournament(id, dto, user);
+  }
+  @Post(':id/rebuild-category-impact') rebuildImpact(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RebuildCategoryImpactDto,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.service.rebuildImpact(id, dto, user);
+  }
+  @Post(':id/rebuild-category') rebuildCategory(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RebuildCategoryDto,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.service.rebuildCategory(id, dto, user);
+  }
+  @Post(':id/delete-empty-category') deleteEmptyCategory(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DeleteEmptyCategoryDto,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.service.deleteEmptyCategory(id, dto, user);
+  }
+  @Post(':id/details') details(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: TournamentDetailsDto,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.service.details(id, dto, user);
+  }
+  @Post(':id/category-name') categoryName(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CategoryNameDto,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.service.categoryName(id, dto, user);
+  }
+  @Post(':id/archive') archive(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdministrationCommandDto,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.service.archive(id, dto, user, true);
+  }
+  @Post(':id/restore') restore(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdministrationCommandDto,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.service.archive(id, dto, user, false);
+  }
   @Get() list(@CurrentUser() user: Principal) {
     return this.service.list(user);
   }

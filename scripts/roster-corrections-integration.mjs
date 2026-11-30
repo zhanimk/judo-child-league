@@ -332,6 +332,32 @@ try {
   cookie = await login();
   const otherOwner = await login();
   const admin = await login('SUPER_ADMIN');
+  const batch = await tournament('bulk archive');
+  const batchCategory = await category(batch, 'Bulk archive light');
+  const batchClub = await club(batch, 'Bulk archive club');
+  const batchRoster = await add(batch, batchClub.id, [
+    entrant(batchCategory.id, 'Bulk First'),
+    entrant(batchCategory.id, 'Bulk Second'),
+  ]);
+  const batchPath = `/tournaments/${batch}/roster/archive`;
+  const batchCommand = {
+    id: randomUUID(),
+    expectedRevision: (await directory(batch)).revision,
+    expectedCount: 2,
+    reason: 'Reload roster after corrections',
+  };
+  assert.equal((await call(batchPath, batchCommand, otherOwner)).status, 403);
+  assert.equal((await call(batchPath, { ...batchCommand, expectedCount: 1 })).status, 409);
+  assert.equal((await directory(batch)).clubs[0]._count.entries, 2);
+  const batchReceipt = await successful(batchPath, batchCommand);
+  assert.deepEqual(
+    [...batchReceipt.archivedEntryIds].sort(),
+    batchRoster.entries.map((entry) => entry.id).sort(),
+  );
+  assert.equal((await directory(batch)).clubs[0]._count.entries, 0);
+  assert.equal((await successful(`/tournaments/${batch}/roster/archived`)).entries.length, 2);
+  assert.deepEqual(await successful(batchPath, batchCommand), batchReceipt);
+  assert.equal((await call(batchPath, { ...batchCommand, reason: 'Changed reason' })).status, 409);
   const main = await tournament('edit move archive restore');
   const foreign = await tournament('foreign scopes');
   const capacity = await tournament('active capacity');
@@ -427,7 +453,7 @@ try {
     404,
     'CLUB_NOT_FOUND',
   );
-  for (const reason of ['', '  ', 'a'.repeat(501)])
+  for (const reason of ['a', 'ab', 'a'.repeat(501)])
     await rejected(main, entry.id, 'archive', { reason }, 400);
   await rejected(main, foreignEntry.id, 'archive', {}, 404, 'ENTRY_NOT_FOUND');
   await rejected(main, entry.id, 'update', { ...fields(entry), actualWeightGrams: 30000 }, 400);

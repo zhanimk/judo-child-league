@@ -46,10 +46,26 @@ export function layoutMedalBracket(draw: Draw, offsetY: number) {
       });
     }
   });
+  for (const [index, source] of (draw.bronzeByes ?? []).entries()) {
+    cards.push({
+      id: `bronze-bye-${index}`,
+      matchId: null,
+      round: 0,
+      index,
+      leafStart: 0,
+      white: source,
+      blue: null,
+      x: CARD_WIDTH + COLUMN_GAP,
+      y: offsetY + HEADER_HEIGHT + (bronzes.length + index) * (ROW_PITCH + 40),
+    });
+  }
   return {
     cards,
     lines,
-    height: bronzes.length ? HEADER_HEIGHT + bronzes.length * (ROW_PITCH + 40) : 0,
+    height:
+      bronzes.length + (draw.bronzeByes?.length ?? 0)
+        ? HEADER_HEIGHT + (bronzes.length + (draw.bronzeByes?.length ?? 0)) * (ROW_PITCH + 40)
+        : 0,
     width: 2 * CARD_WIDTH + COLUMN_GAP,
   };
 }

@@ -1,4 +1,6 @@
 'use client';
+import { TournamentDetailsEditor } from './tournament-details-editor';
+import { DeleteEmptyCategory } from './delete-empty-category';
 import { TournamentInformationEditor } from './tournament-information-editor';
 import { subscribeTournament } from '../../shared/live/subscribe';
 import { pollSnapshots } from '../../shared/live/snapshot-poller';
@@ -7,7 +9,6 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../shared/i18n/provider';
 import { ProtocolPublications } from '../protocols/protocol-publications';
-import { ProtocolDownload } from '../draws/protocol-download';
 import { DrawPanel } from '../draws/draw-panel';
 import { ControlCenter } from '../control/control-center';
 import { ClubRoster } from '../roster/club-roster';
@@ -24,7 +25,13 @@ export function TournamentWorkspace({ id }: { id: string }) {
   const searchParams = useSearchParams();
   const requestedSection = searchParams.get('section');
   const [t, setT] = useState<Tournament | null>(null),
-    [tab, setTab] = useState(requestedSection === 'draw' ? 'draw' : 'overview'),
+    [tab, setTab] = useState(
+      requestedSection === 'draw'
+        ? 'draw'
+        : requestedSection === 'protocols'
+          ? 'protocols'
+          : 'overview',
+    ),
     [error, setError] = useState(''),
     [loaded, setLoaded] = useState(false);
   const [rosterPending, setRosterPending] = useState(false);
@@ -51,7 +58,8 @@ export function TournamentWorkspace({ id }: { id: string }) {
   });
   const busy = administration.blocked;
   useEffect(() => {
-    if (requestedSection === 'draw' && !busy && !rosterPending) setTab('draw');
+    if (['draw', 'protocols'].includes(requestedSection ?? '') && !busy && !rosterPending)
+      setTab(requestedSection!);
   }, [searchParams]);
   const applyReceipt = useCallback(
     (receipt: Receipt) => {
@@ -166,6 +174,34 @@ export function TournamentWorkspace({ id }: { id: string }) {
   return (
     <>
       {administration.notice}
+      {t.status === 'FINISHED' && (
+        <section className="panel">
+          <h2>
+            {t.archivedAt
+              ? text('Турнир в архиве', 'Турнир мұрағатта')
+              : text('Турнир завершён', 'Турнир аяқталды')}
+          </h2>
+          <p>
+            {text(
+              'Состав, результаты и документы сохраняются. Архивирование убирает турнир из списка завершённых; восстановление не запускает встречи заново.',
+              'Құрам, нәтижелер мен құжаттар сақталады. Мұрағаттау турнирді аяқталғандар тізімінен жасырады; қалпына келтіру белдесулерді қайта бастамайды.',
+            )}
+          </p>
+          <button
+            disabled={busy}
+            onClick={() =>
+              void administration.send(t.archivedAt ? 'RESTORE' : 'ARCHIVE', {
+                expectedRevision: t.administrationRevision,
+              })
+            }
+          >
+            {t.archivedAt
+              ? text('Вернуть из архива', 'Мұрағаттан қайтару')
+              : text('В архив', 'Мұрағатқа көшіру')}
+          </button>
+        </section>
+      )}
+
       <Link className="back-link" href="/tournaments">
         ← {text('Все турниры', 'Барлық турнирлер')}
       </Link>
@@ -236,6 +272,11 @@ export function TournamentWorkspace({ id }: { id: string }) {
       )}
       {tab === 'information' && (
         <>
+          <TournamentDetailsEditor
+            tournament={t}
+            blocked={busy || rosterPending}
+            send={administration.send}
+          />
           <details className={styles.ruleDetails}>
             <summary>{text('Регламент турнира', 'Турнир ережесі')}</summary>
             <p className={styles.rules}>
@@ -383,6 +424,7 @@ export function TournamentWorkspace({ id }: { id: string }) {
                       <th>{text('Время', 'Уақыт')}</th>
                       <th>{text('Формат', 'Формат')}</th>
                       <th>{text('Участники', 'Қатысушылар')}</th>
+                      <th>{text('Действия', 'Әрекеттер')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -413,6 +455,14 @@ export function TournamentWorkspace({ id }: { id: string }) {
                           )}
                         </td>
                         <td>{c.entries?.length ?? 0}</td>
+                        <td>
+                          <DeleteEmptyCategory
+                            category={c}
+                            revision={t.administrationRevision}
+                            blocked={busy || rosterPending || !!t.archivedAt}
+                            send={administration.send}
+                          />
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -509,10 +559,16 @@ export function TournamentWorkspace({ id }: { id: string }) {
               />
             </label>
             <p className="field-note">
-              {['KNOCKOUT_FROM_SIX', 'TWO_FORMATS'].includes(t.rulesSnapshot?.drawPolicy ?? '')
+              {['KNOCKOUT_FROM_SIX', 'TWO_FORMATS', 'KNOCKOUT_FROM_FIVE'].includes(
+                t.rulesSnapshot?.drawPolicy ?? '',
+              )
                 ? text(
-                    'Система определяется по составу: 2–5 участников — круговая таблица; от 6 — олимпийская сетка с утешением и двумя бронзами. Проход без соперника не считается схваткой.',
-                    'Жүйе құрам бойынша анықталады: 2–5 қатысушы — айналмалы кесте; 6-дан бастап — жұбаныш пен екі қоласы бар олимпиадалық тор. Қарсылассыз өту белдесу болып саналмайды.',
+                    t.rulesSnapshot?.drawPolicy === 'KNOCKOUT_FROM_FIVE'
+                      ? 'Система определяется по составу: 2–4 участника — круговая таблица; от 5 — сетка с утешением и двумя бронзами. Проход без соперника не считается схваткой.'
+                      : 'Система определяется по составу: 2–5 участников — круговая таблица; от 6 — олимпийская сетка с утешением и двумя бронзами. Проход без соперника не считается схваткой.',
+                    t.rulesSnapshot?.drawPolicy === 'KNOCKOUT_FROM_FIVE'
+                      ? 'Жүйе құрам бойынша анықталады: 2–4 қатысушы — айналмалы кесте; 5-тен бастап — жұбаныш пен екі қоласы бар тор. Қарсылассыз өту белдесу болып саналмайды.'
+                      : 'Жүйе құрам бойынша анықталады: 2–5 қатысушы — айналмалы кесте; 6-дан бастап — жұбаныш пен екі қоласы бар олимпиадалық тор. Қарсылассыз өту белдесу болып саналмайды.',
                   )
                 : text(
                     '2–7 участников — круговая автоматически. От 8 — выбранная система. Олимпийская и смешанная: утешение от четвертьфинала и два третьих места. Пользовательский регламент.',
@@ -540,6 +596,7 @@ export function TournamentWorkspace({ id }: { id: string }) {
           key={t.id}
           tournament={t}
           onUpdate={load}
+          onRebuild={administration.send}
           administrationBlocked={busy}
           onSchedule={() =>
             administration.send('SCHEDULE', { expectedRevision: t.administrationRevision })
@@ -551,16 +608,10 @@ export function TournamentWorkspace({ id }: { id: string }) {
           <h3>{text('Документы турнира', 'Турнир құжаттары')}</h3>
           <p className="field-note">
             {text(
-              'Сетки до соревнования и с итоговыми местами, участники по категориям и командный зачёт по медалям. Для публичного доступа создайте и проверьте версию PDF, затем опубликуйте её.',
-              'Жарысқа дейінгі және қорытынды орындары бар торлар, санаттар бойынша қатысушылар және медальдар бойынша командалық есеп. Жалпыға қолжетімді ету үшін PDF нұсқасын құрып, тексеріп, содан кейін жариялаңыз.',
+              'Три вида PDF: участники; протоколы с парами и сетками; результаты с призёрами и командным зачётом. Для публичного доступа создайте и проверьте PDF, затем опубликуйте его.',
+              'PDF-тің үш түрі: қатысушылар; жұптар мен торлары бар хаттамалар; жүлдегерлер мен командалық есебі бар нәтижелер. Жалпыға қолжетімді ету үшін PDF жасап, тексеріп, содан кейін жариялаңыз.',
             )}
           </p>
-          <div className="protocol-tools">
-            <ProtocolDownload tournamentId={id} />
-            <Link className="solid-link" href={`/tournaments/${id}/protocol`}>
-              {text('Открыть протокол', 'Хаттаманы ашу')}
-            </Link>
-          </div>
           <ProtocolPublications tournamentId={id} />
         </section>
       )}

@@ -1,6 +1,18 @@
 import { isDefinitiveCommandRejection } from './api.ts';
 export type AdministrationOperation =
-  'CREATE' | 'CATEGORY' | 'START' | 'SCHEDULE' | 'PUBLISH' | 'INFORMATION';
+  | 'CREATE'
+  | 'CATEGORY'
+  | 'START'
+  | 'SCHEDULE'
+  | 'PUBLISH'
+  | 'INFORMATION'
+  | 'ARCHIVE'
+  | 'RESTORE'
+  | 'DETAILS'
+  | 'DELETE_EMPTY_CATEGORY'
+  | 'REBUILD_CATEGORY'
+  | 'DELETE_TOURNAMENT'
+  | 'CATEGORY_NAME';
 export type AdministrationPending = {
   scope: string;
   operation: AdministrationOperation;
@@ -19,9 +31,21 @@ export function readAdministrationPending(
   if (
     !value ||
     value.scope !== scope ||
-    !['CREATE', 'CATEGORY', 'START', 'SCHEDULE', 'PUBLISH', 'INFORMATION'].includes(
-      value.operation,
-    ) ||
+    ![
+      'CREATE',
+      'CATEGORY',
+      'START',
+      'SCHEDULE',
+      'PUBLISH',
+      'INFORMATION',
+      'ARCHIVE',
+      'RESTORE',
+      'DETAILS',
+      'DELETE_EMPTY_CATEGORY',
+      'REBUILD_CATEGORY',
+      'DELETE_TOURNAMENT',
+      'CATEGORY_NAME',
+    ].includes(value.operation) ||
     !value.payload ||
     !uuid.test(value.payload.id) ||
     (value.operation === 'CREATE'
@@ -48,7 +72,7 @@ export function clearAdministrationPending(store: Store, value: AdministrationPe
 export function administrationPath(value: AdministrationPending) {
   return value.operation === 'CREATE'
     ? '/tournaments'
-    : `/tournaments/${value.scope}/${{ INFORMATION: 'information', CATEGORY: 'categories', START: 'start', SCHEDULE: 'schedule', PUBLISH: 'publish' }[value.operation]}`;
+    : `/tournaments/${value.scope}/${{ DELETE_TOURNAMENT: 'delete', REBUILD_CATEGORY: 'rebuild-category', DELETE_EMPTY_CATEGORY: 'delete-empty-category', DETAILS: 'details', CATEGORY_NAME: 'category-name', ARCHIVE: 'archive', RESTORE: 'restore', INFORMATION: 'information', CATEGORY: 'categories', START: 'start', SCHEDULE: 'schedule', PUBLISH: 'publish' }[value.operation]}`;
 }
 export async function deliverAdministrationPending(
   value: AdministrationPending,
@@ -61,6 +85,15 @@ export async function deliverAdministrationPending(
     const receipt = await send(administrationPath(value), structuredClone(value.payload));
     const revision = receipt.administrationRevision;
     if (
+      value.operation === 'DELETE_TOURNAMENT' &&
+      (receipt.id !== value.scope ||
+        receipt.deleted !== true ||
+        receipt.backupId !== value.payload.id)
+    )
+      throw new Error('ADMINISTRATION_RESPONSE_INVALID');
+    if (value.operation === 'REBUILD_CATEGORY' && receipt.id !== value.payload.categoryId)
+      throw new Error('ADMINISTRATION_RESPONSE_INVALID');
+    if (
       !Number.isSafeInteger(revision) ||
       (value.operation === 'CREATE'
         ? (revision as number) < 0 || typeof receipt.id !== 'string' || !uuid.test(receipt.id)
@@ -70,6 +103,16 @@ export async function deliverAdministrationPending(
     if (
       value.operation === 'CATEGORY' &&
       (typeof receipt.id !== 'string' || !uuid.test(receipt.id))
+    )
+      throw new Error('ADMINISTRATION_RESPONSE_INVALID');
+    if (value.operation === 'DELETE_EMPTY_CATEGORY' && receipt.id !== value.payload.categoryId)
+      throw new Error('ADMINISTRATION_RESPONSE_INVALID');
+    if (
+      ['ARCHIVE', 'RESTORE'].includes(value.operation) &&
+      (receipt.id !== value.scope ||
+        (value.operation === 'ARCHIVE'
+          ? typeof receipt.archivedAt !== 'string'
+          : receipt.archivedAt !== null))
     )
       throw new Error('ADMINISTRATION_RESPONSE_INVALID');
     if (value.operation === 'START' && !['RUNNING', 'FINISHED'].includes(receipt.status as string))

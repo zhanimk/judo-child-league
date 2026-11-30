@@ -88,7 +88,7 @@ export function paintRoundMatrix(pdf: ProtocolPdf, c: ProtocolCategory, poolId?:
       0.16,
       0.16,
     ],
-    { horizontalPadding: 4, strongColumn: 2 },
+    { printGrid: true, horizontalPadding: 4, strongColumn: 2 },
   );
   if (matrix)
     pdf.line(

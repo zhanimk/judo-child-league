@@ -42,7 +42,7 @@ export function readPendingTiebreak(storage: Store, tournamentId: string): Pendi
     !/^[a-f0-9]{64}$/.test(p.impactToken) ||
     !['ROUND_ROBIN', 'ORDERED_PLACES'].includes(p.procedure) ||
     typeof p.reason !== 'string' ||
-    p.reason.trim().length < 3 ||
+    (p.reason.trim().length > 0 && p.reason.trim().length < 3) ||
     p.reason.trim().length > 1000 ||
     typeof p.parent !== 'string' ||
     !p.parent ||

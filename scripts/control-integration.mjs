@@ -484,6 +484,31 @@ try {
   assert.equal(dashboard.finished, 2);
   assert.equal(dashboard.total, 3);
   assert.equal(dashboard.tatamis.find((m) => m.id === mats[1].id).live.currentMatch.id, final);
+  const reopenedState = (await row(final)).state;
+  await sporting(final, 'REVOKE', {
+    awardId: reopenedState.awards.find((award) => award.active).id,
+  });
+  const manual = await adminPayload(final, 'MANUAL_RESULT', { winner: 'BLUE' });
+  const manualPath = `/tournaments/${tournament}/control/${final}/command`;
+  const deniedManual = await call(manualPath, manual, foreign);
+  assert.ok([403, 404].includes(deniedManual.status));
+  const manualReceipt = await post(manualPath, manual);
+  assert.deepEqual(await post(manualPath, manual), manualReceipt);
+  const manualRow = await row(final);
+  assert.equal(manualRow.status, 'CONFIRMED');
+  assert.equal(manualRow.winnerEntryId, manualRow.blueEntryId);
+  assert.equal(manualRow.resultReason, 'MANUAL_DECISION');
+  assert.equal(manualRow.state.awards.filter((award) => award.active).length, 0);
+  assert.equal(
+    await db.auditEvent.count({
+      where: { tournamentId: tournament, action: 'ADMIN_MANUAL_RESULT' },
+    }),
+    1,
+  );
+  assert.equal(
+    (await db.tournament.findUniqueOrThrow({ where: { id: tournament } })).status,
+    'FINISHED',
+  );
   console.log(
     'PASS: private central control, independent draw publication, operator denial, move/unqueue/reset, idempotency, outcome reopening, descendant invalidation, stale impact and started-descendant blocking, corrected winner propagation, revised restart, audit and live dashboard.',
   );

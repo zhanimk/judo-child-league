@@ -336,9 +336,74 @@ test('finished tournament status cannot override an incomplete team category or 
     service.create('tournament', undefined, 'ru', {}, 'TEAMS', ['pending', 'foreign']),
     (error) => error.getStatus() === 404 && error.message === 'CATEGORY_NOT_FOUND',
   );
-  for (const kind of ['BOUTS', 'RESULTS', 'MEDALS', 'ALL'])
+  for (const kind of ['BOUTS', 'MEDALS', 'ALL'])
     await assert.rejects(
       service.create('tournament', undefined, 'ru', {}, kind),
       conflict('PROTOCOL_NOT_AVAILABLE'),
     );
+});
+
+test('RESULTS contains category medalists and team medals together in RU/KK, with an explicit selected scope', async () => {
+  const { pdfText } = await import('./pdf-text.mjs');
+  const ready = category(
+    'final-ready',
+    'REPECHAGE',
+    Array.from({ length: 8 }, (_, i) => `Клуб ${i % 3}`),
+  );
+  const pending = category('unfinished');
+  pending.draw.contests[0].status = 'PROVISIONAL';
+  const before = structuredClone(ready);
+  const { service } = serviceFor([ready, pending]);
+  for (const lang of ['ru', 'kk']) {
+    const bytes = await service.create('tournament', undefined, lang, { id: 'owner' }, 'RESULTS', [
+      'final-ready',
+    ]);
+    const printed = pdfText(bytes).replace(/\s+/g, ' ');
+    assert.ok(
+      printed.includes(lang === 'ru' ? 'Призёры по категориям' : 'Санаттар бойынша жүлдегерлер'),
+    );
+    assert.ok(
+      printed
+        .toLocaleLowerCase()
+        .includes(lang === 'ru' ? 'итоговый командный зачёт' : 'қорытынды командалық есеп'),
+    );
+    assert.ok(
+      printed
+        .toLocaleLowerCase()
+        .includes(lang === 'ru' ? 'выбранные категории' : 'таңдалған санаттар'),
+    );
+    assert.ok(!printed.includes('Категория unfinished'));
+    const { placements } = await import('@judo/engine/draw');
+    const winners = Object.fromEntries(ready.draw.contests.map((c) => [c.key, c.winnerEntryId]));
+    for (const place of placements(ready.draw.snapshot, winners).filter((p) => p.place <= 3)) {
+      const entry = ready.entries.find((e) => e.id === place.entryId);
+      assert.ok(printed.includes(`${entry.lastName} ${entry.firstName}`));
+      assert.ok(printed.includes(entry.club));
+    }
+    assert.deepEqual(ready, before);
+  }
+  await assert.rejects(
+    service.create('tournament', undefined, 'ru', { id: 'owner' }, 'RESULTS'),
+    conflict('TEAMS_NOT_READY'),
+  );
+});
+
+test('RESULTS uses final readiness for missing draws, provisional/offline results, malformed dependencies and foreign scope IDs', async () => {
+  for (const fault of ['missing', 'provisional', 'offline', 'dependency']) {
+    const row = category(fault);
+    if (fault === 'missing') row.draw = null;
+    if (fault === 'provisional') row.draw.contests[0].status = 'PROVISIONAL';
+    if (fault === 'offline') row.draw.contests[0].offlineActorId = 'unreconciled';
+    if (fault === 'dependency') row.draw.contests[0].whiteEntryId = 'foreign';
+    const { service } = serviceFor([row], 'FINISHED');
+    await assert.rejects(
+      service.create('tournament', undefined, 'kk', {}, 'RESULTS'),
+      conflict('TEAMS_NOT_READY'),
+    );
+  }
+  const { service } = serviceFor([category('ready')]);
+  await assert.rejects(
+    service.create('tournament', undefined, 'ru', {}, 'RESULTS', ['ready', 'foreign']),
+    (e) => e.getStatus() === 404,
+  );
 });

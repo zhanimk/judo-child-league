@@ -5,9 +5,10 @@ import { request } from './api';
 import { useLanguage } from '../../shared/i18n/provider';
 import type { Tournament } from './types';
 import './tournament-list.css';
+import { DeleteTournament } from './delete-tournament';
 
 export function TournamentList() {
-  const { text } = useLanguage();
+  const { text, locale } = useLanguage();
   const [items, setItems] = useState<Tournament[]>([]),
     [error, setError] = useState(false),
     [loading, setLoading] = useState(true),
@@ -27,7 +28,7 @@ export function TournamentList() {
     void load();
   }, []);
   const current = items
-    .filter((t) => t.status !== 'FINISHED')
+    .filter((t) => t.status !== 'FINISHED' && !t.archivedAt)
     .sort(
       (a, b) =>
         Number(b.status === 'RUNNING') - Number(a.status === 'RUNNING') ||
@@ -35,50 +36,72 @@ export function TournamentList() {
         a.id.localeCompare(b.id),
     );
   const history = items
-    .filter((t) => t.status === 'FINISHED')
+    .filter((t) => t.status === 'FINISHED' && !t.archivedAt)
     .sort((a, b) => b.endDate.localeCompare(a.endDate) || a.id.localeCompare(b.id));
+  const archive = items
+    .filter((t) => t.archivedAt)
+    .sort((a, b) => b.endDate.localeCompare(a.endDate));
   const matches = (t: Tournament) =>
     (t.name + ' ' + t.city).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
   const visibleCurrent = current.filter(matches),
-    visibleHistory = history.filter(matches);
+    visibleHistory = history.filter(matches),
+    visibleArchive = archive.filter(matches);
   function card(t: Tournament) {
+    const date = (value: string) =>
+      new Intl.DateTimeFormat(locale === 'kk' ? 'kk-KZ' : 'ru-RU', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(new Date(`${value}T12:00:00Z`));
     return (
-      <Link className="tournament-card" key={t.id} href={`/tournaments/${t.id}`}>
-        <div className="card-top">
-          <span className="draft">
-            {t.status === 'RUNNING'
-              ? text('Турнир идёт', 'Турнир өтуде')
-              : t.status === 'FINISHED'
-                ? text('Завершён', 'Аяқталды')
-                : text('Подготовка', 'Дайындық')}
-          </span>
-        </div>
-        <h3>{t.name}</h3>
-        <p>
-          {t.city} · {t.venue}
-        </p>
-        <div className="card-date">
-          {t.startDate} — {t.endDate}
-        </div>
-        <footer>
-          <span>
-            {t.categories.length} {text('категорий', 'санат')}
-          </span>
-          <span>
-            {t.categories.reduce((n, c) => n + (c._count?.entries ?? 0), 0)}{' '}
-            {text('участников', 'қатысушы')}
-          </span>
-          <span>
-            {t.tatamiCount} {text('татами', 'татами')}
-          </span>
-        </footer>
-        <div className="tournament-open">
-          {t.status === 'FINISHED'
-            ? text('Открыть завершённый турнир', 'Аяқталған турнирді ашу')
-            : text('Открыть управление турниром', 'Турнирді басқаруды ашу')}{' '}
-          <span aria-hidden="true">→</span>
-        </div>
-      </Link>
+      <article
+        className="tournament-item"
+        key={t.id}
+        data-status={t.archivedAt ? 'ARCHIVED' : t.status}
+      >
+        <Link className="tournament-card" href={`/tournaments/${t.id}`}>
+          <div className="card-top">
+            <span className="draft">
+              {t.archivedAt
+                ? text('В архиве', 'Мұрағатта')
+                : t.status === 'RUNNING'
+                  ? text('Турнир идёт', 'Турнир өтуде')
+                  : t.status === 'FINISHED'
+                    ? text('Завершён', 'Аяқталды')
+                    : text('Подготовка', 'Дайындық')}
+            </span>
+          </div>
+          <h3>{t.name}</h3>
+          <p>
+            {t.city} · {t.venue}
+          </p>
+          <div className="card-date">
+            {t.startDate === t.endDate
+              ? date(t.startDate)
+              : `${date(t.startDate)} — ${date(t.endDate)}`}
+          </div>
+          <footer>
+            <span>
+              {t.categories.length} {text('категорий', 'санат')}
+            </span>
+            <span>
+              {t.categories.reduce((n, c) => n + (c._count?.entries ?? 0), 0)}{' '}
+              {text('участников', 'қатысушы')}
+            </span>
+            <span>
+              {t.tatamiCount} {text('татами', 'татами')}
+            </span>
+          </footer>
+          <div className="tournament-open">
+            {t.status === 'FINISHED'
+              ? text('Открыть завершённый турнир', 'Аяқталған турнирді ашу')
+              : text('Открыть управление турниром', 'Турнирді басқаруды ашу')}{' '}
+            <span aria-hidden="true">→</span>
+          </div>
+        </Link>
+        <DeleteTournament tournament={t} onDeleted={load} />
+      </article>
     );
   }
   return (
@@ -177,7 +200,15 @@ export function TournamentList() {
               <div className="tournament-grid">{visibleHistory.map(card)}</div>
             </details>
           )}
-          {!visibleCurrent.length && !visibleHistory.length && (
+          {visibleArchive.length > 0 && (
+            <details className="panel tournament-history" open={search.trim() ? true : undefined}>
+              <summary>
+                {text('Архив турниров', 'Турнирлер мұрағаты')} <span>{visibleArchive.length}</span>
+              </summary>
+              <div className="tournament-grid">{visibleArchive.map(card)}</div>
+            </details>
+          )}
+          {!visibleCurrent.length && !visibleHistory.length && !visibleArchive.length && (
             <section className="panel empty-state">
               <h2>{text('Ничего не найдено', 'Ештеңе табылмады')}</h2>
               <button onClick={() => setSearch('')}>

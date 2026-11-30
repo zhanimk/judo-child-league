@@ -162,9 +162,13 @@ test('portrait draw pages retain every main, repechage and bronze bout, scores a
   const { renderDraw } = await import('../apps/api/dist/modules/protocols/render-draw.js');
   const { portraitCategory, portraitTournament } = await import('./fixtures/portrait-protocol.mjs');
   for (const lang of ['ru', 'kk']) {
-    for (const count of [6, 7, 16, 128]) {
+    for (const count of [1, 5, 6, 7, 16, 128]) {
       for (const finished of [false, true]) {
-        const category = portraitCategory(count, finished);
+        const category = portraitCategory(
+          count,
+          finished,
+          count <= 5 ? 'KNOCKOUT_FROM_FIVE' : 'TWO_FORMATS',
+        );
         const text = (ru, kk) => (lang === 'kk' ? kk : ru);
         const pdf = new ProtocolPdf(portraitTournament([category]), text, 'DRAW', lang);
         const pages = [],
@@ -201,12 +205,12 @@ test('portrait draw pages retain every main, repechage and bronze bout, scores a
         );
         assert.deepEqual(violations, [], `${count}/${lang}: no clipped names or clubs`);
         if (count <= 8) assert.equal(pages.length, 1, 'small complete categories fit one sheet');
-        else assert.ok(pages.length > 1);
+        else if (count === 128) assert.ok(pages.length > 1);
         if (count === 128)
           assert.ok(pages.length <= 10, 'dense large brackets use at most ten sheets');
         for (const [i] of category.draw.snapshot.matches.entries())
           assert.ok(
-            calls.some((label) => label.includes(`№ ${i + 1} ·`)),
+            calls.some((label) => label === String(i + 1)),
             `missing bout ${i + 1}/${count}`,
           );
         if (finished) {
@@ -215,7 +219,11 @@ test('portrait draw pages retain every main, repechage and bronze bout, scores a
               category.draw.snapshot.matches.length * 2,
           );
           for (const entry of category.entries)
-            assert.ok(calls.some((label) => label === `${entry.lastName} ${entry.firstName}`));
+            assert.ok(
+              calls.some((label) =>
+                label.split('\n').includes(`${entry.lastName} ${entry.firstName}`),
+              ),
+            );
         }
       }
     }
@@ -295,8 +303,7 @@ test('sixteen-person category fits its full tree, repechage and medals on one po
       renderDraw(pdf, c, 'QA');
       await pdf.end();
       assert.equal(pages, 1);
-      for (const [i] of c.draw.snapshot.matches.entries())
-        assert.ok(calls.some((v) => v.startsWith(`№ ${i + 1} ·`)));
+      for (const [i] of c.draw.snapshot.matches.entries()) assert.ok(calls.includes(String(i + 1)));
       for (const entry of c.entries)
         assert.ok(calls.includes(`${entry.lastName} ${entry.firstName}`));
       assert.ok(calls.includes(lang === 'kk' ? 'Қорытынды орындар' : 'Итоговые места'));

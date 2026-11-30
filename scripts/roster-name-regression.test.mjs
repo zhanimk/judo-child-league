@@ -259,7 +259,7 @@ test('name DTO accepts only names and durable command fields, with UUID/revision
     { firstName: undefined },
     { lastName: '' },
     { firstName: 'a'.repeat(81) },
-    { reason: '   ' },
+    { reason: 'ab' },
     { reason: 'a'.repeat(501) },
     { categoryId: randomUUID() },
     { athleteId: randomUUID() },
@@ -479,12 +479,12 @@ test('Entry state is re-read after its lock instead of trusting the earlier look
   assert.deepEqual(h.snapshot(), before);
 });
 
-test('malformed names, empty reason, unchanged display and forbidden fields reject without partial writes', async () => {
+test('malformed names, short nonempty comment, unchanged display and forbidden fields reject without partial writes', async () => {
   for (const [extra, code, reason] of [
     [{ firstName: '   ' }, 400, 'NAME_REQUIRED'],
     [{ lastName: undefined }, 400, 'NAME_REQUIRED'],
     [{ firstName: '㍿'.repeat(30) }, 400, 'NAME_TOO_LONG'],
-    [{ reason: '   ' }, 400, 'REASON_REQUIRED'],
+    [{ reason: 'ab' }, 400, 'REASON_REQUIRED'],
     [{ reason: 'a'.repeat(501) }, 400, 'REASON_REQUIRED'],
     [{ firstName: 'Әли', lastName: 'Original' }, 409, 'NAME_UNCHANGED'],
     [{ categoryId: randomUUID() }, 400, 'UNEXPECTED_NAME_PAYLOAD'],

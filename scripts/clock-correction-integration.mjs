@@ -316,7 +316,7 @@ try {
   await reject({ ...(await body(20000)), expectedRevision: correction.expectedRevision });
   await reject(await body(20000, 'GOLDEN'));
   for (const invalid of [-1, 180001, 1.5]) await reject(await body(invalid), 400);
-  await reject({ ...(await body(20000)), reason: '  ' }, 400);
+  await reject({ ...(await body(20000)), reason: 'ab' }, 400);
   await reject(await body(20000), 403, foreign);
   const invite = await post(`/auth/tatamis/${mat}/invitations`, { label: 'Clock judge', hours: 1 });
   const accepted = await call(

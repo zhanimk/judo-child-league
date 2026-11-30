@@ -1,4 +1,5 @@
 import {
+  ValidateIf,
   ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
@@ -46,7 +47,11 @@ export class TiebreakCommandDto extends TiebreakApprovalDto {
   @IsUUID() id!: string;
   @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) expectedVersion!: number;
   @IsString() @Matches(/^[a-f0-9]{64}$/) impactToken!: string;
-  @IsString() @MinLength(3) @MaxLength(1000) reason!: string;
+  @ValidateIf((_o, value) => typeof value !== 'string' || value.trim().length > 0)
+  @IsString()
+  @MinLength(3)
+  @MaxLength(1000)
+  reason: string = '';
 }
 
 export class AssignDto {
@@ -62,7 +67,11 @@ export class WithdrawalCommandDto extends WithdrawalPreviewDto {
   @IsUUID() id!: string;
   @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) expectedVersion!: number;
   @IsString() @Matches(/^[a-f0-9]{64}$/) impactToken!: string;
-  @IsString() @MinLength(3) @MaxLength(500) reason!: string;
+  @ValidateIf((_o, value) => typeof value !== 'string' || value.trim().length > 0)
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason: string = '';
 }
 
 export type AssignmentResult = {

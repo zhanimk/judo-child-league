@@ -15,8 +15,8 @@ export function MatchTextList({ draw, entries, contests }: Props) {
   function name(slot: Slot, resolved?: string | null): string {
     if (resolved) return names.get(resolved) ?? text('Участник', 'Қатысушы');
     if ('entryId' in slot) return names.get(slot.entryId) ?? text('Участник', 'Қатысушы');
-    if ('winnerOf' in slot) return `${text('Победитель', 'Жеңімпаз')} ${slot.winnerOf}`;
-    if ('loserOf' in slot) return `${text('Проигравший', 'Жеңілген')} ${slot.loserOf}`;
+    if ('winnerOf' in slot) return '—';
+    if ('loserOf' in slot) return '—';
     return `${text('Группа', 'Топ')} ${slot.pool} · ${slot.place}`;
   }
   return (
@@ -27,7 +27,7 @@ export function MatchTextList({ draw, entries, contests }: Props) {
           const contest = results.get(match.id);
           return (
             <li key={match.id}>
-              {text('Тур', 'Айналым')} {match.round} · {match.id}:{' '}
+              {text('Тур', 'Айналым')} {match.round} · № {draw.matches.indexOf(match) + 1}:{' '}
               {name(match.white, contest?.whiteEntryId)} — {name(match.blue, contest?.blueEntryId)}
               {contest?.status === 'CONFIRMED' && (
                 <>

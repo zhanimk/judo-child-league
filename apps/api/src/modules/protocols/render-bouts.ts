@@ -23,6 +23,7 @@ export function renderBouts(pdf: ProtocolPdf, c: ProtocolCategory) {
     IPPON: ['Иппон', 'Иппон'],
     COMBINATION: ['Два Waza-ari', 'Екі Waza-ari'],
     TIME: ['По оценкам', 'Бағалар бойынша'],
+    MANUAL_DECISION: ['Ручной результат', 'Қолмен енгізілген нәтиже'],
     ACCUMULATED_SHIDO: ['Три Shido', 'Үш Shido'],
     WALKOVER: ['Проход без борьбы', 'Күрессіз өту'],
     WITHDRAWAL: ['Соперник удалён', 'Қарсылас шығарылды'],

@@ -412,6 +412,70 @@ async function createExpiry() {
   );
 }
 
+async function soleEntrantAward() {
+  const { cookie } = await actor();
+  const t = await ok('/tournaments', createDto('sole entrant'), cookie);
+  tournamentIds.push(t.id);
+  const category = await ok(
+    `/tournaments/${t.id}/categories`,
+    categoryDto(t.administrationRevision, 'Единственный участник'),
+    cookie,
+  );
+  await ok(
+    `/tournaments/${t.id}/categories/${category.id}/entries`,
+    {
+      id: randomUUID(),
+      expectedRosterRevision: 0,
+      firstName: 'Әлихан',
+      lastName: 'QA Единственный',
+      club: 'QA Club',
+      birthYear: 2012,
+    },
+    cookie,
+  );
+  const preview = await ok(
+    `/categories/${category.id}/draw/preview`,
+    { id: randomUUID(), expectedVersion: 0 },
+    cookie,
+  );
+  assert.equal(preview.snapshot.singleEntryAward, 'PENDING');
+  assert.equal(preview.snapshot.matches.length, 0);
+  const beforeStart = await ok(`/tournaments/${t.id}`, undefined, cookie);
+  assert.equal(
+    (
+      await call(
+        `/tournaments/${t.id}/start`,
+        { id: randomUUID(), expectedRevision: beforeStart.administrationRevision },
+        cookie,
+      )
+    ).status,
+    409,
+  );
+  const confirm = { id: randomUUID(), version: preview.version };
+  const confirmed = await ok(`/categories/${category.id}/draw/confirm`, confirm, cookie);
+  assert.equal(confirmed.snapshot.singleEntryAward, 'CONFIRMED');
+  assert.deepEqual(await ok(`/categories/${category.id}/draw/confirm`, confirm, cookie), confirmed);
+  assert.equal(await db.contest.count({ where: { drawId: confirmed.id } }), 0);
+  const ready = await ok(`/tournaments/${t.id}`, undefined, cookie);
+  const started = await ok(
+    `/tournaments/${t.id}/start`,
+    { id: randomUUID(), expectedRevision: ready.administrationRevision },
+    cookie,
+  );
+  assert.equal(started.status, 'FINISHED');
+  const history = await ok(`/tournaments/${t.id}/protocols`, undefined, cookie);
+  const artifact = await ok(
+    `/tournaments/${t.id}/protocols`,
+    { id: randomUUID(), expectedRevision: history.revision, kind: 'TEAMS', lang: 'kk' },
+    cookie,
+  );
+  assert.ok(artifact.artifact.id);
+  assert.equal(await db.contest.count({ where: { drawId: confirmed.id } }), 0);
+  console.log(
+    'PASS sole entrant: explicit first place, zero contests and scores, FINISHED, saved team PDF without reason',
+  );
+}
+
 try {
   assert.ok(base, 'TEST_API_URL for a disposable rehearsal API is required');
   const schema = new URL(process.env.DATABASE_URL).searchParams.get('schema');
@@ -422,6 +486,7 @@ try {
   await logoutRace('write-first');
   await logoutRace('logout-first');
   await createExpiry();
+  await soleEntrantAward();
 } finally {
   for (const tournamentId of tournamentIds) {
     await db.contest.deleteMany({ where: { draw: { category: { tournamentId } } } });

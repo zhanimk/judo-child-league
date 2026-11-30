@@ -9,18 +9,24 @@ import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { Prisma, type Contest } from '@prisma/client';
 import { dependentMatches, type Draw } from '@judo/engine/draw';
-import { applyCommand, correctStoppedClock, type MatchState } from '@judo/engine/match';
+import {
+  applyCommand,
+  correctStoppedClock,
+  createMatch,
+  type MatchState,
+} from '@judo/engine/match';
 import { DatabaseService } from '../../database/database.service.js';
 import { AuthService } from '../auth/auth.service.js';
 import type { Principal } from '../auth/auth.types.js';
 import { assertActivePrincipal } from '../auth/access-guards.js';
 import { MatchesService } from '../matches/matches.service.js';
 import { LiveService } from '../matches/live.service.js';
-import { tatamiQueue } from '../tatamis/queue.js';
+import { readyQueue, tatamiQueue, unfinishedRound } from '../tatamis/queue.js';
 import { ControlCommandDto } from './control.dto.js';
 import { assertUnusedCommandIds } from '../matches/command-ids.js';
 import { lockContestAthletes, requireAvailableAthletes } from '../matches/athlete-guards.js';
-import { profile } from '../rules/profile.js';
+import { matchRules, profile } from '../rules/profile.js';
+import { propagateDraw, tournamentComplete } from '../draws/draw-propagation.js';
 import { hasOfflineOwnership } from '../matches/offline-ownership.js';
 const json = (v: unknown) => JSON.parse(JSON.stringify(v)) as Prisma.InputJsonValue;
 function previewState(row: Contest) {
@@ -80,6 +86,142 @@ export class ControlService {
     private readonly matches: MatchesService,
     private readonly live: LiveService,
   ) {}
+  async announcer(id: string, user: Principal) {
+    await this.auth.owner(user, id);
+    return this.db.$transaction(
+      async (tx) => {
+        const tournament = await tx.tournament.findUniqueOrThrow({
+          where: { id },
+          include: {
+            tatamis: { orderBy: { number: 'asc' } },
+            categories: {
+              include: { entries: true, draw: { select: { id: true, snapshot: true } } },
+            },
+          },
+        });
+        const entries = tournament.categories.flatMap((category) => category.entries);
+        const draws = await tx.drawRecord.findMany({
+          where: { category: { tournamentId: id } },
+          include: { contests: true },
+        });
+        const number = (contestId: string) => {
+          const draw = draws.find((draw) => draw.contests.some((row) => row.id === contestId));
+          const key = draw?.contests.find((row) => row.id === contestId)?.key;
+          const index = draw
+            ? (draw.snapshot as unknown as Draw).matches.findIndex((match) => match.id === key)
+            : -1;
+          return index < 0 ? null : index + 1;
+        };
+        return {
+          id,
+          name: tournament.name,
+          status: tournament.status,
+          capturedAt: new Date().toISOString(),
+          tatamis: await Promise.all(
+            tournament.tatamis.map(async (mat) => {
+              const live = await this.matches.view(mat.id, tx);
+              const queue = (await tatamiQueue(tx, mat.id)).slice(0, 2);
+              return {
+                id: mat.id,
+                number: mat.number,
+                current: live.currentMatch
+                  ? {
+                      id: live.currentMatch.id,
+                      number: number(live.currentMatch.id),
+                      category: live.currentMatch.category,
+                      white: live.currentMatch.white,
+                      blue: live.currentMatch.blue,
+                      offlineActive: live.currentMatch.offlineActive,
+                    }
+                  : null,
+                next: await Promise.all(
+                  queue.map(async (bout) => {
+                    const ids = [bout.white?.id, bout.blue?.id].filter(
+                      (value): value is string => !!value,
+                    );
+                    const athleteIds = entries
+                      .filter((entry) => ids.includes(entry.id))
+                      .map((entry) => entry.athleteId);
+                    const aliases = await tx.entry.findMany({
+                      where: { athleteId: { in: athleteIds } },
+                      select: { id: true },
+                    });
+                    const aliasIds = aliases.map((entry) => entry.id);
+                    const recent = await tx.contest.findMany({
+                      where: {
+                        status: 'CONFIRMED',
+                        OR: [{ whiteEntryId: { in: aliasIds } }, { blueEntryId: { in: aliasIds } }],
+                        AND: [
+                          {
+                            OR: [
+                              { resultReason: null },
+                              { resultReason: { notIn: ['WALKOVER', 'NO_CONTEST'] } },
+                            ],
+                          },
+                          {
+                            OR: [
+                              {
+                                endedAt: {
+                                  gt: new Date(
+                                    Date.now() - profile(tournament.rulesSnapshot).restMs,
+                                  ),
+                                },
+                              },
+                              {
+                                endedAt: null,
+                                confirmedAt: {
+                                  gt: new Date(
+                                    Date.now() - profile(tournament.rulesSnapshot).restMs,
+                                  ),
+                                },
+                              },
+                            ],
+                          },
+                        ],
+                      },
+                      select: { endedAt: true, confirmedAt: true },
+                    });
+                    const restUntil =
+                      Math.max(
+                        0,
+                        ...recent.map((row) => (row.endedAt ?? row.confirmedAt)?.getTime() ?? 0),
+                      ) + (recent.length ? profile(tournament.rulesSnapshot).restMs : 0);
+                    const busy = await tx.contest.findFirst({
+                      where: {
+                        status: 'ACTIVE',
+                        OR: [{ whiteEntryId: { in: aliasIds } }, { blueEntryId: { in: aliasIds } }],
+                      },
+                      select: { id: true },
+                    });
+                    const person = (entryId?: string) => {
+                      const entry = entries.find((entry) => entry.id === entryId);
+                      return entry
+                        ? { firstName: entry.firstName, lastName: entry.lastName, club: entry.club }
+                        : null;
+                    };
+                    return {
+                      id: bout.id,
+                      number: number(bout.id),
+                      category: bout.category,
+                      blockedByRound: bout.blockedByRound,
+                      offlineActive: draws.some((draw) =>
+                        draw.contests.some((row) => row.id === bout.id && hasOfflineOwnership(row)),
+                      ),
+                      athleteBusy: !!busy,
+                      restUntil: restUntil || null,
+                      white: person(bout.white?.id),
+                      blue: person(bout.blue?.id),
+                    };
+                  }),
+                ),
+              };
+            }),
+          ),
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+  }
   async dashboard(id: string, user: Principal) {
     await this.auth.owner(user, id);
     const t = await this.db.tournament.findUniqueOrThrow({
@@ -143,11 +285,18 @@ export class ControlService {
   }
   async command(id: string, contestId: string, dto: ControlCommandDto, user: Principal) {
     await this.auth.owner(user, id);
-    if (dto.reason.trim().length < 3) throw new BadRequestException('REASON_REQUIRED');
+    if (dto.reason.trim().length > 0 && dto.reason.trim().length < 3)
+      throw new BadRequestException('REASON_REQUIRED');
     if (dto.type !== 'EDIT_TIME' && (dto.phase !== undefined || dto.elapsedMs !== undefined))
       throw new BadRequestException('UNEXPECTED_CLOCK_PAYLOAD');
     if (dto.type === 'EDIT_TIME' && (dto.phase === undefined || dto.elapsedMs === undefined))
       throw new BadRequestException('CLOCK_FIELDS_REQUIRED');
+    if (
+      dto.type === 'MANUAL_RESULT'
+        ? !['WHITE', 'BLUE'].includes(dto.winner ?? '')
+        : dto.winner !== undefined
+    )
+      throw new BadRequestException('INVALID_MANUAL_WINNER');
     const result = await this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Tournament" WHERE id=${id} FOR UPDATE`;
       // Same lock order as sporting commands; lock all mats for atomic cross-mat moves.
@@ -199,7 +348,66 @@ export class ControlService {
       };
       let data: Prisma.ContestUpdateInput = { revision: { increment: 1 } };
       const current = row.state as unknown as MatchState | null;
-      if (dto.type === 'EDIT_TIME') {
+      if (dto.type === 'MANUAL_RESULT') {
+        const tournament = await tx.tournament.findUniqueOrThrow({ where: { id } });
+        if (tournament.status !== 'RUNNING') throw new ConflictException('TOURNAMENT_NOT_STARTED');
+        if (
+          !row.tatamiId ||
+          !row.whiteEntryId ||
+          !row.blueEntryId ||
+          row.draw.status !== 'CONFIRMED' ||
+          !['READY', 'ACTIVE'].includes(row.status)
+        )
+          throw new ConflictException('MATCH_NOT_READY');
+        if (
+          savedDraw.withdrawnEntryIds?.some(
+            (entryId) => entryId === row.whiteEntryId || entryId === row.blueEntryId,
+          )
+        )
+          throw new ConflictException('ENTRY_WITHDRAWN');
+        if (current?.status === 'RUNNING' || current?.hold)
+          throw new ConflictException('PAUSE_REQUIRED');
+        if (current?.outcome && current.outcome.winner !== dto.winner)
+          throw new ConflictException('MANUAL_OUTCOME_CONFLICT');
+        const athletes = await lockContestAthletes(tx, row);
+        if (row.status === 'READY') {
+          const earliest = await unfinishedRound(tx, row.tatamiId);
+          if (earliest !== null && row.round > earliest)
+            throw new ConflictException('PREVIOUS_ROUND_PENDING');
+          if ((await readyQueue(tx, row.tatamiId))[0]?.id !== row.id)
+            throw new ConflictException('QUEUE_ORDER');
+          if (await tx.contest.count({ where: { tatamiId: row.tatamiId, status: 'ACTIVE' } }))
+            throw new ConflictException('MATCH_NOT_READY');
+        }
+        await requireAvailableAthletes(tx, row, athletes, {
+          restMs: row.status === 'READY' ? profile(tournament.rulesSnapshot).restMs : undefined,
+        });
+        const category = await tx.category.findUniqueOrThrow({
+          where: { id: row.draw.categoryId },
+        });
+        const state =
+          current ??
+          createMatch(matchRules(tournament.rulesSnapshot, category.id, category.durationSeconds));
+        const outcome = state.outcome ?? { winner: dto.winner!, reason: 'MANUAL_DECISION' };
+        const confirmedAt = new Date();
+        data = {
+          ...data,
+          state: json({
+            ...state,
+            version: state.version + 1,
+            status: 'CONFIRMED',
+            outcome,
+            receipts: {},
+          }),
+          status: 'CONFIRMED',
+          winnerEntryId: outcome.winner === 'WHITE' ? row.whiteEntryId : row.blueEntryId,
+          resultReason: outcome.reason,
+          confirmedAt,
+          endedAt: row.endedAt ?? confirmedAt,
+          clockAnchorMs: null,
+          clockEpoch: null,
+        };
+      } else if (dto.type === 'EDIT_TIME') {
         if (row.status !== 'ACTIVE' || !current || !row.tatamiId)
           throw new ConflictException('MATCH_NOT_READY');
         const athletes = await lockContestAthletes(tx, row);
@@ -346,7 +554,29 @@ export class ControlService {
         await tx.tournament.update({ where: { id }, data: { status: 'RUNNING' } });
       }
       const updated = await tx.contest.update({ where: { id: row.id }, data });
+      if (dto.type === 'MANUAL_RESULT') {
+        const category = await tx.category.findUniqueOrThrow({
+          where: { id: row.draw.categoryId },
+        });
+        const homeTatamiId = category.homeTatamiId ?? row.tatamiId!;
+        if (!category.homeTatamiId)
+          await tx.category.update({ where: { id: category.id }, data: { homeTatamiId } });
+        await propagateDraw(tx, row.draw, homeTatamiId, user.id, id);
+        if (await tournamentComplete(tx, id)) {
+          await tx.tournament.update({ where: { id }, data: { status: 'FINISHED' } });
+          await tx.auditEvent.create({
+            data: {
+              actorId: user.id,
+              tournamentId: id,
+              entityId: id,
+              action: 'TOURNAMENT_FINISHED',
+              payload: json({ contestId: row.id }),
+            },
+          });
+        }
+      }
       const invalidateControl =
+        dto.type === 'MANUAL_RESULT' ||
         dto.type === 'EDIT_TIME' ||
         dto.type === 'RESET' ||
         dto.type === 'REOPEN' ||

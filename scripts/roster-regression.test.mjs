@@ -883,8 +883,8 @@ test('shared command namespace serializes sorted UUIDs and rejects roster receip
   const ids = [randomUUID(), randomUUID()];
   const locks = [];
   const tx = {
-    $queryRaw: async (_strings, id) => {
-      locks.push(id);
+    $queryRaw: async (strings, id) => {
+      if (strings.join('').includes('pg_advisory_xact_lock')) locks.push(id);
       return [];
     },
     tournamentCommand: { findFirst: async () => null },
@@ -1026,7 +1026,7 @@ const seeded = (options = {}, extra = {}) => {
   return { h, entry };
 };
 
-test('correction DTOs require safe ID/version and a trimmed 3–500 character reason', async () => {
+test('correction DTOs require safe ID/version and valid optional comments', async () => {
   const entry = savedEntry();
   const base = { id: randomUUID(), expectedRevision: 0, reason: '  Исправить ошибку  ' };
   for (const [Dto, valid] of [
@@ -1039,7 +1039,7 @@ test('correction DTOs require safe ID/version and a trimmed 3–500 character re
   for (const Dto of [EntryArchiveDto, EntryRestoreDto, EntryUpdateDto])
     for (const bad of [
       { reason: undefined },
-      { reason: '  ' },
+      { reason: 123 },
       { reason: '  ab  ' },
       { reason: 'a'.repeat(501) },
       { id: 'bad' },

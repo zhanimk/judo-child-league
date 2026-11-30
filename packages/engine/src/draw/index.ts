@@ -15,7 +15,10 @@ export type Match = Readonly<{
   pool?: string;
 }>;
 export type Draw = Readonly<{
+  singleEntryAward?: 'PENDING' | 'CONFIRMED';
   medalPolicy?: 'QUARTER_REPECHAGE';
+  /** Small brackets can award bronze through a genuine BYE, without a contest. */
+  bronzeByes?: readonly Readonly<{ loserOf: string }>[];
   roundRobinMedals?: 'TWO_BRONZE_FOR_FOUR_FIVE';
   tieBreak?: 'PUBLISHED_LOT' | 'REMATCH';
   /** Missing fields preserve the historical head-to-head/rematch profile. */
@@ -246,7 +249,11 @@ export function createRoundRobin(entries: readonly Entry[], seed: number): Draw 
 }
 
 /** Quarter-final repechage. Eight or more entrants ensure four real quarter-finals. */
-export function createRepechage(entries: readonly Entry[], seed: number, minimum: 6 | 8 = 8): Draw {
+export function createRepechage(
+  entries: readonly Entry[],
+  seed: number,
+  minimum: 5 | 6 | 8 = 8,
+): Draw {
   if (entries.length < minimum) throw new Error(`REPECHAGE_MIN_${minimum}`);
   const base = createDraw(entries, seed);
   return { ...withQuarterRepechage(base), algorithm: 'custom-quarter-repechage-v1' };
@@ -258,18 +265,22 @@ function withQuarterRepechage(base: Draw): Draw {
   const rounds = Math.max(...main.map((m) => m.round));
   const quarters = main.filter((m) => m.round === rounds - 2);
   const semis = main.filter((m) => m.round === rounds - 1);
-  if (semis.length !== 2 || quarters.length < 2 || quarters.length > 4)
+  if (semis.length !== 2 || quarters.length < 1 || quarters.length > 4)
     throw new Error('INCOMPLETE_QUARTER_FINALS');
   if (quarters.length < 4) {
     const repechage: Match[] = [],
       bronze: Match[] = [];
+    const bronzeByes: { loserOf: string }[] = [];
     for (const [i, semi] of semis.entries()) {
       const sources = [semi.white, semi.blue].flatMap((slot) =>
         'winnerOf' in slot && quarters.some((q) => q.id === slot.winnerOf)
           ? [{ loserOf: slot.winnerOf } as Slot]
           : [],
       );
-      if (!sources.length) throw new Error('INCOMPLETE_QUARTER_FINALS');
+      if (!sources.length) {
+        bronzeByes.push({ loserOf: semis[1 - i]!.id });
+        continue;
+      }
       const suffix = i === 0 ? 'a' : 'b';
       let source = sources[0]!;
       if (sources.length === 2) {
@@ -289,6 +300,7 @@ function withQuarterRepechage(base: Draw): Draw {
       ...base,
       medalPolicy: 'QUARTER_REPECHAGE',
       matches: [...base.matches, ...repechage, ...bronze],
+      ...(bronzeByes.length ? { bronzeByes } : {}),
     };
   }
   const extras: Match[] = [
@@ -382,6 +394,11 @@ export function poolStandings(
   winners: Readonly<Record<string, string>>,
   poolId?: string,
 ) {
+  if (draw.singleEntryAward) {
+    const places = placements(draw, winners);
+    if (!places) return null;
+    return places.map((p) => ({ entryId: p.entryId, wins: 0, tiedWins: 0, lot: 1 }));
+  }
   const frozen = poolId ? draw.frozenPoolOrder?.[poolId] : undefined;
   if (frozen) {
     const members = draw.pools?.find((p) => p.id === poolId)?.entries;
@@ -497,10 +514,43 @@ export function generateDraw(
   format: string,
   entries: readonly Entry[],
   seed: number,
-  policy: 'LEGACY' | 'REPECHAGE_ONLY' | 'KNOCKOUT_FROM_SIX' | 'TWO_FORMATS' = 'LEGACY',
+  policy:
+    | 'LEGACY'
+    | 'REPECHAGE_ONLY'
+    | 'KNOCKOUT_FROM_SIX'
+    | 'TWO_FORMATS'
+    | 'KNOCKOUT_FROM_FIVE' = 'LEGACY',
 ): Draw {
-  if (!['LEGACY', 'REPECHAGE_ONLY', 'KNOCKOUT_FROM_SIX', 'TWO_FORMATS'].includes(policy))
+  if (
+    ![
+      'LEGACY',
+      'REPECHAGE_ONLY',
+      'KNOCKOUT_FROM_SIX',
+      'TWO_FORMATS',
+      'KNOCKOUT_FROM_FIVE',
+    ].includes(policy)
+  )
     throw new Error('DRAW_POLICY_UNSUPPORTED');
+  if (policy === 'KNOCKOUT_FROM_FIVE') {
+    if (!NEW_DRAW_FORMATS.some((f) => f === format)) throw new Error('FORMAT_UNSUPPORTED');
+    if (entries.length === 1) {
+      if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error('INVALID_SEED');
+      if (!entries[0]!.id.trim() || !entries[0]!.clubId.trim()) throw new Error('INVALID_ENTRY');
+      return {
+        algorithm: 'custom-round-robin-v1',
+        seed,
+        size: 1,
+        positions: [{ ...entries[0]! }],
+        matches: [],
+        firstRoundClubPairs: 0,
+        optimalityProven: false,
+        singleEntryAward: 'PENDING',
+      };
+    }
+    return entries.length <= 4
+      ? createRoundRobin(entries, seed)
+      : createRepechage(entries, seed, 5);
+  }
   if (policy === 'TWO_FORMATS') {
     if (!NEW_DRAW_FORMATS.some((f) => f === format)) throw new Error('FORMAT_UNSUPPORTED');
     return entries.length <= 5
@@ -537,7 +587,7 @@ export function generateDraw(
 /** Medal slots describe the persisted draw policy, never a change to old snapshots. */
 export function bronzeMedalCount(draw: Draw): number {
   if (draw.algorithm !== 'custom-round-robin-v1')
-    return draw.matches.filter((m) => m.stage === 'BRONZE').length;
+    return draw.matches.filter((m) => m.stage === 'BRONZE').length + (draw.bronzeByes?.length ?? 0);
   const members = draw.positions.filter((e) => e && !draw.withdrawnEntryIds?.includes(e.id)).length;
   if (members < 3) return 0;
   return draw.roundRobinMedals === 'TWO_BRONZE_FOR_FOUR_FIVE' &&
@@ -553,6 +603,20 @@ export function placements(
   winners: Readonly<Record<string, string>>,
 ): { place: number; entryId: string }[] | null {
   const rows = resolveMatches(draw, winners);
+  if (draw.singleEntryAward) {
+    if (
+      draw.algorithm !== 'custom-round-robin-v1' ||
+      draw.positions.length !== 1 ||
+      !draw.positions[0] ||
+      draw.matches.length
+    )
+      throw new Error('SINGLE_ENTRY_INVALID');
+    if (draw.singleEntryAward !== 'CONFIRMED') return null;
+    return draw.withdrawnEntryIds?.includes(draw.positions[0].id)
+      ? []
+      : [{ place: 1, entryId: draw.positions[0].id }];
+  }
+
   if (rows.some((m) => !m.winnerEntryId && !m.voided)) return null;
   if (draw.algorithm === 'custom-round-robin-v1') {
     const standings = poolStandings(draw, winners);
@@ -573,6 +637,12 @@ export function placements(
         ? final.blueEntryId
         : final.whiteEntryId)!,
     },
+    ...(draw.bronzeByes ?? []).map((source) => {
+      const match = rows.find((row) => row.id === source.loserOf);
+      const entryId =
+        match?.winnerEntryId === match?.whiteEntryId ? match?.blueEntryId : match?.whiteEntryId;
+      return { place: 3, entryId: entryId! };
+    }),
     ...rows
       .filter((m) => m.stage === 'BRONZE')
       .map((m) => ({ place: 3, entryId: m.winnerEntryId! })),

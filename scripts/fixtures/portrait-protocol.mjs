@@ -2,7 +2,7 @@ import { generateDraw, resolveMatches } from '@judo/engine/draw';
 import { applyCommand, createMatch } from '@judo/engine/match';
 
 /** Synthetic print fixture, never written to a tournament database. */
-export function portraitCategory(count, finished = true) {
+export function portraitCategory(count, finished = true, policy = 'TWO_FORMATS') {
   const entries = Array.from({ length: count }, (_, i) => ({
     id: `print-entry-${i}`,
     firstName: `Әлихан${i + 1}`,
@@ -10,12 +10,13 @@ export function portraitCategory(count, finished = true) {
     club: `Тестовый клуб ${(i % 5) + 1}`,
     birthYear: 2012,
   }));
-  const snapshot = generateDraw(
+  let snapshot = generateDraw(
     'REPECHAGE',
     entries.map((e) => ({ id: e.id, clubId: e.club })),
     17,
-    'TWO_FORMATS',
+    policy,
   );
+  if (count === 1 && finished) snapshot = { ...snapshot, singleEntryAward: 'CONFIRMED' };
   const winners = {};
   const contests = [];
   for (const match of snapshot.matches) {

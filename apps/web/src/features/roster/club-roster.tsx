@@ -99,6 +99,10 @@ export function ClubRoster({
           'Связь заявки со спортсменом исправлена; данные заявки сохранены.',
           'Өтінімнің спортшымен байланысы түзетілді; өтінім деректері сақталды.',
         ),
+        'archive-all': text(
+          `Все заявки перенесены в архив: ${notice.count}.`,
+          `Барлық өтінім мұрағатқа көшірілді: ${notice.count}.`,
+        ),
         archive: text(
           'Участник исключён из состава. Заявка доступна в архиве для восстановления.',
           'Қатысушы құрамнан шығарылды. Өтінімді мұрағаттан қалпына келтіруге болады.',
@@ -297,7 +301,12 @@ export function ClubRoster({
           if ('entryId' in command) setCorrection(null);
           setNotice({
             kind: command.kind,
-            count: command.kind === 'roster' ? command.payload.entries.length : 0,
+            count:
+              command.kind === 'roster'
+                ? command.payload.entries.length
+                : command.kind === 'archive-all'
+                  ? command.payload.expectedCount
+                  : 0,
             invalidated:
               'invalidatedCategoryIds' in result.receipt &&
               !!result.receipt.invalidatedCategoryIds?.length,
@@ -394,6 +403,33 @@ export function ClubRoster({
     if (!editRows([...existing, ...parsed.rows])) return;
     setShowValidation(true);
     editPaste('', true);
+  }
+
+  const activeCount = tournament.categories.reduce(
+    (sum, category) => sum + (category.entries?.length ?? 0),
+    0,
+  );
+  function archiveAll() {
+    if (disabled || activeCount === 0) return;
+    if (
+      !window.confirm(
+        text(
+          `Перенести в архив все ${activeCount} активных заявок этого турнира? Заявки можно восстановить из архива.`,
+          `Осы турнирдің барлық белсенді өтінімін (${activeCount}) мұрағатқа көшіру керек пе? Оларды мұрағаттан қалпына келтіруге болады.`,
+        ),
+      )
+    )
+      return;
+    void deliver({
+      tournamentId: tournament.id,
+      kind: 'archive-all',
+      payload: {
+        id: crypto.randomUUID(),
+        expectedRevision: tournament.rosterRevision,
+        expectedCount: activeCount,
+        reason: 'Повторная загрузка состава турнира',
+      },
+    });
   }
 
   return (
@@ -675,6 +711,11 @@ export function ClubRoster({
           }}
           onUpdate={onUpdate}
         />
+      )}
+      {!locked && activeCount > 0 && (
+        <button type="button" disabled={disabled} onClick={archiveAll}>
+          {text('Архивировать все заявки', 'Барлық өтінімді мұрағаттау')}
+        </button>
       )}
       <SavedRoster
         tournament={tournament}

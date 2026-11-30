@@ -1,6 +1,8 @@
 import { ApiError } from '../tournaments/api.ts';
 
-export const protocolKinds = ['DRAW', 'PARTICIPANTS', 'TEAMS'] as const;
+export const creatableProtocolKinds = ['PARTICIPANTS', 'DRAW', 'RESULTS'] as const;
+// Keep old artifacts and exact saved TEAMS commands valid without exposing a fourth choice.
+export const protocolKinds = [...creatableProtocolKinds, 'TEAMS'] as const;
 export type ProtocolKind = (typeof protocolKinds)[number];
 export type ProtocolArtifact = {
   id: string;
@@ -141,7 +143,7 @@ function validPending(value: unknown, tournamentId: string): value is PendingPro
     !Number.isSafeInteger(body.expectedRevision) ||
     body.expectedRevision < 0 ||
     typeof body.reason !== 'string' ||
-    body.reason.trim().length < 3 ||
+    (body.reason.trim().length > 0 && body.reason.trim().length < 3) ||
     body.reason.length > 500
   )
     return false;

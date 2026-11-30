@@ -12,6 +12,7 @@ export const ink = {
   pale: '#f5f7fa',
 };
 export type TableStyle = {
+  printGrid?: boolean;
   medals?: boolean;
   places?: boolean;
   strongColumn?: number;
@@ -88,13 +89,20 @@ export class ProtocolPdf {
     const d = this.doc,
       compact = this.landscape;
     if (this.compactHeader) {
+      d.image(
+        fileURLToPath(new URL('../../../assets/brand/jcl-logo.jpg', import.meta.url)),
+        36,
+        19,
+        { width: 24, height: 24 },
+      );
       d.font('Bold')
         .fontSize(9)
         .fillColor(ink.navy)
-        .text(this.safe(this.tournament.name), 36, 24, { width: this.width, height: 26 });
+        .text(this.safe(this.tournament.name), 68, 21, { width: this.width - 32, height: 22 });
       d.moveTo(36, 43)
         .lineTo(d.page.width - 36, 43)
-        .strokeColor(ink.gold)
+        .strokeColor(ink.navy)
+        .lineWidth(0.6)
         .stroke();
       d.font('Bold').fontSize(13).text(this.sectionTitle, 36, 49, { width: this.width });
       d.font('Regular')
@@ -229,20 +237,20 @@ export class ProtocolPdf {
     rows = rows.map((r) => r.map((c) => this.safe(c)));
     const d = this.doc,
       widths = weights.map((w) => this.width * w);
-    const bodySize = style.compact ? 9 : 9.5;
-    const padding = style.compact ? 6 : 9;
+    const bodySize = style.printGrid ? 8 : style.compact ? 9 : 9.5;
+    const padding = style.printGrid ? 4 : style.compact ? 6 : 9;
     const horizontalPadding = style.horizontalPadding ?? 8;
     const cellStyle = (index: number, head: boolean) => {
       const numeric = !head && style.medals && index >= 2;
       return {
         font: head || numeric || index === (style.strongColumn ?? 1) ? 'Bold' : 'Regular',
-        size: numeric ? 13 : head ? 8.5 : bodySize,
+        size: numeric ? 13 : head ? (style.printGrid ? 7 : 8.5) : bodySize,
         align: numeric ? ('center' as const) : ('left' as const),
       };
     };
     const rowHeight = (cells: string[], head: boolean) =>
       Math.max(
-        style.compact ? 30 : 34,
+        style.printGrid ? 22 : style.compact ? 30 : 34,
         ...cells.map((cell, index) => {
           const { font, size } = cellStyle(index, head);
           d.font(font).fontSize(size);
@@ -283,7 +291,20 @@ export class ProtocolPdf {
         }
         x += widths[i];
       });
-      d.strokeColor(ink.line)
+      if (style.printGrid) {
+        let edge = 36;
+        d.strokeColor(ink.navy).lineWidth(0.45);
+        for (const width of widths) {
+          d.moveTo(edge, y)
+            .lineTo(edge, y + h)
+            .stroke();
+          edge += width;
+        }
+        d.moveTo(edge, y)
+          .lineTo(edge, y + h)
+          .stroke();
+      }
+      d.strokeColor(style.printGrid ? ink.navy : ink.line)
         .lineWidth(0.5)
         .moveTo(36, y + h)
         .lineTo(36 + this.width, y + h)

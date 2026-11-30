@@ -1,7 +1,8 @@
 import type { ProtocolKind } from './protocol-model';
 export const protocolLabels: Record<ProtocolKind, [string, string]> = {
-  DRAW: ['Сетки и результаты', 'Торлар мен нәтижелер'],
-  PARTICIPANTS: ['Участники по категориям', 'Санаттар бойынша қатысушылар'],
+  DRAW: ['Протоколы', 'Хаттамалар'],
+  PARTICIPANTS: ['Участники', 'Қатысушылар'],
+  RESULTS: ['Результаты', 'Нәтижелер'],
   TEAMS: ['Командный зачёт', 'Командалық есеп'],
 };
 export function protocolError(code: string, kk: boolean) {

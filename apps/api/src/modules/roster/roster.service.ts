@@ -23,6 +23,7 @@ import type {
 import { cleanName, normalizedName, validateRoster } from './roster-validation.js';
 import type {
   EntryArchiveDto,
+  ArchiveRosterDto,
   EntryNameDto,
   EntryPreviewDto,
   EntryRestoreDto,
@@ -487,7 +488,7 @@ export class RosterService {
         )
           throw new BadRequestException('UNEXPECTED_NAME_PAYLOAD');
         const reason = typeof dto.reason === 'string' ? dto.reason.trim() : '';
-        if ([...reason].length < 3 || [...reason].length > 500)
+        if (([...reason].length > 0 && [...reason].length < 3) || [...reason].length > 500)
           throw new BadRequestException('REASON_REQUIRED');
         if (typeof dto.firstName !== 'string' || typeof dto.lastName !== 'string')
           throw new BadRequestException('NAME_REQUIRED');
@@ -701,7 +702,7 @@ export class RosterService {
         const saved = await this.receipt(tx, id, 'ENTRY_IDENTITY_BOUND', command, user.id);
         if (saved !== null) return saved;
         const reason = typeof dto.reason === 'string' ? dto.reason.trim() : '';
-        if ([...reason].length < 3 || [...reason].length > 500)
+        if (([...reason].length > 0 && [...reason].length < 3) || [...reason].length > 500)
           throw new BadRequestException('REASON_REQUIRED');
         await this.current(tx, id, dto.expectedRevision);
         await assertUnusedCommandIds(tx, [dto.id], null);
@@ -770,7 +771,7 @@ export class RosterService {
           const saved = await this.receipt(tx, id, type, command, user.id);
           if (saved !== null) return saved;
           const reason = typeof dto.reason === 'string' ? dto.reason.trim() : '';
-          if ([...reason].length < 3 || [...reason].length > 500)
+          if (([...reason].length > 0 && [...reason].length < 3) || [...reason].length > 500)
             throw new BadRequestException('REASON_REQUIRED');
           await this.current(tx, id, dto.expectedRevision);
           await assertUnusedCommandIds(tx, [dto.id], null);
@@ -873,6 +874,92 @@ export class RosterService {
   updateEntry(id: string, entryId: string, dto: EntryUpdateDto, user: Principal) {
     return this.changeEntry(id, entryId, 'ENTRY_UPDATED', dto, user);
   }
+  async archiveRoster(id: string, dto: ArchiveRosterDto, user: Principal) {
+    await this.auth.owner(user, id);
+    const type = 'ROSTER_ARCHIVED';
+    const reason = dto.reason.trim();
+    if (([...reason].length > 0 && [...reason].length < 3) || [...reason].length > 500)
+      throw new BadRequestException('REASON_REQUIRED');
+    let result: Prisma.JsonValue | Prisma.InputJsonValue;
+    try {
+      result = await this.db.$transaction(
+        async (tx) => {
+          await lockAdminMutation(tx, user, id);
+          const saved = await this.receipt(tx, id, type, dto, user.id);
+          if (saved !== null) return saved;
+          await this.current(tx, id, dto.expectedRevision);
+          await assertUnusedCommandIds(tx, [dto.id], null);
+          const where = { archivedAt: null, category: { tournamentId: id } };
+          const entries = await tx.entry.findMany({
+            where,
+            select: { id: true, categoryId: true, athleteId: true },
+            orderBy: { id: 'asc' },
+          });
+          if (entries.length !== dto.expectedCount) throw new ConflictException('VERSION_CONFLICT');
+          const categoryIds = [...new Set(entries.map((entry) => entry.categoryId))].sort();
+          for (const categoryId of categoryIds)
+            await tx.$queryRaw`SELECT id FROM "Category" WHERE id=${categoryId} AND "tournamentId"=${id} FOR UPDATE`;
+          await lockIdentityDraws(tx, categoryIds);
+          await lockAthleteIds(
+            tx,
+            entries.map((entry) => entry.athleteId),
+          );
+          if (
+            await tx.drawRecord.findFirst({
+              where: { categoryId: { in: categoryIds }, status: 'CONFIRMED' },
+              select: { id: true },
+            })
+          )
+            throw new ConflictException('DRAW_LOCKED');
+          const archivedEntryIds = entries.map((entry) => entry.id);
+          if (
+            await tx.contest.findFirst({
+              where: {
+                OR: [
+                  { whiteEntryId: { in: archivedEntryIds } },
+                  { blueEntryId: { in: archivedEntryIds } },
+                  { winnerEntryId: { in: archivedEntryIds } },
+                ],
+              },
+              select: { id: true },
+            })
+          )
+            throw new ConflictException('ENTRY_IN_DRAW');
+          const archived = await tx.entry.updateMany({
+            where: { ...where, id: { in: archivedEntryIds } },
+            data: { archivedAt: new Date() },
+          });
+          if (archived.count !== entries.length) throw new ConflictException('VERSION_CONFLICT');
+          const updated = await tx.tournament.update({
+            where: { id },
+            data: { rosterRevision: { increment: 1 } },
+          });
+          const invalidatedCategoryIds = await invalidatePreviewDraws(
+            tx,
+            id,
+            categoryIds,
+            user.id,
+            { type, commandId: dto.id },
+          );
+          const response = json({
+            revision: updated.rosterRevision,
+            archivedEntryIds,
+            invalidatedCategoryIds,
+          });
+          await this.record(tx, id, user, type, dto, response, id, { reason });
+          return response;
+        },
+        { timeout: 30000 },
+      );
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        throw new ConflictException('COMMAND_ID_REUSED');
+      throw error;
+    }
+    this.live.notify({ kind: 'roster', tournamentId: id });
+    return result;
+  }
+
   archiveEntry(id: string, entryId: string, dto: EntryArchiveDto, user: Principal) {
     return this.changeEntry(id, entryId, 'ENTRY_ARCHIVED', dto, user);
   }

@@ -12,8 +12,11 @@ import {
 export class ControlCommandDto {
   @IsUUID() id!: string;
   @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) expectedRevision!: number;
-  @IsIn(['MOVE', 'RESET', 'REOPEN', 'REMOVE', 'RELEASE_OFFLINE', 'EDIT_TIME']) type!:
-    'MOVE' | 'RESET' | 'REOPEN' | 'REMOVE' | 'RELEASE_OFFLINE' | 'EDIT_TIME';
+  @IsIn(['MOVE', 'RESET', 'REOPEN', 'REMOVE', 'RELEASE_OFFLINE', 'EDIT_TIME', 'MANUAL_RESULT'])
+  type!: 'MOVE' | 'RESET' | 'REOPEN' | 'REMOVE' | 'RELEASE_OFFLINE' | 'EDIT_TIME' | 'MANUAL_RESULT';
+  @ValidateIf((o: ControlCommandDto) => o.type === 'MANUAL_RESULT' || o.winner !== undefined)
+  @IsIn(['WHITE', 'BLUE'])
+  winner?: 'WHITE' | 'BLUE';
   @ValidateIf((o: ControlCommandDto) => o.type === 'EDIT_TIME' || o.phase !== undefined)
   @IsIn(['REGULAR', 'GOLDEN'])
   phase?: 'REGULAR' | 'GOLDEN';
@@ -23,6 +26,9 @@ export class ControlCommandDto {
   @Max(21600000)
   elapsedMs?: number;
   @IsOptional() @IsUUID() tatamiId?: string;
-  @IsString() @Length(3, 300) reason!: string;
+  @ValidateIf((_o, value) => typeof value !== 'string' || value.trim().length > 0)
+  @IsString()
+  @Length(3, 300)
+  reason: string = '';
   @IsString() @Length(64, 64) impactToken!: string;
 }

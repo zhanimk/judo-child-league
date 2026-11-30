@@ -74,7 +74,7 @@ function selectedSnapshot(t: ProtocolTournament, kind: PublishedProtocolKind, id
   if (ids && selected.length !== new Set(ids).size)
     throw new NotFoundException('CATEGORY_NOT_FOUND');
   const categories = [...protocolScope(selected, kind)];
-  if (kind === 'TEAMS') requireTeamResults(categories);
+  if (kind === 'TEAMS' || kind === 'RESULTS') requireTeamResults(categories);
   return { ...t, categories };
 }
 function sourceCurrent(row: Header, t: ProtocolTournament): boolean {
@@ -120,7 +120,7 @@ function validateCommand(dto: ProtocolCreateDto | ProtocolVisibilityDto) {
     throw new BadRequestException('INVALID_PROTOCOL_COMMAND');
   if (
     typeof dto.reason !== 'string' ||
-    dto.reason.trim().length < 3 ||
+    (dto.reason.trim().length > 0 && dto.reason.trim().length < 3) ||
     dto.reason.trim().length > 500
   )
     throw new BadRequestException('REASON_REQUIRED');

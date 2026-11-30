@@ -173,7 +173,9 @@ export function PendingControlReview({
             )}
           </label>
           <button
-            disabled={!connected || !checked || reason.trim().length < 3}
+            disabled={
+              !connected || !checked || (reason.trim().length > 0 && reason.trim().length < 3)
+            }
             onClick={() => onArchive(reason, checked)}
           >
             {text('Сохранить разбор в локальном архиве', 'Тексеруді жергілікті мұрағатта сақтау')}

@@ -13,46 +13,81 @@ export function InformationView({ content }: { content: InformationContent }) {
   } catch {
     /* An incomplete draft link has no clickable preview. */
   }
+  const sections = content.description
+    .trim()
+    .split(/\n\s*\n/)
+    .filter(Boolean);
   return (
     <div className="tournament-information">
-      {content.description && (
-        <section>
-          <h2>{text('Информация о турнире', 'Турнир туралы ақпарат')}</h2>
-          <p className="information-text">{content.description}</p>
-        </section>
-      )}
-      {content.weighing && (
-        <section>
-          <h2>{text('Взвешивание', 'Салмақ өлшеу')}</h2>
-          <p className="information-text">{content.weighing}</p>
-        </section>
-      )}
-      {(content.address || content.mapUrl) && (
-        <section>
-          <h2>{text('Место проведения', 'Өтетін орны')}</h2>
-          {content.address && <p className="information-text">{content.address}</p>}
-          {mapUrl && (
-            <a href={mapUrl} target="_blank" rel="noopener noreferrer">
-              {text('Открыть на карте ↗', 'Картадан ашу ↗')}
-            </a>
+      {(content.weighing || content.address || mapUrl) && (
+        <div className="information-facts">
+          {content.weighing && (
+            <section className="information-fact">
+              <h2>{text('Взвешивание', 'Салмақ өлшеу')}</h2>
+              <p className="information-text">{content.weighing}</p>
+            </section>
           )}
-        </section>
+          {(content.address || mapUrl) && (
+            <section className="information-fact">
+              <h2>{text('Место проведения', 'Өтетін орны')}</h2>
+              {content.address && <p className="information-text">{content.address}</p>}
+              {mapUrl && (
+                <a
+                  className="information-link"
+                  href={mapUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {text('Открыть на карте ↗', 'Картадан ашу ↗')}
+                </a>
+              )}
+            </section>
+          )}
+        </div>
       )}
-      {content.imageData && (
-        <section>
-          <h2>{text('Положение о соревновании', 'Жарыс ережесі')}</h2>
-          <a className="information-image-link" href={content.imageData} download="regulation.jpg">
-            {text('Скачать изображение положения', 'Ереже суретін жүктеу')}
-          </a>
-          {/* A local, validated raster data URL needs no remote image service. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            className="information-image"
-            src={content.imageData}
-            alt={text('Положение о соревновании', 'Жарыс ережесі')}
-          />
-        </section>
-      )}
+      <div
+        className={
+          content.imageData && sections.length
+            ? 'information-layout information-layout-poster'
+            : 'information-layout'
+        }
+      >
+        {sections.length > 0 && (
+          <article className="information-program">
+            <h2>{text('Программа и регламент', 'Бағдарлама және регламент')}</h2>
+            {sections.map((section, index) => {
+              const [first, ...body] = section.split('\n');
+              return /^\d+[.)]\s/.test(first!) ? (
+                <section className="information-program-section" key={index}>
+                  <h3>{first}</h3>
+                  {body.length > 0 && <p className="information-text">{body.join('\n')}</p>}
+                </section>
+              ) : (
+                <p className="information-text" key={index}>
+                  {section}
+                </p>
+              );
+            })}
+          </article>
+        )}
+        {content.imageData && (
+          <aside className="information-poster">
+            <h2>{text('Афиша турнира', 'Турнир афишасы')}</h2>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              className="information-image"
+              src={content.imageData}
+              alt={text(
+                'Афиша турнира с положением о соревновании',
+                'Жарыс ережесі бар турнир афишасы',
+              )}
+            />
+            <a className="information-link" href={content.imageData} download="regulation.jpg">
+              {text('Скачать афишу', 'Афишаны жүктеу')}
+            </a>
+          </aside>
+        )}
+      </div>
       {!Object.values(content).some(Boolean) && (
         <p>{text('Информация пока не добавлена.', 'Ақпарат әлі қосылмаған.')}</p>
       )}
