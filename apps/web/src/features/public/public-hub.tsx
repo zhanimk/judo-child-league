@@ -3,6 +3,7 @@ import { PublicInformation } from './public-information';
 import { Brand } from '../../components/layout/brand';
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { PublicParticipants } from './public-participants';
 import { PublicProtocols } from './public-protocols';
@@ -55,6 +56,14 @@ function Frame({ children }: { children: ReactNode }) {
         <Link href="/public" className="public-brand">
           <Brand />
         </Link>
+        <nav
+          className="public-header-nav"
+          aria-label={text('Публичная навигация', 'Көрермен навигациясы')}
+        >
+          <Link href="/public#public-tournament-catalog">
+            {text('Соревнования', 'Жарыстар')} <span aria-hidden="true">↗</span>
+          </Link>
+        </nav>
         <div className="public-header-tools">
           <span className="public-viewer-label">{text('Для зрителей', 'Көрермендерге')}</span>
           <LanguageSwitch />
@@ -107,16 +116,32 @@ export function PublicCatalog() {
   return (
     <Frame>
       <div className="public-hero">
-        <p className="kicker">JUDO · {text('ДЛЯ ЗРИТЕЛЕЙ', 'КӨРЕРМЕНДЕРГЕ')}</p>
-        <h1>{text('Выберите соревнование', 'Жарысты таңдаңыз')}</h1>
-        <p>
-          {text(
-            'Схватки, участники и результаты. Регистрация не нужна.',
-            'Белдесулер, қатысушылар және нәтижелер. Тіркелу қажет емес.',
-          )}
-        </p>
+        <div className="public-hero-copy">
+          <p className="kicker">JUDO CHILD LEAGUE · {text('СОРЕВНОВАНИЯ', 'ЖАРЫСТАР')}</p>
+          <h1>
+            {text('Каждая схватка —', 'Әр белдесу —')}
+            <br />
+            <em>{text('новая история.', 'жаңа тарих.')}</em>
+          </h1>
+          <p className="public-hero-description">
+            {text(
+              'Поддерживайте своих. Следите за схватками, находите спортсменов и узнавайте результаты — без регистрации.',
+              'Өз спортшыларыңызға қолдау көрсетіңіз. Белдесулерді көріңіз, қатысушыларды табыңыз, нәтижелерді біліңіз — тіркелусіз.',
+            )}
+          </p>
+          <a className="public-hero-action" href="#public-tournament-catalog">
+            {text('Найти соревнование', 'Жарысты табу')} <span aria-hidden="true">↓</span>
+          </a>
+        </div>
+        <div className="public-hero-art" aria-hidden="true">
+          <div className="public-tatami-mark">
+            <span>JUDO</span>
+            <Image src="/brand/jcl-logo.jpg" alt="" width={192} height={192} />
+          </div>
+          <span className="public-art-caption">CHILD LEAGUE</span>
+        </div>
       </div>
-      <div className="public-catalog-search">
+      <div className="public-catalog-search" id="public-tournament-catalog">
         <label>
           {text('Найти соревнование', 'Жарысты табу')}
           <input

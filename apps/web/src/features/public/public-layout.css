@@ -1,17 +1,19 @@
 /* Spectator pages share a readable shell; scoreboard colours keep their own rules. */
 .platform.public-site {
   min-height: 100dvh;
-  background: #f2f5fa;
+  background: #f6f5f1;
   color: #17263e;
 }
 .public-site .public-header {
-  border-top: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  border-top: 4px solid #c9a557;
   padding: 18px max(24px, calc((100% - 1200px) / 2));
   gap: 16px;
 }
 .public-site .public-header .jcl-brand-logo {
-  width: 48px;
-  height: 48px;
+  width: 64px;
+  height: 64px;
 }
 .public-site .public-viewer-label {
   font-size: 13px;
@@ -23,28 +25,141 @@
   padding: 32px 24px 64px;
 }
 .public-site .public-main > .public-hero:not(.compact) {
-  padding: 36px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(240px, 0.8fr);
+  align-items: center;
+  gap: 32px;
+  padding: 44px;
   margin: 0 0 28px;
   border-radius: 20px;
-  background: #142b4c;
-  color: #fff;
+  border: 1px solid #e3ddce;
+  background: #eee9dc;
+  color: #142b4c;
 }
 .public-site .public-hero:not(.compact) .kicker {
-  color: #e6c47d;
+  color: #80642a;
   letter-spacing: 1.6px;
   font-size: 12px;
 }
 .public-site .public-hero:not(.compact) h1 {
-  color: #fff;
-  font-size: clamp(28px, 4vw, 44px);
-  line-height: 1.2;
-  margin: 12px 0 16px;
+  color: #142b4c;
+  font-size: clamp(30px, 4.3vw, 52px);
+  line-height: 1.15;
+  letter-spacing: -1.4px;
+  margin: 18px 0 22px;
 }
-.public-site .public-hero:not(.compact) > p:last-child {
-  color: #d5e1f0;
+.public-site .public-hero-description {
+  color: #49586c;
   font-size: 16px;
   margin: 0;
   max-width: 640px;
+}
+.public-site .public-hero h1 em {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 500;
+  color: #8c6524;
+}
+.public-site .public-header .jcl-brand-name {
+  font-size: 20px;
+  line-height: 1.2;
+  color: #172b49;
+}
+.public-site .public-header .jcl-brand-name > span {
+  margin-top: 5px;
+  font-size: 11px;
+  letter-spacing: 4px;
+  color: #8c6524;
+}
+.public-site .public-header-tools {
+  justify-self: end;
+}
+.public-site .public-viewer-label {
+  display: none;
+}
+.public-site .public-header-nav a {
+  display: inline-flex;
+  gap: 24px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 2px solid #c9a557;
+  color: #172b49;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.public-site .public-header-nav a:hover {
+  color: #8c6524;
+}
+.public-site .public-hero-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 28px;
+  padding: 14px 22px;
+  margin-top: 28px;
+  min-height: 50px;
+  border-radius: 8px;
+  background: #173552;
+  color: #fff;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 700;
+}
+.public-site .public-hero-action:hover {
+  background: #274d71;
+}
+.public-site .public-hero-art {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 310px;
+}
+.public-site .public-tatami-mark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  width: 240px;
+  height: 240px;
+  border: 8px double #ddc68b;
+  border-radius: 22px;
+  transform: rotate(-8deg);
+  background: #173552;
+  box-shadow: 16px 18px 0 #dfd7c4;
+}
+.public-site .public-tatami-mark > span {
+  font-size: 18px;
+  letter-spacing: 8px;
+  padding-left: 8px;
+  color: #ead39a;
+  font-weight: 700;
+}
+.public-site .public-tatami-mark img {
+  width: 136px;
+  height: 136px;
+  border: 6px solid #fff;
+  border-radius: 50%;
+  transform: rotate(8deg);
+}
+.public-site .public-art-caption {
+  margin-top: 34px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  color: #71644c;
+}
+.public-site .public-catalog-search {
+  scroll-margin-top: 24px;
+}
+.public-site .public-tournament-card > span:last-child b {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #f1e8d3;
 }
 .public-site .public-catalog-search {
   display: flex;
@@ -84,6 +199,7 @@
   flex-direction: column;
   min-width: 0;
   border: 1px solid #d3ddea;
+  border-top: 3px solid #c9a557;
   border-radius: 16px;
   padding: 28px;
   background: #fff;
@@ -136,6 +252,7 @@
   padding: 28px;
   margin: 20px 0 24px;
   border: 1px solid #d5dfec;
+  border-top: 3px solid #c9a557;
   border-radius: 16px;
   background: #fff;
 }
@@ -275,10 +392,27 @@
 @media (max-width: 600px) {
   .public-site .public-header {
     padding: 14px 16px;
-    flex-wrap: nowrap;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
   }
   .public-site .public-header-tools {
     width: auto;
+  }
+  .public-site .public-header-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .public-site .public-header-nav a {
+    justify-content: space-between;
+    width: 100%;
+    padding: 8px 0;
+  }
+  .public-site .public-header .jcl-brand-logo {
+    width: 48px;
+    height: 48px;
+  }
+  .public-site .public-header .jcl-brand-name {
+    font-size: 17px;
   }
   .public-site .public-viewer-label {
     display: none;
@@ -287,8 +421,12 @@
     padding: 20px 16px 40px;
   }
   .public-site .public-main > .public-hero:not(.compact) {
+    grid-template-columns: minmax(0, 1fr);
     padding: 24px 20px;
     border-radius: 14px;
+  }
+  .public-site .public-hero-art {
+    display: none;
   }
   .public-site .public-hero.compact,
   .public-site .public-tournament-card {
@@ -312,5 +450,20 @@
   .public-site .public-footer {
     padding: 20px 16px;
     flex-direction: column;
+  }
+}
+@media (min-width: 601px) and (max-width: 900px) {
+  .public-site .public-main > .public-hero:not(.compact) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .public-site .public-hero-art {
+    display: none;
+  }
+  .public-site .public-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .public-site .public-header-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 }
