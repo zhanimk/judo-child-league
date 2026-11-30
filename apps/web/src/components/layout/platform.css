@@ -101,6 +101,7 @@
   margin-right: 7px;
 }
 .platform-main {
+  container-type: inline-size;
   margin-left: 238px;
   min-width: 0;
   flex: 1;
@@ -1054,4 +1055,53 @@
 .interface-help p {
   max-width: 78ch;
   margin: 8px 0;
+}
+
+/* Header layout owns its height; controls never wrap outside a fixed strip. */
+.platform-top.admin-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  height: auto;
+  min-height: 80px;
+  padding: 16px 28px;
+}
+.admin-header .platform-heading {
+  flex-wrap: nowrap;
+  gap: 14px;
+}
+.admin-header .admin-header-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 180px) auto auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.admin-header .admin-header-tools > :is(select, button) {
+  height: 46px;
+  min-height: 46px;
+  margin: 0;
+  white-space: nowrap;
+}
+.admin-header .admin-header-tools .theme-switch {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+.platform-top.admin-header .menu-toggle {
+  width: 46px;
+  height: 46px;
+}
+@container (max-width: 640px) {
+  .platform-top.admin-header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px 16px;
+  }
+  .admin-header .admin-header-tools {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 8px;
+  }
 }

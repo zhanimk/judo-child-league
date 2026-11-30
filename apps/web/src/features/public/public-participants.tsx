@@ -1,4 +1,5 @@
 'use client';
+import './public-participants.css';
 import { CountryFlag } from '../../shared/ui/country-flag';
 import { useState } from 'react';
 import Link from 'next/link';
@@ -22,7 +23,7 @@ export function PublicParticipants({ tournament }: { tournament: PublicTournamen
   const pages = Math.max(1, Math.ceil(filtered.length / 20)),
     currentPage = Math.min(page, pages - 1);
   return (
-    <section className="spectator-section">
+    <section className="spectator-section public-participants">
       <h2>{text('Найти участника', 'Қатысушыны табу')}</h2>
       <div className="public-filters">
         <label>
@@ -58,16 +59,23 @@ export function PublicParticipants({ tournament }: { tournament: PublicTournamen
       <p role="status">
         {text('Найдено участников', 'Табылған қатысушылар')}: <strong>{filtered.length}</strong>
       </p>
-      <ul className="spectator-participants">
+      <ul className="public-participant-list">
         {filtered.slice(currentPage * 20, (currentPage + 1) * 20).map((e) => (
           <li key={e.id}>
-            <h3>
-              <CountryFlag code />
-              {e.lastName} {e.firstName}
-            </h3>
-            <p>{e.club}</p>
-            <span className="spectator-category">{e.category}</span>
-            <Link href={`/public/tournaments/${tournament.id}?view=draw&category=${e.categoryId}`}>
+            <div className="public-participant-identity">
+              <CountryFlag />
+              <div>
+                <h3>
+                  {e.lastName} {e.firstName}
+                </h3>
+                <p>{e.club}</p>
+              </div>
+            </div>
+            <span className="public-participant-category">{e.category}</span>
+            <Link
+              href={`/public/tournaments/${tournament.id}?view=draw&category=${e.categoryId}`}
+              aria-label={`${text('Сетка', 'Тор')}: ${e.lastName} ${e.firstName}, ${e.category}`}
+            >
               {text('Сетка', 'Тор')} <span aria-hidden="true">→</span>
             </Link>
           </li>

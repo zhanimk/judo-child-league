@@ -94,7 +94,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
           </div>
         </aside>
         <div className="platform-main">
-          <header className="platform-top">
+          <header className="platform-top admin-header">
             <div className="platform-heading">
               <button
                 ref={menuToggle}
@@ -130,7 +130,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
               </button>
               <span className="platform-role">{text('Администратор', 'Әкімші')}</span>
             </div>
-            <div>
+            <div className="admin-header-tools">
               <ThemeSwitch />
               <LanguageSwitch />
 

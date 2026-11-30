@@ -178,12 +178,6 @@ html[data-theme='dark'] .platform .tournament-identity :is(h1, h2, h3) {
   }
 }
 
-.platform-top {
-  height: auto;
-  min-height: 75px;
-  padding-block: 12px;
-}
-.platform-top > div,
 .login-brand-row {
   flex-wrap: wrap;
 }
