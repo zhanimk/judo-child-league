@@ -306,7 +306,7 @@ export function TournamentWorkspace({ id }: { id: string }) {
       )}
       {tab === 'overview' && (
         <>
-          <div className="metric-grid">
+          <div className={`metric-grid ${styles.overviewMetrics}`}>
             <div>
               <span>{text('Категории', 'Санаттар')}</span>
               <strong>{t.categories.length}</strong>
@@ -314,6 +314,10 @@ export function TournamentWorkspace({ id }: { id: string }) {
             <div>
               <span>{text('Участники', 'Қатысушылар')}</span>
               <strong>{entries.length}</strong>
+            </div>
+            <div>
+              <span>{text('Клубы', 'Клубтар')}</span>
+              <strong>{t.clubs.length}</strong>
             </div>
             <div>
               <span>{text('Татами', 'Татами')}</span>
