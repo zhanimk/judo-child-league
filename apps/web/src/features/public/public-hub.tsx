@@ -21,6 +21,7 @@ import { CompetitionDraw } from '../draws/competition-draw';
 
 import '../../components/layout/platform.css';
 import './public.css';
+import './public-layout.css';
 type Summary = {
   id: string;
   name: string;
@@ -55,9 +56,7 @@ function Frame({ children }: { children: ReactNode }) {
           <Brand />
         </Link>
         <div className="public-header-tools">
-          <Link href="/login" className="public-admin-login">
-            {text('Вход администратора', 'Әкімшіге кіру')}
-          </Link>
+          <span className="public-viewer-label">{text('Для зрителей', 'Көрермендерге')}</span>
           <LanguageSwitch />
         </div>
       </header>
@@ -66,13 +65,16 @@ function Frame({ children }: { children: ReactNode }) {
       </main>
       <footer className="public-footer">
         <span>Judo Child League</span>
-        <Link href="/login">{text('Вход администратора', 'Әкімшіге кіру')}</Link>
+        <span>
+          {text('Соревнования · участники · результаты', 'Жарыстар · қатысушылар · нәтижелер')}
+        </span>
       </footer>
     </div>
   );
 }
 export function PublicCatalog() {
-  const { text } = useLanguage();
+  const { text, locale } = useLanguage();
+  const [search, setSearch] = useState('');
   const [rows, setRows] = useState<Summary[] | null>(null),
     [error, setError] = useState(false),
     [retry, setRetry] = useState(0);
@@ -90,6 +92,18 @@ export function PublicCatalog() {
     void poller.refresh();
     return () => poller.stop();
   }, [retry]);
+  const shown = rows?.filter((row) =>
+    `${row.name} ${row.city} ${row.venue}`
+      .toLocaleLowerCase()
+      .includes(search.trim().toLocaleLowerCase()),
+  );
+  const date = (value: string) =>
+    new Intl.DateTimeFormat(locale === 'kk' ? 'kk-KZ' : 'ru-RU', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(`${value}T12:00:00Z`));
   return (
     <Frame>
       <div className="public-hero">
@@ -101,6 +115,25 @@ export function PublicCatalog() {
             'Белдесулер, қатысушылар және нәтижелер. Тіркелу қажет емес.',
           )}
         </p>
+      </div>
+      <div className="public-catalog-search">
+        <label>
+          {text('Найти соревнование', 'Жарысты табу')}
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={text(
+              'Название турнира, город или место проведения',
+              'Турнир атауы, қала немесе өтетін орын',
+            )}
+          />
+        </label>
+        {shown && (
+          <span role="status">
+            {text('Найдено', 'Табылды')}: {shown.length}
+          </span>
+        )}
       </div>
       {error ? (
         <p className="error-box" role="alert">
@@ -115,22 +148,43 @@ export function PublicCatalog() {
         </section>
       ) : (
         <div className="public-tournaments">
-          {rows.map((t) => (
+          {shown?.map((t) => (
             <Link
               className="panel public-tournament-card"
               href={`/public/tournaments/${t.id}`}
               key={t.id}
             >
-              <span className="draft">{t.startDate}</span>
+              <div className="public-card-meta">
+                <span>{date(t.startDate)}</span>
+                <span>
+                  {t.tatamiCount} {text('татами', 'татами')}
+                </span>
+              </div>
               <h2>{t.name}</h2>
               <p>
-                {t.city} · {t.venue}
+                <strong>{t.city}</strong>
+                <br />
+                {t.venue}
               </p>
               <span>
                 {text('Открыть соревнование', 'Жарысты ашу')} <b aria-hidden="true">→</b>
               </span>
             </Link>
           ))}
+          {!shown?.length && (
+            <div className="spectator-empty">
+              <h2>{text('Соревнование не найдено', 'Жарыс табылмады')}</h2>
+              <p>
+                {text(
+                  'Попробуйте другое название или город.',
+                  'Басқа атауды немесе қаланы енгізіңіз.',
+                )}
+              </p>
+              <button onClick={() => setSearch('')}>
+                {text('Сбросить поиск', 'Іздеуді тазалау')}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </Frame>

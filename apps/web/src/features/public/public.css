@@ -192,15 +192,6 @@
   font-size: 10px;
   letter-spacing: 1.8px;
 }
-.public-site .public-admin-login {
-  min-height: 44px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  font-size: 13px;
-  background: #fff;
-  color: #334d6e;
-  border-color: #d6dfe9;
-}
 .public-site .information-panel {
   border-radius: 12px;
   padding: 28px;
@@ -926,18 +917,6 @@
   }
 }
 
-.public-admin-login {
-  display: inline-flex;
-  align-items: center;
-  min-height: 48px;
-  padding: 10px 16px;
-  border: 1px solid #cbd8ec;
-  border-radius: 12px;
-  color: #17469d;
-  font-weight: 600;
-  text-decoration: none;
-  background: #f4f7fd;
-}
 @media (max-width: 640px) {
   .public-header {
     flex-wrap: wrap;
@@ -946,8 +925,5 @@
     width: 100%;
     justify-content: space-between;
     gap: 10px;
-  }
-  .public-admin-login {
-    font-size: 14px;
   }
 }
