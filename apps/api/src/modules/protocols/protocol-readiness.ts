@@ -17,6 +17,7 @@ export function teamReadiness(category: ProtocolCategory): TeamReadinessReason |
   if (record.contests.some(hasOfflineOwnership)) return 'OFFLINE_OWNED';
   try {
     const draw = record.snapshot as unknown as Draw;
+    if (draw.reviewMatchIds?.length) return 'RESULTS_UNRESOLVED';
     if (
       !Array.isArray(draw.matches) ||
       (!draw.matches.length && draw.singleEntryAward !== 'CONFIRMED') ||

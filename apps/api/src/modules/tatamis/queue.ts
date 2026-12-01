@@ -68,17 +68,26 @@ export async function readyQueue(db: Prisma.TransactionClient, tatamiId: string)
       );
     }
     const match = resolved.get(row.drawId)!.get(row.key);
+    const snapshot = drawById.get(row.drawId)!.snapshot as unknown as Draw;
+    if (
+      snapshot.replayWaitFor?.[row.key]?.some((key) =>
+        drawById.get(row.drawId)!.contests.some((c) => c.key === key && c.status === 'ACTIVE'),
+      )
+    )
+      return false;
     return !!(
       match?.ready &&
       match.whiteEntryId === row.whiteEntryId &&
       match.blueEntryId === row.blueEntryId
     );
   });
-  return eligible.sort((a, b) =>
-    compareScheduledBouts(
-      { ...a, ...a.draw.category, categoryId: a.draw.categoryId },
-      { ...b, ...b.draw.category, categoryId: b.draw.categoryId },
-    ),
+  return eligible.sort(
+    (a, b) =>
+      Number(!!b.replayPriority) - Number(!!a.replayPriority) ||
+      compareScheduledBouts(
+        { ...a, ...a.draw.category, categoryId: a.draw.categoryId },
+        { ...b, ...b.draw.category, categoryId: b.draw.categoryId },
+      ),
   );
 }
 export async function unfinishedRound(db: Prisma.TransactionClient, tatamiId: string) {
@@ -139,7 +148,8 @@ export async function tatamiQueue(db: Prisma.TransactionClient, tatamiId: string
     round: r.round,
     status: r.status,
     queueOrder: r.queueOrder,
-    blockedByRound: round !== null && r.round > round,
+    blockedByRound: !r.replayPriority && round !== null && r.round > round,
+    replayPriority: r.replayPriority,
     category: r.draw.category.name,
     durationSeconds: r.draw.category.durationSeconds,
     white: r.draw.category.entries.find((e) => e.id === r.whiteEntryId) ?? null,

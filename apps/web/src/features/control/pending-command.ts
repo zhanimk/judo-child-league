@@ -3,7 +3,15 @@ import { isRevision, isUuid } from '../auth/control-model.ts';
 import { ApiError } from '../tournaments/api.ts';
 
 export type AdminAction =
-  'MOVE' | 'RESET' | 'REOPEN' | 'REMOVE' | 'RELEASE_OFFLINE' | 'EDIT_TIME' | 'MANUAL_RESULT';
+  | 'MOVE'
+  | 'RESET'
+  | 'REOPEN'
+  | 'REMOVE'
+  | 'RELEASE_OFFLINE'
+  | 'EDIT_TIME'
+  | 'MANUAL_RESULT'
+  | 'CHANGE_WINNER'
+  | 'REPLAY';
 type CommandBase = {
   id: string;
   expectedRevision: number;
@@ -12,10 +20,15 @@ type CommandBase = {
 };
 export type AdminCommandPayload = CommandBase &
   (
-    | { type: 'MOVE'; tatamiId: string }
+    | { type: 'MOVE' | 'REPLAY'; tatamiId: string }
     | { type: 'EDIT_TIME'; phase: 'REGULAR' | 'GOLDEN'; elapsedMs: number }
-    | { type: 'MANUAL_RESULT'; winner: 'WHITE' | 'BLUE' }
-    | { type: Exclude<AdminAction, 'MOVE' | 'EDIT_TIME' | 'MANUAL_RESULT'> }
+    | { type: 'MANUAL_RESULT' | 'CHANGE_WINNER'; winner: 'WHITE' | 'BLUE' }
+    | {
+        type: Exclude<
+          AdminAction,
+          'MOVE' | 'REPLAY' | 'EDIT_TIME' | 'MANUAL_RESULT' | 'CHANGE_WINNER'
+        >;
+      }
   );
 export type PendingAdminCommand = {
   tournamentId: string;
@@ -36,6 +49,9 @@ export type AdminReceipt = {
   revision?: number;
   state?: MatchState;
   controlGeneration?: number;
+  type?: string;
+  reviewRequired?: string[];
+  waitingForCurrent?: boolean;
 };
 type CommandStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export const adminPendingKey = (tournamentId: string) =>
@@ -48,8 +64,8 @@ export function restoreAdminPending(raw: string, tournamentId: string): PendingA
   const p = JSON.parse(raw) as PendingAdminCommand;
   const body = p?.payload;
   const fields = ['id', 'expectedRevision', 'impactToken', 'reason', 'type'];
-  if (body?.type === 'MANUAL_RESULT') fields.push('winner');
-  if (body?.type === 'MOVE') fields.push('tatamiId');
+  if (['MANUAL_RESULT', 'CHANGE_WINNER'].includes(body?.type)) fields.push('winner');
+  if (['MOVE', 'REPLAY'].includes(body?.type)) fields.push('tatamiId');
   if (body?.type === 'EDIT_TIME') fields.push('phase', 'elapsedMs');
   if (
     !isUuid(tournamentId) ||
@@ -69,10 +85,13 @@ export function restoreAdminPending(raw: string, tournamentId: string): PendingA
       'RELEASE_OFFLINE',
       'EDIT_TIME',
       'MANUAL_RESULT',
+      'CHANGE_WINNER',
+      'REPLAY',
     ].includes(body?.type) ||
     Object.keys(body).some((field) => !fields.includes(field)) ||
-    (body.type === 'MANUAL_RESULT' && !['WHITE', 'BLUE'].includes(body.winner)) ||
-    (body.type === 'MOVE' && !isUuid(body.tatamiId)) ||
+    ((body.type === 'MANUAL_RESULT' || body.type === 'CHANGE_WINNER') &&
+      !['WHITE', 'BLUE'].includes(body.winner)) ||
+    ((body.type === 'MOVE' || body.type === 'REPLAY') && !isUuid(body.tatamiId)) ||
     (body.type === 'EDIT_TIME' &&
       (!['REGULAR', 'GOLDEN'].includes(body.phase) ||
         !Number.isSafeInteger(body.elapsedMs) ||
@@ -120,6 +139,13 @@ export function validateAdminReceipt(pending: PendingAdminCommand, value: unknow
   const receipt = value as AdminReceipt;
   if (
     receipt?.ok !== true ||
+    (['CHANGE_WINNER', 'REPLAY'].includes(pending.payload.type) &&
+      (receipt.contestId !== pending.contestId ||
+        receipt.type !== pending.payload.type ||
+        !isRevision(receipt.revision) ||
+        receipt.revision! <= pending.payload.expectedRevision ||
+        !Array.isArray(receipt.reviewRequired) ||
+        receipt.reviewRequired.some((key) => typeof key !== 'string'))) ||
     (pending.payload.type === 'EDIT_TIME' &&
       (receipt.contestId !== pending.contestId ||
         !isRevision(receipt.revision) ||

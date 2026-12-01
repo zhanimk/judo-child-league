@@ -1,4 +1,6 @@
 'use client';
+import { ScoreSummary } from '../live/results-table';
+import { resultReasonLabel } from '../live/labels';
 import Link from 'next/link';
 import { liveClockProjection } from '../live/clock-projection';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -23,7 +25,23 @@ type Row = {
   category: string;
   status: string;
   revision: number;
+  winnerEntryId?: string | null;
+  winner?: Person | null;
   offlineActive?: boolean;
+  reviewRequired?: boolean;
+  replayPriority?: boolean;
+  attempts?: {
+    id: string;
+    createdAt: string;
+    endedAt?: string | null;
+    confirmedAt?: string | null;
+    state?: MatchState | null;
+    winnerEntryId: string | null;
+    winner?: Person | null;
+    resultReason: string | null;
+    whiteEntryId: string | null;
+    blueEntryId: string | null;
+  }[];
   tatamiId: string | null;
   white?: Person;
   blue?: Person;
@@ -62,6 +80,15 @@ type Dashboard = {
 };
 type Action = AdminAction;
 type Impact = {
+  resultImpactToken: string;
+  resultDependent: { id: string; key: string; status: string }[];
+  resultPair: {
+    ready: boolean;
+    white: Person | null;
+    blue: Person | null;
+    whiteEntryId?: string;
+    blueEntryId?: string;
+  } | null;
   revision: number;
   impactToken: string;
   blocked: boolean;
@@ -157,9 +184,34 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
       REMOVE: text('Снять с очереди', 'Кезектен алу'),
       MANUAL_RESULT: text('Внести победителя вручную', 'Жеңімпазды қолмен енгізу'),
       EDIT_TIME: text('Исправить время', 'Уақытты түзету'),
+      CHANGE_WINNER: text('Изменить победителя', 'Жеңімпазды өзгерту'),
+      REPLAY: text('Назначить пересхватку', 'Қайта белдесу тағайындау'),
     })[a];
   function message(e: unknown) {
     const code = (e as Error).message;
+    const correctionErrors: Record<string, string> = {
+      PREVIOUS_REVIEW_REQUIRED: text(
+        'Сначала исправьте предыдущую встречу этой ветви сетки.',
+        'Алдымен осы тармақтың алдыңғы белдесуін түзетіңіз.',
+      ),
+      RESULT_UNCHANGED: text(
+        'Этот спортсмен уже указан победителем.',
+        'Бұл спортшы жеңімпаз болып көрсетілген.',
+      ),
+      WITHDRAWAL_REVIEW_REQUIRED: text(
+        'В категории есть снятия. Для их последствий требуется отдельная сверка; история не изменена.',
+        'Санатта жарыстан шығарылған қатысушылар бар. Салдарын бөлек тексеру қажет; тарих өзгерген жоқ.',
+      ),
+      DEPENDENCY_STATE_REQUIRES_REVIEW: text(
+        'В зависимой встрече сохранено спортивное состояние. Сначала завершите или разберите её.',
+        'Тәуелді белдесуде спорттық күй сақталған. Алдымен оны аяқтаңыз немесе тексеріңіз.',
+      ),
+      TOURNAMENT_READ_ONLY: text(
+        'Турнир в архиве. Сначала верните его из архива.',
+        'Турнир мұрағатта. Алдымен оны мұрағаттан қайтарыңыз.',
+      ),
+    };
+    if (correctionErrors[code]) return correctionErrors[code];
     const messages: Record<string, string> = {
       OFFLINE_OWNED: text(
         'Схваткой управляет автономное табло. Сначала синхронизируйте его или явно отзовите управление.',
@@ -256,7 +308,26 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
     try {
       const impact = await request<Impact>(`/tournaments/${tournamentId}/control/${row.id}/impact`);
       if (currentTournament.current !== tournamentId || preparing.current !== attempt) return;
-      setReview({ row, type, impact });
+      if (
+        ['CHANGE_WINNER', 'REPLAY'].includes(type) &&
+        !/^[a-f0-9]{64}$/i.test(impact.resultImpactToken ?? '')
+      ) {
+        setError(
+          text(
+            'Сервер ещё обновляется. Повторите действие немного позже.',
+            'Сервер әлі жаңартылуда. Әрекетті сәл кейінірек қайталаңыз.',
+          ),
+        );
+        return;
+      }
+      setReview({
+        row,
+        type,
+        impact: ['CHANGE_WINNER', 'REPLAY'].includes(type)
+          ? { ...impact, dependent: impact.resultDependent }
+          : impact,
+      });
+      if (type === 'REPLAY') setTarget(row.tatamiId ?? data?.tatamis[0]?.id ?? '');
       if (type === 'EDIT_TIME' && impact.clockState)
         setTimeValue(clockEditValue(impact.clockState));
     } catch (e) {
@@ -278,14 +349,17 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
       const base = {
         id: crypto.randomUUID(),
         expectedRevision: review.impact.revision,
-        impactToken: review.impact.impactToken,
+        impactToken: ['CHANGE_WINNER', 'REPLAY'].includes(review.type)
+          ? review.impact.resultImpactToken
+          : review.impact.impactToken,
         reason: reason.trim(),
       };
       let payload: AdminCommandPayload;
-      if (review.type === 'MOVE') payload = { ...base, type: 'MOVE', tatamiId: target };
-      else if (review.type === 'MANUAL_RESULT') {
+      if (review.type === 'MOVE' || review.type === 'REPLAY')
+        payload = { ...base, type: review.type, tatamiId: target };
+      else if (review.type === 'MANUAL_RESULT' || review.type === 'CHANGE_WINNER') {
         if (!winner) return;
-        payload = { ...base, type: 'MANUAL_RESULT', winner };
+        payload = { ...base, type: review.type, winner };
       } else if (review.type === 'EDIT_TIME') {
         if (!review.impact.clockState) return;
         payload = {
@@ -304,13 +378,33 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
           white: name(review.row.white),
           blue: name(review.row.blue),
           dependent: review.impact.dependent,
-          ...(review.type === 'MOVE'
+          ...(review.type === 'MOVE' || review.type === 'REPLAY'
             ? { targetNumber: data?.tatamis.find((m) => m.id === target)?.number }
             : {}),
         },
       });
       if (currentTournament.current !== tournamentId) return;
-      if (result?.kind === 'success') setNotice(text('Изменение сохранено.', 'Өзгеріс сақталды.'));
+      if (result?.kind === 'success') {
+        if (review.type === 'REPLAY') {
+          const number = data?.tatamis.find((mat) => mat.id === target)?.number;
+          setNotice(
+            text(
+              `Пересхватка поставлена следующей на татами ${number}. Текущая схватка сначала завершается.`,
+              `Қайта белдесу ${number}-татамиге келесі болып қойылды. Алдымен ағымдағы белдесу аяқталады.`,
+            ),
+          );
+          setFilter('OPEN');
+          setMatFilter(target);
+          setSearch('');
+        } else if (review.type === 'CHANGE_WINNER') {
+          setNotice(
+            text(
+              'Победитель изменён. Если следующая сыгранная пара изменилась, откройте фильтр «Требует сверки».',
+              'Жеңімпаз өзгертілді. Келесі өткен жұп өзгерсе, «Тексеру қажет» сүзгісін ашыңыз.',
+            ),
+          );
+        } else setNotice(text('Изменение сохранено.', 'Өзгеріс сақталды.'));
+      }
       setReview(null);
       await refresh();
     } catch (e) {
@@ -395,7 +489,11 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
   const rows = data.contests.filter(
     (c) =>
       (filter === 'ALL' ||
-        (filter === 'FINISHED' ? c.status === 'CONFIRMED' : c.status !== 'CONFIRMED')) &&
+        (filter === 'REVIEW'
+          ? c.reviewRequired
+          : filter === 'FINISHED'
+            ? c.status === 'CONFIRMED'
+            : c.status !== 'CONFIRMED' || c.reviewRequired)) &&
       (matFilter === 'ALL' ||
         (matFilter === 'NONE'
           ? !(c.tatamiId ?? c.plannedTatamiId)
@@ -655,7 +753,48 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
             {review.row.category} · {review.row.key} · {name(review.row.white)} /{' '}
             {name(review.row.blue)}
           </p>
-          {review.type === 'REOPEN' ? (
+          {['CHANGE_WINNER', 'REPLAY'].includes(review.type) ? (
+            <div className="result-correction-preview">
+              <p>
+                {review.type === 'REPLAY'
+                  ? text(
+                      'Эта пара вернётся следующей на выбранное табло с нулевыми оценками и полным временем. Текущие встречи заканчиваются своим порядком. Отдых проверяется при запуске.',
+                      'Бұл жұп таңдалған таблоға нөлдік бағамен және толық уақытпен келесі болып оралады. Ағымдағы белдесулер аяқталады. Демалыс бастау кезінде тексеріледі.',
+                    )
+                  : text(
+                      'Победитель изменится без новой схватки. Прежний результат останется в истории. Сетки, результаты и новые документы используют исправление.',
+                      'Жеңімпаз жаңа белдесусіз өзгереді. Алдыңғы нәтиже тарихта қалады. Торлар, нәтижелер және жаңа құжаттар түзетуді пайдаланады.',
+                    )}
+              </p>
+              <p>
+                <strong>{text('Пара по текущей сетке', 'Ағымдағы тордағы жұп')}:</strong>{' '}
+                {name(review.impact.resultPair?.white)} / {name(review.impact.resultPair?.blue)}
+              </p>
+              {!review.impact.resultPair?.ready && (
+                <p className="error-box">
+                  {text(
+                    'Сначала разберите предыдущее изменение этой ветви сетки.',
+                    'Алдымен тордың осы тармағындағы алдыңғы өзгерісті тексеріңіз.',
+                  )}
+                </p>
+              )}
+              <p>
+                {text('Прежний победитель', 'Алдыңғы жеңімпаз')}:{' '}
+                <strong>{name(review.row.winner)}</strong>
+              </p>
+              <p>
+                {text('Затронутые встречи', 'Әсер ететін белдесулер')}:{' '}
+                {review.impact.dependent.map((c) => `${c.key} (${status(c.status)})`).join(', ') ||
+                  '—'}
+              </p>
+              <p>
+                {text(
+                  'Идущие схватки не прерываются. Сыгранные встречи с изменившейся парой помечаются «Требует сверки»; их история сохраняется.',
+                  'Өтіп жатқан белдесулер тоқтатылмайды. Жұбы өзгерген өткен белдесулер «Тексеру қажет» деп белгіленеді; тарих сақталады.',
+                )}
+              </p>
+            </div>
+          ) : review.type === 'REOPEN' ? (
             <>
               <p>
                 {text(
@@ -710,7 +849,7 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
                       )}
             </p>
           )}
-          {review.type === 'MANUAL_RESULT' && (
+          {(review.type === 'MANUAL_RESULT' || review.type === 'CHANGE_WINNER') && (
             <fieldset disabled={commandsBlocked} className="manual-winner-options">
               <legend>{text('Выберите победителя', 'Жеңімпазды таңдаңыз')}</legend>
               {(['WHITE', 'BLUE'] as const).map((side) => (
@@ -719,6 +858,14 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
                     type="radio"
                     name="manual-winner"
                     checked={winner === side}
+                    disabled={
+                      review.type === 'CHANGE_WINNER' &&
+                      !review.row.reviewRequired &&
+                      review.row.winnerEntryId ===
+                        (side === 'WHITE'
+                          ? review.impact.resultPair?.whiteEntryId
+                          : review.impact.resultPair?.blueEntryId)
+                    }
                     onChange={() => setWinner(side)}
                   />
                   <span>
@@ -726,7 +873,17 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
                       ? text('Белое кимоно', 'Ақ кимоно')
                       : text('Синее кимоно', 'Көк кимоно')}
                   </span>
-                  <strong>{name(side === 'WHITE' ? review.row.white : review.row.blue)}</strong>
+                  <strong>
+                    {name(
+                      review.type === 'CHANGE_WINNER'
+                        ? side === 'WHITE'
+                          ? review.impact.resultPair?.white
+                          : review.impact.resultPair?.blue
+                        : side === 'WHITE'
+                          ? review.row.white
+                          : review.row.blue,
+                    )}
+                  </strong>
                 </label>
               ))}
               <p>
@@ -737,7 +894,7 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
               </p>
             </fieldset>
           )}
-          {review.type === 'MOVE' && (
+          {(review.type === 'MOVE' || review.type === 'REPLAY') && (
             <fieldset className="control-destinations" disabled={commandsBlocked}>
               <legend>{text('Куда перенести схватку', 'Белдесуді қайда ауыстыру керек')}</legend>
               <p>
@@ -757,7 +914,10 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
                         name="move-tatami"
                         value={mat.id}
                         checked={target === mat.id}
-                        disabled={current || (review.row.status === 'ACTIVE' && occupied)}
+                        disabled={
+                          review.type === 'MOVE' &&
+                          (current || (review.row.status === 'ACTIVE' && occupied))
+                        }
                         onChange={() => setTarget(mat.id)}
                       />
                       <strong>Татами {mat.number}</strong>
@@ -835,7 +995,10 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
                 commandsBlocked ||
                 (reason.trim().length > 0 && reason.trim().length < 3) ||
                 (review.type === 'REOPEN' && review.impact.blocked) ||
-                (review.type === 'MANUAL_RESULT' && !winner) ||
+                ((review.type === 'MANUAL_RESULT' || review.type === 'CHANGE_WINNER') && !winner) ||
+                (review.type === 'REPLAY' && !target) ||
+                (['CHANGE_WINNER', 'REPLAY'].includes(review.type) &&
+                  !review.impact.resultPair?.ready) ||
                 !!moveBlocked ||
                 timeBlocked
               }
@@ -908,6 +1071,7 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
               onChange={(e) => setFilter(e.target.value)}
             >
               <option value="OPEN">{text('Предстоящие и активные', 'Алдағы және белсенді')}</option>
+              <option value="REVIEW">{text('Требует сверки', 'Тексеру қажет')}</option>
               <option value="FINISHED">{text('Завершённые', 'Аяқталған')}</option>
               <option value="ALL">{text('Все', 'Барлығы')}</option>
             </select>
@@ -956,7 +1120,43 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
                     <br />
                     {name(c.blue)}
                   </td>
-                  <td>{status(c.status)}</td>
+                  <td>
+                    {!c.reviewRequired && status(c.status)}
+                    {c.reviewRequired && (
+                      <strong className="result-review-badge">
+                        {text('Требует сверки', 'Тексеру қажет')}
+                      </strong>
+                    )}
+                    {c.replayPriority && (
+                      <strong className="result-review-badge">
+                        {text('Пересхватка — следующая', 'Қайта белдесу — келесі')}
+                      </strong>
+                    )}
+                    {!!c.attempts?.length && (
+                      <details>
+                        <summary>
+                          {text('История попыток', 'Әрекеттер тарихы')} ({c.attempts.length})
+                        </summary>
+                        {c.attempts.map((attempt) => (
+                          <div className="result-attempt" key={attempt.id}>
+                            {new Date(
+                              attempt.endedAt ?? attempt.confirmedAt ?? attempt.createdAt,
+                            ).toLocaleString(locale === 'kk' ? 'kk-KZ' : 'ru-RU')}{' '}
+                            · {text('Победитель', 'Жеңімпаз')}: {name(attempt.winner)} ·{' '}
+                            {resultReasonLabel(attempt.resultReason, locale)}
+                            <div>
+                              {text('Белый', 'Ақ')}
+                              <ScoreSummary state={attempt.state} side="WHITE" />
+                            </div>
+                            <div>
+                              {text('Синий', 'Көк')}
+                              <ScoreSummary state={attempt.state} side="BLUE" />
+                            </div>
+                          </div>
+                        ))}
+                      </details>
+                    )}
+                  </td>
                   <td>
                     <div className="control-row-actions">
                       {(c.offlineActive
@@ -972,7 +1172,9 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
                               ...(c.status === 'READY' && c.tatamiId ? ['REMOVE'] : []),
                             ] as Action[])
                           : c.status === 'CONFIRMED'
-                            ? (['REOPEN'] as Action[])
+                            ? c.white && c.blue
+                              ? (['CHANGE_WINNER', 'REPLAY'] as Action[])
+                              : []
                             : []
                       ).map((a) => (
                         <button key={a} disabled={commandsBlocked} onClick={() => prepare(c, a)}>

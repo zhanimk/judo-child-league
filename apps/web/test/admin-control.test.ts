@@ -336,3 +336,45 @@ test('an unconfirmed regular TIME result can restore remaining time without remo
     /PAUSE_REQUIRED|RESULT_LOCKED/,
   );
 });
+
+test('winner changes and replays retain exact pending packets and require a bound receipt', async () => {
+  for (const action of ['CHANGE_WINNER', 'REPLAY'] as const) {
+    const store = storage();
+    const p = pending();
+    p.payload = {
+      id: command,
+      expectedRevision: 14,
+      impactToken: 'c'.repeat(64),
+      reason: '',
+      ...(action === 'REPLAY' ? { type: action, tatamiId: mat } : { type: action, winner: 'BLUE' }),
+    };
+    saveAdminPending(store, p);
+    const restored = readAdminPending(store, tournament)!;
+    assert.deepEqual(restored, p);
+    const wrong = await deliverAdminPending(restored, async () => ({
+      ok: true,
+      contestId: 'wrong',
+      revision: 15,
+      type: action,
+      reviewRequired: [],
+    }));
+    assert.equal(wrong.kind, 'retry');
+    const unknown = await deliverAdminPending(restored, async () => {
+      throw new Error('lost response');
+    });
+    assert.equal(unknown.kind, 'retry');
+    assert.deepEqual(readAdminPending(store, tournament), p);
+    const done = await deliverAdminPending(restored, async (_id, body) => {
+      assert.deepEqual(body, p.payload);
+      return {
+        ok: true,
+        contestId: contest,
+        revision: 15,
+        type: action,
+        reviewRequired: ['r2-m1'],
+        waitingForCurrent: true,
+      };
+    });
+    assert.equal(done.kind, 'success');
+  }
+});

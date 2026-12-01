@@ -1,4 +1,4 @@
-import { drawFormat } from '@judo/engine/draw';
+import { drawFormat, type Draw } from '@judo/engine/draw';
 import {
   categoryResults,
   slotName,
@@ -160,7 +160,23 @@ export function renderProtocol(
         }
       continue;
     }
-    for (const c of t.categories) {
+    for (const original of t.categories) {
+      const reviews =
+        (original.draw?.snapshot as unknown as Draw | undefined)?.reviewMatchIds ?? [];
+      const c =
+        reviews.length && original.draw
+          ? {
+              ...original,
+              draw: {
+                ...original.draw,
+                contests: original.draw.contests.map((row) =>
+                  reviews.includes(row.key)
+                    ? { ...row, status: 'REVIEW', winnerEntryId: null, state: null }
+                    : row,
+                ),
+              },
+            }
+          : original;
       if (k === 'DRAW') {
         renderDraw(
           pdf,

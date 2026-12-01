@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useLanguage } from '../../shared/i18n/provider';
 export type QueueItem = {
   round?: number;
+  replayPriority?: boolean;
   blockedByRound?: boolean;
   id: string;
   key: string;

@@ -12,6 +12,7 @@ export type ResultContest = {
   id: string;
   key: string;
   status: string;
+  reviewRequired?: boolean;
   whiteEntryId?: string | null;
   blueEntryId?: string | null;
   winnerEntryId?: string | null;
@@ -49,7 +50,7 @@ export function ResultsTable({
 }) {
   const { text, locale } = useLanguage();
   const [visible, setVisible] = useState(50);
-  const rows = contests.filter((c) => c.status === 'CONFIRMED');
+  const rows = contests.filter((c) => c.status === 'CONFIRMED' && !c.reviewRequired);
   if (!rows.length) return null;
   const name = (id?: string | null) => {
     const e = entries.find((e) => e.id === id);

@@ -21,6 +21,7 @@ export function withdrawalProgress(draw: Draw, confirmed: Readonly<Record<string
     snapshot = appendRematches(snapshot, winners);
     const ready = resolveMatches(snapshot, winners).filter(
       (m) =>
+        !m.reviewRequired &&
         !m.winnerEntryId &&
         !m.voided &&
         (m.whiteEntryId !== undefined || m.whiteEmpty) &&

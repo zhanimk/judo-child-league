@@ -5,6 +5,7 @@ import {
   drawProgress,
   resolveMatches,
   withdrawalProgress,
+  reconcileReviewedResults,
   type Draw,
 } from '@judo/engine/draw';
 import { createMatch, type MatchState } from '@judo/engine/match';
@@ -55,7 +56,7 @@ export async function propagateDraw(
   const all = await tx.contest.findMany({ where: { drawId: record.id } });
   const rowsByKey = new Map(all.map((row) => [row.key, row]));
   const confirmed = confirmedDrawWinners(all);
-  const source = approvedSnapshot ?? before;
+  const source = reconcileReviewedResults(approvedSnapshot ?? before, all);
   const automatic = source.withdrawnEntryIds?.length ? withdrawalProgress(source, confirmed) : null;
   const winners = automatic?.winners ?? confirmed;
   const snapshot = automatic?.snapshot ?? appendRematches(source, winners);
@@ -72,7 +73,7 @@ export async function propagateDraw(
   const addedContestIds: string[] = [];
   for (const match of resolved) {
     const row = rowsByKey.get(match.id);
-    if (!row) continue;
+    if (!row || snapshot.reviewMatchIds?.includes(match.id)) continue;
     const pairChanged =
       row.whiteEntryId !== (match.whiteEntryId ?? null) ||
       row.blueEntryId !== (match.blueEntryId ?? null);
@@ -214,9 +215,11 @@ export async function propagateDraw(
         action:
           (snapshot.withdrawnEntryIds?.length ?? 0) !== (before.withdrawnEntryIds?.length ?? 0)
             ? 'WITHDRAWAL_APPLIED'
-            : approvedSnapshot
-              ? 'TIEBREAK_APPROVED'
-              : 'TIEBREAK_CREATED',
+            : before.reviewMatchIds?.length && snapshot !== before
+              ? 'RESULT_REVIEW_UPDATED'
+              : approvedSnapshot
+                ? 'TIEBREAK_APPROVED'
+                : 'TIEBREAK_CREATED',
         payload: json({
           beforeVersion: record.version,
           version: draw.version,

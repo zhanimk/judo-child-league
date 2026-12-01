@@ -1,3 +1,4 @@
+import { correctResult } from './result-correction.js';
 import { balanceIdleQueues } from '../tournaments/queue-balancing.js';
 import { enqueueLive } from '../matches/live-outbox.js';
 import {
@@ -9,7 +10,12 @@ import {
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { Prisma, type Contest } from '@prisma/client';
-import { dependentMatches, type Draw } from '@judo/engine/draw';
+import {
+  dependentMatches,
+  resultReviewDependencies,
+  reviewedPair,
+  type Draw,
+} from '@judo/engine/draw';
 import {
   applyCommand,
   correctStoppedClock,
@@ -25,7 +31,11 @@ import { LiveService } from '../matches/live.service.js';
 import { readyQueue, tatamiQueue, unfinishedRound } from '../tatamis/queue.js';
 import { ControlCommandDto } from './control.dto.js';
 import { assertUnusedCommandIds } from '../matches/command-ids.js';
-import { lockContestAthletes, requireAvailableAthletes } from '../matches/athlete-guards.js';
+import {
+  lockContestAthletes,
+  requireAvailableAthletes,
+  attemptRestUntil,
+} from '../matches/athlete-guards.js';
 import { matchRules, profile } from '../rules/profile.js';
 import { propagateDraw, tournamentComplete } from '../draws/draw-propagation.js';
 import { hasOfflineOwnership } from '../matches/offline-ownership.js';
@@ -55,9 +65,32 @@ function plan(draw: Draw, row: Contest, all: Contest[]) {
     c.offlineActorId,
     c.offlineControlGeneration,
   ]);
+  const resultIds = new Set(resultReviewDependencies(draw, row.key));
+  const resultDependent = all.filter((c) => resultIds.has(c.key));
   const current = row.state as unknown as MatchState | null;
   const clockState = previewState(row);
   return {
+    resultImpactToken: createHash('sha256')
+      .update(
+        JSON.stringify({
+          draw,
+          rows: [row, ...resultDependent].map((c) => [
+            c.id,
+            c.revision,
+            c.status,
+            c.tatamiId,
+            c.whiteEntryId,
+            c.blueEntryId,
+            c.winnerEntryId,
+            c.offlineSessionId,
+            c.offlineActorId,
+            c.offlineControlGeneration,
+          ]),
+        }),
+      )
+      .digest('hex'),
+    resultDependent: resultDependent.map((c) => ({ id: c.id, key: c.key, status: c.status })),
+    resultPair: row.status === 'CONFIRMED' ? (reviewedPair(draw, all, row.key) ?? null) : null,
     revision: row.revision,
     impactToken: createHash('sha256').update(JSON.stringify(signature)).digest('hex'),
     dependent: dependent.map((c) => ({
@@ -182,11 +215,18 @@ export class ControlService {
                       },
                       select: { endedAt: true, confirmedAt: true },
                     });
-                    const restUntil =
+                    const archivedRestUntil = await attemptRestUntil(
+                      tx,
+                      aliasIds,
+                      profile(tournament.rulesSnapshot).restMs,
+                    );
+                    const restUntil = Math.max(
+                      archivedRestUntil,
                       Math.max(
                         0,
                         ...recent.map((row) => (row.endedAt ?? row.confirmedAt)?.getTime() ?? 0),
-                      ) + (recent.length ? profile(tournament.rulesSnapshot).restMs : 0);
+                      ) + (recent.length ? profile(tournament.rulesSnapshot).restMs : 0),
+                    );
                     const busy = await tx.contest.findFirst({
                       where: {
                         status: 'ACTIVE',
@@ -229,12 +269,15 @@ export class ControlService {
       where: { id },
       include: {
         tatamis: { orderBy: { number: 'asc' } },
-        categories: { include: { entries: { where: { archivedAt: null } } } },
+        categories: { include: { entries: true } },
       },
     });
     const rows = await this.db.contest.findMany({
       where: { draw: { category: { tournamentId: id } } },
-      include: { draw: { select: { categoryId: true } } },
+      include: {
+        draw: { select: { categoryId: true, snapshot: true } },
+        attempts: { orderBy: { createdAt: 'desc' } },
+      },
       orderBy: [{ queueOrder: 'asc' }, { round: 'asc' }, { key: 'asc' }],
     });
     const entries = t.categories.flatMap((c) => c.entries);
@@ -250,9 +293,27 @@ export class ControlService {
       tatamiId: c.tatamiId,
       queueOrder: c.queueOrder,
       offlineActive: hasOfflineOwnership(c),
+      reviewRequired: (c.draw.snapshot as unknown as Draw).reviewMatchIds?.includes(c.key) ?? false,
+      replayPriority: c.replayPriority,
+      attempts: c.attempts.map((a) => ({
+        id: a.id,
+        createdAt: a.createdAt,
+        endedAt: a.endedAt,
+        confirmedAt: a.confirmedAt,
+        state:
+          a.state && typeof a.state === 'object' && !Array.isArray(a.state)
+            ? { ...a.state, receipts: {} }
+            : null,
+        winnerEntryId: a.winnerEntryId,
+        winner: entries.find((e) => e.id === a.winnerEntryId) ?? null,
+        resultReason: a.resultReason,
+        whiteEntryId: a.whiteEntryId,
+        blueEntryId: a.blueEntryId,
+      })),
       white: entries.find((e) => e.id === c.whiteEntryId),
       blue: entries.find((e) => e.id === c.blueEntryId),
       winnerEntryId: c.winnerEntryId,
+      winner: entries.find((e) => e.id === c.winnerEntryId) ?? null,
     }));
     return {
       id: t.id,
@@ -285,7 +346,25 @@ export class ControlService {
     });
     if (!row) throw new NotFoundException('MATCH_NOT_FOUND');
     const all = await this.db.contest.findMany({ where: { drawId: row.drawId } });
-    return plan(row.draw.snapshot as unknown as Draw, row, all);
+    const result = plan(row.draw.snapshot as unknown as Draw, row, all);
+    const pair = result.resultPair;
+    const entries =
+      pair?.whiteEntryId && pair.blueEntryId
+        ? await this.db.entry.findMany({
+            where: { id: { in: [pair.whiteEntryId, pair.blueEntryId] } },
+            select: { id: true, firstName: true, lastName: true },
+          })
+        : [];
+    return {
+      ...result,
+      resultPair: pair
+        ? {
+            ...pair,
+            white: entries.find((e) => e.id === pair.whiteEntryId) ?? null,
+            blue: entries.find((e) => e.id === pair.blueEntryId) ?? null,
+          }
+        : null,
+    };
   }
   async command(id: string, contestId: string, dto: ControlCommandDto, user: Principal) {
     await this.auth.owner(user, id);
@@ -296,7 +375,7 @@ export class ControlService {
     if (dto.type === 'EDIT_TIME' && (dto.phase === undefined || dto.elapsedMs === undefined))
       throw new BadRequestException('CLOCK_FIELDS_REQUIRED');
     if (
-      dto.type === 'MANUAL_RESULT'
+      ['MANUAL_RESULT', 'CHANGE_WINNER'].includes(dto.type)
         ? !['WHITE', 'BLUE'].includes(dto.winner ?? '')
         : dto.winner !== undefined
     )
@@ -330,7 +409,15 @@ export class ControlService {
       await assertUnusedCommandIds(tx, [dto.id], row.state as unknown as MatchState | null);
       const all = await tx.contest.findMany({ where: { drawId: row.drawId } });
       const impact = plan(row.draw.snapshot as unknown as Draw, row, all);
-      if (impact.impactToken !== dto.impactToken) throw new ConflictException('IMPACT_CHANGED');
+      const resultCorrection = ['CHANGE_WINNER', 'REPLAY'].includes(dto.type);
+      if ((resultCorrection ? impact.resultImpactToken : impact.impactToken) !== dto.impactToken)
+        throw new ConflictException('IMPACT_CHANGED');
+      if (resultCorrection) {
+        await tx.$queryRaw`SELECT id FROM "Contest" WHERE "drawId"=${row.drawId} ORDER BY id FOR UPDATE`;
+        const response = await correctResult(tx, id, user.id, row, all, dto);
+        await enqueueLive(tx, { tournamentId: id, kind: 'result' });
+        return response;
+      }
       const offlineOwned = hasOfflineOwnership(row);
       if (offlineOwned && dto.type !== 'RELEASE_OFFLINE')
         throw new ConflictException('OFFLINE_OWNED');

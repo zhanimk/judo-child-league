@@ -1,4 +1,11 @@
-import { placements, resolveMatches, poolStandings, type Draw, type Slot } from '@judo/engine/draw';
+import {
+  placements,
+  resolveMatches,
+  poolStandings,
+  effectiveDrawWinners,
+  type Draw,
+  type Slot,
+} from '@judo/engine/draw';
 import type { Category, Entry, DrawRecord, Contest, Tournament } from '@prisma/client';
 export const PROTOCOL_KINDS = [
   'DRAW',
@@ -28,10 +35,13 @@ export const titles: Record<ProtocolKind, [string, string]> = {
 export function categoryResults(c: ProtocolCategory) {
   if (!c.draw) return null;
   const draw = c.draw.snapshot as unknown as Draw;
-  const winners = Object.fromEntries(
-    c.draw.contests
-      .filter((m) => m.status === 'CONFIRMED' && m.winnerEntryId)
-      .map((m) => [m.key, m.winnerEntryId!]),
+  const winners = effectiveDrawWinners(
+    draw,
+    Object.fromEntries(
+      c.draw.contests
+        .filter((m) => m.status === 'CONFIRMED' && m.winnerEntryId)
+        .map((m) => [m.key, m.winnerEntryId!]),
+    ),
   );
   return {
     draw,

@@ -83,8 +83,11 @@ export async function requireAvailableAthletes(
   if (options.restMs === undefined) return;
   if (!Number.isFinite(options.restMs) || options.restMs < 0)
     throw new ConflictException('MATCH_NOT_READY');
+  const previousAttempt =
+    (await attemptRestUntil(tx, athletes.entryIds, options.restMs)) > Date.now();
   if (
-    await tx.contest.findFirst({
+    previousAttempt ||
+    (await tx.contest.findFirst({
       where: {
         id: { not: row.id },
         status: 'CONFIRMED',
@@ -103,7 +106,33 @@ export async function requireAvailableAthletes(
         ],
       },
       select: { id: true },
-    })
+    }))
   )
     throw new ConflictException('REST_REQUIRED');
+}
+
+export async function attemptRestUntil(
+  tx: Prisma.TransactionClient,
+  entryIds: string[],
+  restMs: number,
+) {
+  if (!entryIds.length) return 0;
+  const recent = await tx.contestAttempt.findMany({
+    where: {
+      OR: [{ whiteEntryId: { in: entryIds } }, { blueEntryId: { in: entryIds } }],
+      AND: [
+        { OR: [{ resultReason: null }, { resultReason: { notIn: ['WALKOVER', 'NO_CONTEST'] } }] },
+        {
+          OR: [
+            { endedAt: { gt: new Date(Date.now() - restMs) } },
+            { endedAt: null, confirmedAt: { gt: new Date(Date.now() - restMs) } },
+          ],
+        },
+      ],
+    },
+    select: { endedAt: true, confirmedAt: true },
+  });
+  return recent.length
+    ? Math.max(...recent.map((a) => (a.endedAt ?? a.confirmedAt)?.getTime() ?? 0)) + restMs
+    : 0;
 }

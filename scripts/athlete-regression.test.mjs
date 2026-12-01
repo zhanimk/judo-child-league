@@ -190,6 +190,7 @@ function fixture({
         ? data.athletes.filter((athlete) => athlete.id === values[0])
         : [];
     },
+    contestAttempt: { findMany: async () => [] },
     entry: {
       findMany: async ({ where }) =>
         structuredClone(data.entries.filter((entry) => matchesWhere(entry, where))),
@@ -310,6 +311,10 @@ function fixture({
     auditEvent: { create: async ({ data: audit }) => data.audits.push(structuredClone(audit)) },
   });
   const db = {
+    entry: {
+      findMany: async ({ where }) =>
+        structuredClone(saved.entries.filter((entry) => where.id.in.includes(entry.id))),
+    },
     contest: {
       findFirst: async ({ where }) => structuredClone(findRows(saved, where)[0] ?? null),
       findMany: async ({ where }) => structuredClone(findRows(saved, where)),

@@ -9,7 +9,12 @@ import type { ComponentProps } from 'react';
 type Props = ComponentProps<typeof TournamentBracket>;
 export function CompetitionDraw(props: Props) {
   const { text } = useLanguage();
-  const { draw, entries, contests } = props;
+  const { draw, entries } = props;
+  const contests = props.contests.map((row) =>
+    draw.reviewMatchIds?.includes(row.key)
+      ? { ...row, status: 'REVIEW', winnerEntryId: null, state: null }
+      : row,
+  );
   const round = draw.algorithm === 'custom-round-robin-v1';
   const mixed = draw.algorithm === 'custom-pools-knockout-v1';
   const winners = Object.fromEntries(
@@ -39,10 +44,18 @@ export function CompetitionDraw(props: Props) {
   );
   return (
     <>
+      {!!draw.reviewMatchIds?.length && (
+        <p className="info-note" role="status">
+          {text(
+            'Результаты пересматриваются. Затронутые встречи требуют сверки администратора.',
+            'Нәтижелер қайта қаралуда. Әсер еткен белдесулерді әкімші тексеруі керек.',
+          )}
+        </p>
+      )}
       {round ? (
         <RoundStandings draw={draw} entries={entries} contests={contests} />
       ) : (
-        <TournamentBracket {...props} />
+        <TournamentBracket {...props} contests={contests} />
       )}
       {groups}
       {progress.pendingReviews.length > 0 && (
@@ -75,7 +88,7 @@ export function CompetitionDraw(props: Props) {
         </details>
       )}
       <ResultPlaces places={places} entries={entries} bronzeSlots={bronzeMedalCount(draw)} />
-      {!props.readOnly && <MatchTextList {...props} />}
+      {!props.readOnly && <MatchTextList {...props} contests={contests} />}
     </>
   );
 }

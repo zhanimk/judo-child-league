@@ -132,6 +132,7 @@ function harness({
         session: { findUnique: async () => structuredClone(staged.session) },
         invitation: { findUnique: async () => structuredClone(staged.invitation) },
         tournament: { findUnique: async () => ({ id: tournament, ownerId: actor.id }) },
+        contestAttempt: { findMany: async () => [] },
         entry: {
           findMany: async ({ where }) =>
             structuredClone(

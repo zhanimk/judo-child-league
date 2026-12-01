@@ -116,6 +116,11 @@ export class PublicService {
                     ...c.draw,
                     contests: c.draw.contests.map((contest) => ({
                       ...contest,
+                      ...((
+                        c.draw!.snapshot as unknown as import('@judo/engine/draw').Draw
+                      ).reviewMatchIds?.includes(contest.key)
+                        ? { reviewRequired: true }
+                        : {}),
                       state: publicState(contest.state),
                     })),
                   }

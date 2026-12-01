@@ -12,9 +12,31 @@ import {
 export class ControlCommandDto {
   @IsUUID() id!: string;
   @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) expectedRevision!: number;
-  @IsIn(['MOVE', 'RESET', 'REOPEN', 'REMOVE', 'RELEASE_OFFLINE', 'EDIT_TIME', 'MANUAL_RESULT'])
-  type!: 'MOVE' | 'RESET' | 'REOPEN' | 'REMOVE' | 'RELEASE_OFFLINE' | 'EDIT_TIME' | 'MANUAL_RESULT';
-  @ValidateIf((o: ControlCommandDto) => o.type === 'MANUAL_RESULT' || o.winner !== undefined)
+  @IsIn([
+    'MOVE',
+    'RESET',
+    'REOPEN',
+    'REMOVE',
+    'RELEASE_OFFLINE',
+    'EDIT_TIME',
+    'MANUAL_RESULT',
+    'CHANGE_WINNER',
+    'REPLAY',
+  ])
+  type!:
+    | 'MOVE'
+    | 'RESET'
+    | 'REOPEN'
+    | 'REMOVE'
+    | 'RELEASE_OFFLINE'
+    | 'EDIT_TIME'
+    | 'MANUAL_RESULT'
+    | 'CHANGE_WINNER'
+    | 'REPLAY';
+  @ValidateIf(
+    (o: ControlCommandDto) =>
+      ['MANUAL_RESULT', 'CHANGE_WINNER'].includes(o.type) || o.winner !== undefined,
+  )
   @IsIn(['WHITE', 'BLUE'])
   winner?: 'WHITE' | 'BLUE';
   @ValidateIf((o: ControlCommandDto) => o.type === 'EDIT_TIME' || o.phase !== undefined)

@@ -143,6 +143,7 @@ function fixture() {
           return structuredClone(state.mat);
         },
       },
+      contestAttempt: { findMany: async () => [] },
       entry: {
         findMany: async ({ where }) =>
           structuredClone(
@@ -200,6 +201,10 @@ function fixture() {
     };
   }
   const db = {
+    entry: {
+      findMany: async ({ where }) =>
+        structuredClone(saved.entries.filter((entry) => where.id.in.includes(entry.id))),
+    },
     contest: {
       findFirst: async () => structuredClone(saved.row),
       findMany: async () => [structuredClone(saved.row)],

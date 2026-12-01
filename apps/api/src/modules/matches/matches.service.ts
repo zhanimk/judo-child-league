@@ -498,7 +498,7 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
         )
           throw new ConflictException('MATCH_NOT_READY');
         const earliestRound = await unfinishedRound(tx, tatamiId);
-        if (earliestRound !== null && row.round > earliestRound)
+        if (!row.replayPriority && earliestRound !== null && row.round > earliestRound)
           throw new ConflictException('PREVIOUS_ROUND_PENDING');
         const first = (await readyQueue(tx, tatamiId))[0];
         if (first?.id !== id) throw new ConflictException('QUEUE_ORDER');
@@ -579,6 +579,7 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
             : {}),
           revision: { increment: 1 },
           status: confirmed ? 'CONFIRMED' : 'ACTIVE',
+          ...(confirmed ? { replayPriority: false } : {}),
           clockAnchorMs: at,
           clockEpoch: this.epoch,
           winnerEntryId: winner,

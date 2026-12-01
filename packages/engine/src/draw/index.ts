@@ -15,6 +15,9 @@ export type Match = Readonly<{
   pool?: string;
 }>;
 export type Draw = Readonly<{
+  /** Explicit administrative review; original played rows remain in the audit/history. */
+  reviewMatchIds?: readonly string[];
+  replayWaitFor?: Readonly<Record<string, readonly string[]>>;
   singleEntryAward?: 'PENDING' | 'CONFIRMED';
   medalPolicy?: 'QUARTER_REPECHAGE';
   /** Small brackets can award bronze through a genuine BYE, without a contest. */
@@ -144,6 +147,11 @@ export function createDraw(entries: readonly Entry[], seed: number): Draw {
   };
 }
 
+export function effectiveDrawWinners(draw: Draw, winners: Readonly<Record<string, string>>) {
+  return Object.fromEntries(
+    Object.entries(winners).filter(([key]) => !draw.reviewMatchIds?.includes(key)),
+  );
+}
 function confirmedWinner(winners: Readonly<Record<string, string>>, matchId: string) {
   return Object.hasOwn(winners, matchId) ? winners[matchId] : undefined;
 }
@@ -151,6 +159,9 @@ function confirmedWinner(winners: Readonly<Record<string, string>>, matchId: str
 /** Replay confirmed winners without mutating the draw. BYEs never become results. */
 export function resolveMatches(draw: Draw, winners: Readonly<Record<string, string>>) {
   const known = new Set(draw.matches.map((m) => m.id));
+  const reviewing = new Set(draw.reviewMatchIds ?? []);
+  if ([...reviewing].some((id) => !known.has(id))) throw new Error('RESULT_REVIEW_INVALID');
+  winners = Object.fromEntries(Object.entries(winners).filter(([id]) => !reviewing.has(id)));
   if (
     new Set(draw.voidMatches ?? []).size !== (draw.voidMatches?.length ?? 0) ||
     draw.voidMatches?.some((id) => !known.has(id))
@@ -202,8 +213,9 @@ export function resolveMatches(draw: Draw, winners: Readonly<Record<string, stri
       whiteEmpty: white === null,
       blueEmpty: blue === null,
       voided,
+      ...(reviewing.has(match.id) ? { reviewRequired: true } : {}),
       winnerEntryId: winner,
-      ready: !!white && !!blue && winner === undefined && !voided,
+      ready: !!white && !!blue && winner === undefined && !voided && !reviewing.has(match.id),
     });
   }
   return rows;
@@ -349,6 +361,7 @@ export function legacyPoolStandings(
   winners: Readonly<Record<string, string>>,
   poolId?: string,
 ) {
+  winners = effectiveDrawWinners(draw, winners);
   const members = poolId
     ? draw.pools?.find((p) => p.id === poolId)?.entries
     : draw.positions.flatMap((e) => (e ? [e.id] : []));
@@ -394,6 +407,7 @@ export function poolStandings(
   winners: Readonly<Record<string, string>>,
   poolId?: string,
 ) {
+  winners = effectiveDrawWinners(draw, winners);
   if (draw.singleEntryAward) {
     const places = placements(draw, winners);
     if (!places) return null;
@@ -603,6 +617,7 @@ export function placements(
   winners: Readonly<Record<string, string>>,
 ): { place: number; entryId: string }[] | null {
   const rows = resolveMatches(draw, winners);
+  if (draw.reviewMatchIds?.length) return null;
   if (draw.singleEntryAward) {
     if (
       draw.algorithm !== 'custom-round-robin-v1' ||
@@ -864,4 +879,96 @@ export function balanceScheduledBouts(
     assignments: bouts.map((bout) => ({ contestId: bout.id, tatamiId: assignments.get(bout.id)! })),
     loads: tatamiIds.map((tatamiId) => ({ tatamiId, ...loads.get(tatamiId)! })),
   };
+}
+
+export type ReviewResult = {
+  key: string;
+  status: string;
+  whiteEntryId: string | null;
+  blueEntryId: string | null;
+  winnerEntryId: string | null;
+};
+export function reviewedPair(draw: Draw, rows: readonly ReviewResult[], key: string) {
+  const reviewMatchIds = draw.reviewMatchIds?.filter((id) => id !== key) ?? [];
+  const downstream = new Set(resultReviewDependencies(draw, key));
+  const winners = Object.fromEntries(
+    rows
+      .filter(
+        (r) =>
+          r.key !== key &&
+          !downstream.has(r.key) &&
+          r.status === 'CONFIRMED' &&
+          r.winnerEntryId &&
+          !reviewMatchIds.includes(r.key),
+      )
+      .map((r) => [r.key, r.winnerEntryId!]),
+  );
+  return resolveMatches({ ...draw, reviewMatchIds }, winners).find((m) => m.id === key);
+}
+/** Retain a played result automatically only when the corrected dependency graph
+ * still produces exactly the same ordered pair. Changed pairs require an admin. */
+export function reconcileReviewedResults(draw: Draw, rows: readonly ReviewResult[]): Draw {
+  let snapshot = draw;
+  const byKey = new Map(rows.map((row) => [row.key, row]));
+  const winners = Object.fromEntries(
+    rows
+      .filter((row) => row.status === 'CONFIRMED' && row.winnerEntryId)
+      .map((row) => [row.key, row.winnerEntryId!]),
+  );
+  while (snapshot.reviewMatchIds?.length) {
+    const resolved = new Map(resolveMatches(snapshot, winners).map((match) => [match.id, match]));
+    const accepted = new Set(
+      snapshot.reviewMatchIds.filter((key) => {
+        const row = byKey.get(key),
+          pair = resolved.get(key);
+        return (
+          row?.status === 'CONFIRMED' &&
+          !!row.winnerEntryId &&
+          pair &&
+          !pair.voided &&
+          !!pair.whiteEntryId &&
+          !!pair.blueEntryId &&
+          pair.whiteEntryId === row.whiteEntryId &&
+          pair.blueEntryId === row.blueEntryId &&
+          [pair.whiteEntryId, pair.blueEntryId].includes(row.winnerEntryId)
+        );
+      }),
+    );
+    if (!accepted.size) break;
+    snapshot = {
+      ...snapshot,
+      reviewMatchIds: snapshot.reviewMatchIds.filter((id) => !accepted.has(id)),
+    };
+  }
+  return snapshot;
+}
+
+export function resultReviewDependencies(draw: Draw, key: string) {
+  const source = draw.matches.find((m) => m.id === key);
+  if (!source) throw new Error('UNKNOWN_MATCH');
+  const affected = new Set([key]);
+  if (draw.algorithm === 'custom-round-robin-v1' || source.pool)
+    for (const match of draw.matches)
+      if (match.tieBreakRound && match.pool === source.pool) affected.add(match.id);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    const pools = new Set(
+      draw.matches.filter((m) => affected.has(m.id) && m.pool).map((m) => m.pool),
+    );
+    const depends = (slot: Slot) =>
+      'winnerOf' in slot
+        ? affected.has(slot.winnerOf)
+        : 'loserOf' in slot
+          ? affected.has(slot.loserOf)
+          : 'pool' in slot
+            ? pools.has(slot.pool)
+            : false;
+    for (const match of draw.matches)
+      if (!affected.has(match.id) && (depends(match.white) || depends(match.blue))) {
+        affected.add(match.id);
+        changed = true;
+      }
+  }
+  return [...affected].filter((id) => id !== key);
 }

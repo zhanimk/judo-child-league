@@ -1028,7 +1028,9 @@ export function LiveBoard({
               : busy || !!startingMatch || pending?.payload.type === 'START'
                 ? text('Загружаем схватку…', 'Белдесу жүктелуде…')
                 : queue[0] && operator
-                  ? text('Следующая схватка', 'Келесі белдесу')
+                  ? queue[0].replayPriority
+                    ? text('Пересхватка', 'Қайта белдесу')
+                    : text('Следующая схватка', 'Келесі белдесу')
                   : text('Ожидание следующей схватки', 'Келесі белдесуді күту')}
           </h2>
           {view?.lastResult && !queue[0] && (

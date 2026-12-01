@@ -233,20 +233,28 @@ export function drawProgress(draw: Draw, winners: Readonly<Record<string, string
   const complete = places !== null;
   const waitingTie = rows.some((match) => match.tieBreakRound && !match.winnerEntryId);
   return {
-    phase: complete
-      ? 'COMPLETE'
-      : pendingReviews.length
-        ? 'ADMIN_REVIEW'
-        : automaticPairs.length || waitingTie
-          ? 'TIEBREAK'
-          : !poolStageComplete
-            ? 'GROUPS'
-            : 'KNOCKOUT',
+    phase: draw.reviewMatchIds?.length
+      ? 'ADMIN_REVIEW'
+      : complete
+        ? 'COMPLETE'
+        : pendingReviews.length
+          ? 'ADMIN_REVIEW'
+          : automaticPairs.length || waitingTie
+            ? 'TIEBREAK'
+            : !poolStageComplete
+              ? 'GROUPS'
+              : 'KNOCKOUT',
     complete,
     poolStageComplete,
     pendingReviews,
     automaticPairs,
-    roundBarrier: needs.length ? Math.min(...needs.map((need) => need.round)) : null,
+    roundBarrier: draw.reviewMatchIds?.length
+      ? Math.min(
+          ...draw.matches.filter((m) => draw.reviewMatchIds!.includes(m.id)).map((m) => m.round),
+        )
+      : needs.length
+        ? Math.min(...needs.map((need) => need.round))
+        : null,
     places,
   };
 }

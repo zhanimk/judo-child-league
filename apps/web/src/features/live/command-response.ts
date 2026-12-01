@@ -49,7 +49,7 @@ export function isMatchState(value: unknown): value is MatchState {
         ) ||
           (state.status === 'CONFIRMED' &&
             state.hold === null &&
-            ['WALKOVER', 'WITHDRAWAL'].includes(state.outcome.reason))))) &&
+            ['WALKOVER', 'WITHDRAWAL', 'MANUAL_DECISION'].includes(state.outcome.reason))))) &&
     ['PROVISIONAL', 'CONFIRMED'].includes(state.status) === !!state.outcome &&
     !!state.receipts &&
     typeof state.receipts === 'object' &&

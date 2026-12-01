@@ -202,6 +202,8 @@ model DrawRecord {
  contests Contest[]
 }
 model Contest {
+ replayPriority Boolean @default(false)
+ attempts ContestAttempt[]
  endedAt DateTime?
  offlineControlGeneration Int?
  offlineSessionId String?
@@ -312,4 +314,24 @@ model MatchEvent {
  payload Json
  createdAt DateTime @default(now())
  @@index([contestId,createdAt])
+}
+
+model ContestAttempt {
+ id String @id @default(uuid())
+ contestId String
+ contest Contest @relation(fields:[contestId],references:[id],onDelete:Cascade)
+ revision Int
+ actorId String
+ commandId String
+ whiteEntryId String?
+ blueEntryId String?
+ winnerEntryId String?
+ resultReason String?
+ endedAt DateTime?
+ confirmedAt DateTime?
+ state Json?
+ createdAt DateTime @default(now())
+ @@unique([contestId,revision])
+ @@index([whiteEntryId,endedAt])
+ @@index([blueEntryId,endedAt])
 }

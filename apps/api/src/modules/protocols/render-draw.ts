@@ -39,6 +39,7 @@ export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: stri
     };
   const number = (id: string) => `№ ${draw.matches.findIndex((m) => m.id === id) + 1}`;
   const resultLabel = (id: string) => {
+    if (draw.reviewMatchIds?.includes(id)) return text('Требует сверки', 'Тексеру қажет');
     const row = c.draw?.contests.find((m) => m.key === id);
     const labels: Record<string, [string, string]> = {
       IPPON: ['Иппон', 'Иппон'],

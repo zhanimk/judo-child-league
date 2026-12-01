@@ -34,7 +34,7 @@ export async function distributeQueuedBouts(
         ...row,
         categoryId: category.id,
         tatamiId,
-        fixed: protectedCategory || !unstartedContest(row),
+        fixed: protectedCategory || row.replayPriority || !unstartedContest(row),
       });
     }
   }

@@ -375,6 +375,8 @@ export function TournamentBracket({
                           ? text('Бронза без схватки', 'Белдесусіз қола')
                           : text('Проход без схватки', 'Белдесусіз өту')}
                       </span>
+                    ) : contest?.status === 'REVIEW' ? (
+                      <strong>{text('Требует сверки', 'Тексеру қажет')}</strong>
                     ) : contest?.status === 'CONFIRMED' ? (
                       <span className="bracket-assigned">
                         {text('Победитель', 'Жеңімпаз')}:{' '}

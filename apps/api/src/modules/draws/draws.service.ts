@@ -211,7 +211,16 @@ export class DrawsService {
           include: { contests: { orderBy: [{ round: 'asc' }, { key: 'asc' }] } },
         });
         return {
-          draw,
+          draw: draw
+            ? {
+                ...draw,
+                contests: draw.contests.map((row) =>
+                  (draw.snapshot as unknown as Draw).reviewMatchIds?.includes(row.key)
+                    ? { ...row, reviewRequired: true }
+                    : row,
+                ),
+              }
+            : null,
           progress:
             draw && draw.status === 'CONFIRMED'
               ? drawProgress(draw.snapshot as unknown as Draw, confirmedDrawWinners(draw.contests))

@@ -86,7 +86,7 @@ export class TournamentsService {
             categories: {
               include: {
                 entries: true,
-                draw: { include: { contests: { include: { events: true } } } },
+                draw: { include: { contests: { include: { events: true, attempts: true } } } },
               },
             },
             clubs: true,

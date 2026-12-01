@@ -452,3 +452,24 @@ html[data-theme='dark'] .control-duration-metrics .control-duration-primary {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.result-review-badge {
+  display: block;
+  margin-top: 6px;
+  padding: 6px 8px;
+  color: #713f12;
+  background: #fef3c7;
+  border: 1px solid #d5a544;
+  border-radius: 6px;
+}
+.result-correction-preview {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.result-attempt {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
