@@ -448,3 +448,69 @@ test('a later round on another mat stays blocked by the shared category previous
   assert.equal(await unfinishedRound(db, 'two'), 1);
   assert.ok(queries[0].where.OR.some((clause) => clause.draw?.contests.some.tatamiId === 'two'));
 });
+
+for (const format of ['SINGLE_ELIMINATION', 'REPECHAGE', 'ROUND_ROBIN', 'MIXED']) {
+  test(`${format}: an already running historical draw spreads remaining work across every mat while preserving played and active rows`, async () => {
+    const h = balancingHarness();
+    const members = Array.from({ length: 16 }, (_, i) => ({
+      id: `entry-${i}`,
+      clubId: `club-${i}`,
+    }));
+    const snapshot = generateDraw(format, members, 37);
+    const winners = {};
+    for (let i = 0; i < 3; i++) {
+      const next = resolveMatches(snapshot, winners).find((m) => m.ready && !winners[m.id]);
+      assert.ok(next);
+      winners[next.id] = next.whiteEntryId;
+    }
+    const c = structuredClone(h.categories[0]);
+    const base = c.draw.contests[0];
+    c.draw = {
+      status: 'CONFIRMED',
+      snapshot,
+      contests: resolveMatches(snapshot, winners).map((m, i) => ({
+        ...base,
+        id: `bout-${i}`,
+        key: m.id,
+        round: m.round,
+        whiteEntryId: m.whiteEntryId ?? null,
+        blueEntryId: m.blueEntryId ?? null,
+        status: winners[m.id] ? 'CONFIRMED' : m.ready ? 'READY' : 'WAITING',
+        tatamiId: 'one',
+        queueOrder: i + 1,
+        winnerEntryId: winners[m.id] ?? null,
+        state: winners[m.id]
+          ? { status: 'CONFIRMED', outcome: { winner: 'WHITE', reason: 'IPPON' } }
+          : null,
+        confirmedAt: winners[m.id] ? new Date(200 + i) : null,
+        endedAt: winners[m.id] ? new Date(100 + i) : null,
+      })),
+    };
+    const active = c.draw.contests.find((r) => r.status === 'READY');
+    assert.ok(active);
+    active.status = 'ACTIVE';
+    active.state = { status: 'RUNNING', elapsedMs: 1000 };
+    h.categories.splice(0, h.categories.length, c);
+    const before = structuredClone(c);
+    const mats = ['one', 'two', 'three', 'four'];
+    const plan = await distributeQueuedBouts(h.tx, h.categories, mats);
+    assert.ok(plan.loads.every((load) => load.matches > 0));
+    assert.ok(
+      Math.max(...plan.loads.map((l) => l.matches)) -
+        Math.min(...plan.loads.map((l) => l.matches)) <=
+        1,
+    );
+    assert.equal(plan.assignments.length, c.draw.contests.length - 3);
+    assert.deepEqual(c.draw.snapshot, before.draw.snapshot);
+    for (const [i, row] of c.draw.contests.entries()) {
+      const old = before.draw.contests[i];
+      if (['CONFIRMED', 'ACTIVE'].includes(old.status)) assert.deepEqual(row, old);
+      else
+        assert.deepEqual(
+          { ...row, tatamiId: old.tatamiId, queueOrder: old.queueOrder, revision: old.revision },
+          old,
+        );
+    }
+    assert.deepEqual((await distributeQueuedBouts(h.tx, h.categories, mats)).moves, []);
+  });
+}

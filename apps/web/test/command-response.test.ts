@@ -99,3 +99,92 @@ test('a replayed receipt cannot rewind clock ticks that advanced state at the sa
     'PAUSED',
   );
 });
+
+function queuedPair() {
+  const match = fixture().currentMatch!;
+  return {
+    id: match.id,
+    key: match.key,
+    category: match.category,
+    revision: 10,
+    white: match.white,
+    blue: match.blue,
+  };
+}
+
+test('the first validated START response opens its queued pair immediately without a follow-up snapshot', () => {
+  const view = fixture();
+  view.currentMatch = null;
+  const state = applyCommand(createMatch(rules), {
+    type: 'START',
+    id: 'start',
+    expectedVersion: 0,
+  });
+  const result = { revision: 11, status: 'ACTIVE', state };
+  const next = mergeCommandResponse(view, 'match', result, queuedPair())!;
+  assert.equal(next.currentMatch?.state.status, 'RUNNING');
+  assert.equal(next.currentMatch?.white.id, 'white');
+  assert.equal(next.currentMatch?.blue.id, 'blue');
+  assert.equal(next.currentMatch?.revision, 11);
+  assert.equal(view.currentMatch, null);
+});
+
+test('queued START receipts cannot resurrect completed bouts, replace another bout or invent missing identities', () => {
+  const empty = fixture();
+  empty.currentMatch = null;
+  const state = applyCommand(createMatch(rules), {
+    type: 'START',
+    id: 'start',
+    expectedVersion: 0,
+  });
+  const result = { revision: 11, status: 'ACTIVE', state };
+  assert.equal(
+    mergeCommandResponse({ ...empty, tournamentStatus: 'FINISHED' }, 'match', result, queuedPair())
+      ?.currentMatch,
+    null,
+  );
+  const completed = { ...empty, lastResult: { id: 'match', key: '1', resultReason: 'IPPON' } };
+  assert.equal(mergeCommandResponse(completed, 'match', result, queuedPair()), completed);
+  assert.equal(
+    mergeCommandResponse(empty, 'match', { ...result, revision: 10 }, queuedPair()),
+    empty,
+  );
+  assert.equal(mergeCommandResponse(empty, 'different', result, queuedPair()), empty);
+  assert.equal(
+    mergeCommandResponse(empty, 'match', result, { ...queuedPair(), white: null }),
+    empty,
+  );
+  const other = fixture();
+  other.currentMatch!.id = 'other';
+  assert.equal(mergeCommandResponse(other, 'match', result, queuedPair()), other);
+});
+
+test('START and STOP receipts update a running board without waiting for the polling cycle', () => {
+  const view = fixture();
+  const running = applyCommand(createMatch(rules), {
+    type: 'START',
+    id: 'start',
+    expectedVersion: 0,
+  });
+  const started = mergeCommandResponse(view, 'match', {
+    revision: 11,
+    status: 'ACTIVE',
+    state: running,
+  })!;
+  assert.equal(started.currentMatch?.state.status, 'RUNNING');
+  const paused = applyCommand(running, {
+    type: 'STOP',
+    id: 'stop',
+    expectedVersion: running.version,
+  });
+  const stopped = mergeCommandResponse(started, 'match', {
+    revision: 12,
+    status: 'ACTIVE',
+    state: paused,
+  })!;
+  assert.equal(stopped.currentMatch?.state.status, 'PAUSED');
+  assert.equal(
+    mergeCommandResponse(stopped, 'match', { revision: 11, status: 'ACTIVE', state: running }),
+    stopped,
+  );
+});

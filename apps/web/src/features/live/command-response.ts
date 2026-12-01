@@ -1,3 +1,4 @@
+import type { QueueItem } from '../tatamis/queue-view';
 import { createMatch, type MatchState } from '@judo/engine/match';
 import { isRevision } from '../auth/control-model.ts';
 import type { View } from './live-board';
@@ -78,8 +79,37 @@ export function mergeCommandResponse(
   view: View | null,
   contestId: string,
   result: CommandResponse,
+  starting?: QueueItem & { revision: number },
 ): View | null {
   const match = view?.currentMatch;
+  // Only a validated START receipt can open a queued pair. No sporting state is
+  // predicted locally, and a replay cannot replace a different current bout.
+  if (
+    view &&
+    view.tournamentStatus === 'RUNNING' &&
+    view.lastResult?.id !== contestId &&
+    !match &&
+    result.status === 'ACTIVE' &&
+    result.state.status === 'RUNNING' &&
+    starting?.id === contestId &&
+    result.revision > starting.revision &&
+    starting.white?.id &&
+    starting.blue?.id &&
+    starting.white.id !== starting.blue.id
+  ) {
+    return {
+      ...view,
+      currentMatch: {
+        id: contestId,
+        key: starting.key,
+        category: starting.category,
+        revision: result.revision,
+        state: result.state,
+        white: { ...starting.white, id: starting.white.id },
+        blue: { ...starting.blue, id: starting.blue.id },
+      },
+    };
+  }
   if (
     !view ||
     !match ||

@@ -25,9 +25,6 @@ export function AthleteRow({
   const values = scoreboardScores(state, side),
     hold = state.hold?.side === side;
   const enabled = ['RUNNING', 'PAUSED', 'DECISION'].includes(state.status);
-  const holdAward = hold
-    ? state.awards.find((a) => a.id === state.hold?.awardId && a.active)
-    : undefined;
   const holdLimit = state.rules.holdThresholds.at(-1)?.ms ?? 1;
   return (
     <section
@@ -126,19 +123,6 @@ export function AthleteRow({
           }}
         />
       </div>
-      {(operator || hold) && state.rules.holdThresholds.length > 0 && (
-        <div className="hold-thresholds">
-          <span>{text('Автооценка', 'Автоматты баға')}</span>
-          {state.rules.holdThresholds.map((threshold) => (
-            <span
-              key={threshold.score}
-              className={holdAward?.kind === threshold.score ? 'reached' : ''}
-            >
-              {threshold.ms / 1000} {text('с', 'с')} · {labels[threshold.score]}
-            </span>
-          ))}
-        </div>
-      )}
       {operator && (
         <div className="athlete-controls">
           <button

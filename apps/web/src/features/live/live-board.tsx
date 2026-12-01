@@ -191,6 +191,12 @@ export function LiveBoard({
       setError(authMessage('CONTROL_GENERATION_STALE', locale === 'kk'));
       return;
     }
+    const queuedStart =
+      p.payload.type === 'START'
+        ? queue.find(
+            (item) => item.id === p.contestId && item.revision === p.payload.expectedVersion,
+          )
+        : undefined;
     lock.current = true;
     setBusy(true);
     if (p.payload.type === 'START') setStartingMatch(p.contestId);
@@ -205,7 +211,7 @@ export function LiveBoard({
       generation.current++;
       if (result.status === 'CONFIRMED' || p.payload.type === 'START') setQueue([]);
       const old = current.current;
-      const next = mergeCommandResponse(old, p.contestId, result);
+      const next = mergeCommandResponse(old, p.contestId, result, queuedStart);
       if (next !== old) {
         current.current = next;
         setView(next);
@@ -213,7 +219,11 @@ export function LiveBoard({
         setProjection(0);
       }
       remember(null);
-      await load();
+      if (next?.currentMatch?.id === p.contestId || result.status === 'CONFIRMED')
+        setStartingMatch(null);
+      // The receipt is authoritative now. Refresh metadata without holding the
+      // command lock through a second network round trip.
+      void load();
     } catch (e) {
       if (e instanceof ApiError && e.status < 500) {
         setStartingMatch(null);
@@ -770,6 +780,9 @@ export function LiveBoard({
                     <button
                       type="button"
                       className="clock-play-toggle"
+                      aria-busy={
+                        busy && !!pending && ['START', 'STOP'].includes(pending.payload.type)
+                      }
                       aria-label={
                         s!.status === 'RUNNING'
                           ? text('Остановить время', 'Уақытты тоқтату')
@@ -785,8 +798,21 @@ export function LiveBoard({
                       }
                       onClick={() => send({ type: s!.status === 'RUNNING' ? 'STOP' : 'START' })}
                     >
-                      <span aria-hidden="true">{s!.status === 'RUNNING' ? 'Ⅱ' : '▶'}</span>
+                      <span aria-hidden="true">
+                        {busy && pending && ['START', 'STOP'].includes(pending.payload.type)
+                          ? '…'
+                          : s!.status === 'RUNNING'
+                            ? 'Ⅱ'
+                            : '▶'}
+                      </span>
                     </button>
+                    {busy && pending && ['START', 'STOP'].includes(pending.payload.type) && (
+                      <span className="clock-command-status" role="status">
+                        {pending.payload.type === 'STOP'
+                          ? text('Останавливаем…', 'Тоқтатылуда…')
+                          : text('Запускаем…', 'Басталуда…')}
+                      </span>
+                    )}
                     <button
                       type="button"
                       className="clock-edit-toggle"

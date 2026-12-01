@@ -626,3 +626,16 @@
   color: var(--muted, #607089);
   white-space: nowrap;
 }
+
+.clock-command-status {
+  flex-basis: 100%;
+  font-size: 14px;
+  color: #fff;
+}
+.broadcast-board.operator-board .athlete-controls {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+}
+.live-board.live-fullscreen:not(.operator-live) .broadcast-board .athlete {
+  grid-template-rows: minmax(112px, 1fr) 24px;
+}

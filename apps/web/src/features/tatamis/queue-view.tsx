@@ -8,8 +8,8 @@ export type QueueItem = {
   id: string;
   key: string;
   category: string;
-  white: { firstName: string; lastName: string; club: string } | null;
-  blue: { firstName: string; lastName: string; club: string } | null;
+  white: { id?: string; firstName: string; lastName: string; club: string } | null;
+  blue: { id?: string; firstName: string; lastName: string; club: string } | null;
 };
 export function QueueView({ items }: { items: QueueItem[] }) {
   const { text } = useLanguage();
