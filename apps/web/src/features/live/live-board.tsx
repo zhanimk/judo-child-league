@@ -481,6 +481,60 @@ export function LiveBoard({
                   'Байланыс жоқ — соңғы күй көрсетілген',
                 )}{' '}
       </div>
+      {operator && s && shown && (
+        <section
+          className="operator-clock-dock"
+          aria-label={text('Управление временем', 'Уақытты басқару')}
+        >
+          <div className="operator-clock-readout">
+            <span>{s.phase === 'GOLDEN' ? 'Golden Score' : text('Время', 'Уақыт')}</span>
+            <strong>
+              {
+                time(
+                  s.phase === 'GOLDEN' ? shown.goldenMs : shown.rules.durationMs - shown.elapsedMs,
+                ).main
+              }
+            </strong>
+            <span>{text(...(statuses[s.status] ?? ['Готово', 'Дайын']))}</span>
+          </div>
+          <div className="operator-clock-actions">
+            <button
+              type="button"
+              className="clock-start"
+              disabled={disabled || !['READY', 'PAUSED'].includes(s.status)}
+              onClick={() => send({ type: 'START' })}
+            >
+              {text('▶ Старт', '▶ Бастау')}
+            </button>
+            <button
+              type="button"
+              className="clock-stop"
+              disabled={disabled || s.status !== 'RUNNING' || !!s.hold}
+              onClick={() => send({ type: 'STOP' })}
+            >
+              {text('Ⅱ Стоп', 'Ⅱ Тоқтату')}
+            </button>
+            {s.hold && s.status === 'RUNNING' && (
+              <button type="button" disabled={disabled} onClick={() => send({ type: 'TOKETA' })}>
+                TOKETA
+              </button>
+            )}
+            {s.status === 'DECISION' && (
+              <button type="button" disabled={disabled} onClick={() => send({ type: 'GOLDEN' })}>
+                Golden Score
+              </button>
+            )}
+          </div>
+          {s.hold && s.status === 'RUNNING' && (
+            <p>
+              {text(
+                'Для остановки времени сначала завершите удержание: TOKETA.',
+                'Уақытты тоқтату үшін алдымен ұстап тұруды аяқтаңыз: TOKETA.',
+              )}
+            </p>
+          )}
+        </section>
+      )}
       {operator && !offline.journal && offline.error && (
         <p className="error" role="alert">
           {text(
@@ -761,32 +815,6 @@ export function LiveBoard({
                       )
                     : text(...(statuses[s!.status] ?? ['Готово', 'Дайын']))}
                 </p>
-                {operator && (
-                  <div className="timer-controls">
-                    <button
-                      disabled={
-                        disabled ||
-                        !['PAUSED', 'RUNNING'].includes(s!.status) ||
-                        (s!.status === 'RUNNING' && !!s!.hold)
-                      }
-                      onClick={() => send({ type: s!.status === 'RUNNING' ? 'STOP' : 'START' })}
-                    >
-                      {s!.status === 'RUNNING'
-                        ? text('Ⅱ Стоп', 'Ⅱ Тоқтату')
-                        : text('▶ Продолжить', '▶ Жалғастыру')}
-                    </button>
-                    {s!.hold && s!.status === 'RUNNING' && (
-                      <button disabled={disabled} onClick={() => send({ type: 'TOKETA' })}>
-                        TOKETA
-                      </button>
-                    )}
-                    {s!.status === 'DECISION' && (
-                      <button disabled={disabled} onClick={() => send({ type: 'GOLDEN' })}>
-                        Golden Score
-                      </button>
-                    )}
-                  </div>
-                )}
               </div>
             </div>
           </div>

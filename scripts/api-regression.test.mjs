@@ -1061,6 +1061,32 @@ test('an ordinary online clock advance changes no command revision or transition
   assert.deepEqual(after.mat, before.mat);
 });
 
+test('clock START, STOP and START resume elapsed time without restarting or advancing a pause', async () => {
+  const h = harness({ offline: false });
+  const send = (type) =>
+    h.send({ id: randomUUID(), expectedVersion: h.snapshot().row.revision, type });
+  await send('START');
+  assert.equal(h.snapshot().row.state.status, 'RUNNING');
+  h.mutate((saved) => {
+    saved.row.clockAnchorMs = Number(process.hrtime.bigint() / 1000000n) - 1500;
+  });
+  await h.service.tick();
+  assert.ok(h.snapshot().row.state.elapsedMs >= 1500);
+  await send('STOP');
+  const paused = h.snapshot().row.state;
+  assert.equal(paused.status, 'PAUSED');
+  await h.service.tick();
+  assert.deepEqual(h.snapshot().row.state, paused);
+  await send('START');
+  assert.equal(h.snapshot().row.state.elapsedMs, paused.elapsedMs);
+  h.mutate((saved) => {
+    saved.row.clockAnchorMs = Number(process.hrtime.bigint() / 1000000n) - 1000;
+  });
+  await h.service.tick();
+  assert.equal(h.snapshot().row.state.status, 'RUNNING');
+  assert.ok(h.snapshot().row.state.elapsedMs >= paused.elapsedMs + 1000);
+});
+
 test('device-bound judge clock keeps running across ticks and pauses on invitation revocation', async () => {
   const h = harness({ offline: false });
   h.mutate((saved) => {

@@ -39,6 +39,93 @@
 .live-board .timer {
   font-size: clamp(64px, 8vw, 112px);
 }
+.live-board.operator-live:not(.live-fullscreen) {
+  overflow: visible;
+}
+.live-board .operator-clock-dock {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border: 1px solid #536b88;
+  border-radius: 10px;
+  background: #0a1220;
+  color: #fff;
+  box-shadow: 0 4px 16px #0003;
+}
+.operator-clock-readout {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.operator-clock-readout > span {
+  font-size: 14px;
+  color: #dce6f5;
+}
+.operator-clock-readout > strong {
+  font-size: clamp(32px, 4vw, 48px);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.operator-clock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.live-board .operator-clock-actions button {
+  min-width: 140px;
+  min-height: 56px;
+  padding: 10px 18px;
+  border: 2px solid #8b9db5;
+  border-radius: 8px;
+  background: #23364f;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 800;
+}
+.live-board .operator-clock-actions .clock-start {
+  background: #176239;
+  border-color: #80d99e;
+}
+.live-board .operator-clock-actions .clock-stop {
+  background: #9b351e;
+  border-color: #ffb49e;
+}
+.live-board .operator-clock-actions button:disabled {
+  opacity: 1;
+  background: #202c3d;
+  color: #92a1b6;
+  border-color: #46556c;
+}
+.live-board .operator-clock-actions button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+.operator-clock-dock > p {
+  flex-basis: 100%;
+  margin: 0;
+  color: #ffe3b0;
+}
+@media (max-width: 600px) {
+  .live-board .operator-clock-dock {
+    padding: 10px;
+  }
+  .operator-clock-actions {
+    width: 100%;
+  }
+  .live-board .operator-clock-actions button {
+    flex: 1;
+    min-width: 110px;
+  }
+}
 .live-board .live-wait {
   padding: 30px;
   text-align: center;
