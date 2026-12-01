@@ -1,14 +1,14 @@
 import PDFDocument from 'pdfkit';
 import { fileURLToPath } from 'node:url';
-import type { ProtocolTournament, Translate } from './protocol-model.js';
+import type { ProtocolTournament, ProtocolCategory, Translate } from './protocol-model.js';
 export const ink = {
-  navy: '#24364b',
-  muted: '#617087',
+  navy: '#173054',
+  muted: '#405671',
   gold: '#d6b366',
   goldLight: '#fcf8ed',
   blue: '#476d98',
-  blueLight: '#f1f6fb',
-  line: '#cdd8e3',
+  blueLight: '#e8eef5',
+  line: '#365171',
   pale: '#f7f9fc',
 };
 export type TableStyle = {
@@ -28,6 +28,13 @@ export class ProtocolPdf {
   private facts: { label: string; value: string }[] = [];
   private landscape = false;
   private compactHeader = false;
+  private drawCategory: Pick<
+    ProtocolCategory,
+    'entries' | 'maxWeightGrams' | 'minWeightGrams'
+  > | null = null;
+  setDrawCategory(category: ProtocolCategory) {
+    this.drawCategory = category;
+  }
   private headerBottom = 0;
   private readonly generated: string;
   private readonly margins = { top: 32, bottom: 44, left: 36, right: 36 };
@@ -97,26 +104,77 @@ export class ProtocolPdf {
     const d = this.doc,
       compact = this.landscape;
     if (this.compactHeader) {
+      const split = this.width * 0.48;
       d.image(
         fileURLToPath(new URL('../../../assets/brand/jcl-logo.jpg', import.meta.url)),
         36,
-        19,
-        { width: 24, height: 24 },
+        18,
+        { width: 34, height: 34 },
       );
       d.font('Bold')
-        .fontSize(9)
+        .fontSize(8)
         .fillColor(ink.navy)
-        .text(this.safe(this.tournament.name), 68, 21, { width: this.width - 32, height: 22 });
-      d.moveTo(36, 43)
-        .lineTo(d.page.width - 36, 43)
+        .text('JUDO CHILD LEAGUE', 78, 18, { width: split - 50 });
+      d.fontSize(10).text(this.safe(this.tournament.name), 78, 31, {
+        width: split - 50,
+        height: 34,
+        ellipsis: true,
+      });
+      const right = 36 + split + 12;
+      const boxWidth = this.width - split - 12;
+      d.rect(right, 16, boxWidth, 54).fillAndStroke(ink.blueLight, ink.navy);
+      d.font('Bold')
+        .fontSize(10)
+        .fillColor(ink.navy)
+        .text(
+          this.sectionTitle.split(' · ').slice(1).join(' · ') || this.sectionTitle,
+          right + 10,
+          24,
+          { width: boxWidth - (this.drawCategory ? 86 : 20), height: 24, ellipsis: true },
+        );
+      if (this.drawCategory) {
+        const category = this.drawCategory;
+        const weight =
+          category.maxWeightGrams === null
+            ? `+${(category.minWeightGrams ?? 0) / 1000}`
+            : `−${category.maxWeightGrams / 1000}`;
+        d.rect(right + boxWidth - 70, 22, 62, 22).fill('#c8102e');
+        d.font('Bold')
+          .fontSize(11)
+          .fillColor('#ffffff')
+          .text(`${weight} кг`, right + boxWidth - 67, 27, {
+            width: 56,
+            height: 15,
+            align: 'center',
+          });
+      }
+      d.font('Regular')
+        .fontSize(7)
+        .fillColor(ink.navy)
+        .text(
+          (this.drawCategory
+            ? `${this.text('Участников', 'Қатысушылар')}: ${this.drawCategory.entries.length}     `
+            : '') + this.text('Татами: ______', 'Татами: ______'),
+          right + 10,
+          55,
+          {
+            width: boxWidth - 20,
+          },
+        );
+      d.moveTo(36, 78)
+        .lineTo(d.page.width - 36, 78)
         .strokeColor(ink.navy)
-        .lineWidth(0.6)
+        .lineWidth(0.7)
         .stroke();
-      d.font('Bold').fontSize(13).text(this.sectionTitle, 36, 49, { width: this.width });
+      d.rect(36, 88, this.width, 18).fill(ink.navy);
+      d.font('Bold')
+        .fontSize(10)
+        .fillColor('#ffffff')
+        .text(this.sectionTitle.split(' · ')[0], 43, 91, { width: this.width - 14, height: 13 });
       d.font('Regular')
         .fontSize(7)
         .fillColor(ink.muted)
-        .text(this.safe(this.subtitle), 36, d.y + 5, { width: this.width });
+        .text(this.safe(this.subtitle), 36, 110, { width: this.width });
       d.y += 12;
       this.headerBottom = d.y;
       return;
@@ -223,6 +281,17 @@ export class ProtocolPdf {
   line(value: string, size = 10, color: string = ink.navy) {
     const d = this.doc;
     value = this.safe(value);
+    if (size >= 12) {
+      d.font('Bold').fontSize(size);
+      const height = d.heightOfString(value, { width: this.width - 16 }) + 12;
+      this.ensure(height + 8);
+      const top = d.y;
+      d.rect(36, top, this.width, height).fill(ink.navy);
+      d.fillColor('#ffffff').text(value, 44, top + 6, { width: this.width - 16 });
+      d.y = top + height + 8;
+      d.x = 36;
+      return;
+    }
     d.font(size >= 12 ? 'Bold' : 'Regular').fontSize(size);
     this.ensure(d.heightOfString(value, { width: this.width }) + 8);
     d.font(size >= 12 ? 'Bold' : 'Regular')

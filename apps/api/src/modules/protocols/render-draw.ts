@@ -9,6 +9,7 @@ import { paintDrawPlaces } from './pdf-draw-places.js';
 import { scoreLegend } from './pdf-bout-card.js';
 /** Paginate by three rounds/eight source slots, never shrink an entire 128-person bracket onto A4. */
 export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: string) {
+  pdf.setDrawCategory(c);
   const text = pdf.text,
     data = categoryResults(c);
   const title = `${text('Сетка', 'Тор')} · ${c.name}`;
@@ -103,6 +104,7 @@ export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: stri
         title,
         `${subtitle} · ${text('Лист сетки', 'Тор парағы')} ${pageIndex + 1}/${pages.length}`,
         false,
+        true,
       );
       const d = pdf.doc,
         top = d.y + 20,
@@ -149,7 +151,7 @@ export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: stri
           (n) => n.id === `r${card.round + 1}-m${Math.floor(card.index / 2) + 1}`,
         );
         if (parent)
-          d.strokeColor('#8999ae')
+          d.strokeColor(ink.navy)
             .lineWidth(1)
             .moveTo(card.x + cardW, card.y + cardH / 2)
             .lineTo(card.x + cardW + gap / 2, card.y + cardH / 2)
@@ -245,7 +247,7 @@ export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: stri
           : undefined;
       const y = top + i * 158;
       if (rep) {
-        d.strokeColor('#8999ae')
+        d.strokeColor(ink.navy)
           .lineWidth(1)
           .moveTo(36 + cardW, y + 58)
           .lineTo(rightX, y + 58)

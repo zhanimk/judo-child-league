@@ -12,7 +12,7 @@ export function paintMatchNumber(
 ) {
   const d = pdf.doc;
   const top = y + height / 2 - 12;
-  d.roundedRect(x, top, matchNumberGutter - 3, 24, 3).fillAndStroke('#ffffff', ink.line);
+  d.roundedRect(x, top, matchNumberGutter - 3, 24, 3).fillAndStroke('#ffffff', ink.navy);
   d.font('Bold')
     .fontSize(6)
     .fillColor(ink.muted)
@@ -23,7 +23,7 @@ export function paintMatchNumber(
     });
   d.font('Bold')
     .fontSize(8)
-    .fillColor(ink.navy)
+    .fillColor('#c8102e')
     .text(String(number), x, top + 11, {
       width: matchNumberGutter - 3,
       height: 11,

@@ -52,9 +52,9 @@ export function compactDraw(
   for (const pair of all)
     for (const slot of [pair.white, pair.blue]) {
       const [person, ...club] = pdf.safe(name(slot)).split('\n');
-      d.font('Bold').fontSize(6.5);
+      d.font('Bold').fontSize(8);
       const nh = d.heightOfString(person, { width: measureWidth - matchNumberGutter - 12 });
-      d.font('Regular').fontSize(6);
+      d.font('Regular').fontSize(7);
       const ch = club.length
         ? d.heightOfString(club.join(' '), { width: measureWidth - matchNumberGutter - 12 })
         : 0;
@@ -63,11 +63,9 @@ export function compactDraw(
   const height = 11 + half * 2,
     pitch = height + 3;
   // Reserve room under the tree for both repechage paths; places use the final column.
-  d.font('Bold').fontSize(13);
-  const titleHeight = d.heightOfString(pdf.safe(title), { width: 523.28 });
   d.font('Regular').fontSize(7);
   const subtitleHeight = d.heightOfString(pdf.safe(subtitle), { width: 523.28 });
-  const top = Math.max(96, 49 + titleHeight + 5 + subtitleHeight + 12),
+  const top = Math.max(142, 110 + subtitleHeight + 16),
     treeHeight = pitch * 2 ** (rounds - 1);
   const extraHeight = extra.length ? height + 22 + (draw.bronzeByes?.length ? 16 : 0) : 0;
   if (top + treeHeight > 785 || extra.length > 4) return false;
@@ -80,7 +78,7 @@ export function compactDraw(
       `${p.place}. ${p.entry ? p.entry.lastName + ' ' + p.entry.firstName : '—'}`,
       { width: width - 10 },
     );
-    d.font('Regular').fontSize(6);
+    d.font('Regular').fontSize(7);
     return nh <= 20 && d.heightOfString(p.entry?.club ?? '', { width: width - 10 }) <= 9;
   });
   const sidebarFits =
@@ -116,15 +114,19 @@ export function compactDraw(
       x += matchNumberGutter;
       w -= matchNumberGutter;
     }
-    d.lineWidth(0.5).rect(x, y, w, height).fillAndStroke('#fff', ink.line);
-    d.rect(x + 1, y + 1, w - 2, 10).fill(ink.pale);
-    d.font('Bold')
-      .fontSize(6)
-      .fillColor(ink.muted)
-      .text(id ? resultLabel(id) : 'BYE', x + 4, y + 1, {
-        width: w - 8,
-        height: 9,
-      });
+    d.strokeColor(ink.navy)
+      .lineWidth(0.75)
+      .moveTo(x, y)
+      .lineTo(x + w, y)
+      .lineTo(x + w, y + height)
+      .lineTo(x, y + height)
+      .stroke();
+    if (row?.status === 'CONFIRMED' && id) {
+      d.font('Regular')
+        .fontSize(6.5)
+        .fillColor(ink.navy)
+        .text(resultLabel(id), x + 4, y + 1, { width: w - 8, height: 9 });
+    }
     for (const [i, slot] of [white, blue].entries()) {
       const sy = y + 11 + i * half;
       const label = pdf.safe(name(slot));
@@ -133,12 +135,12 @@ export function compactDraw(
         row?.status === 'CONFIRMED' &&
         !!row.winnerEntryId &&
         row.winnerEntryId === (i ? row.blueEntryId : row.whiteEntryId);
-      d.rect(x + 1, sy, w - 2, half - 1).fill(won ? '#edf6ef' : i ? ink.blueLight : '#fff');
-      d.rect(x + 1, sy, 2, half - 1).fill(i ? ink.blue : '#aab8cb');
-      d.font('Bold').fontSize(6.5).fillColor(ink.navy);
+      if (won) d.rect(x + 1, sy, w - 2, half - 1).fill('#edf6ef');
+
+      d.font('Bold').fontSize(8).fillColor(ink.navy);
       const nh = d.heightOfString(person, { width: w - 12 });
       d.text(person, x + 6, sy + 1, { width: w - 12, height: nh + 0.1 });
-      d.font('Regular').fontSize(6).fillColor(ink.muted);
+      d.font('Regular').fontSize(7).fillColor(ink.muted);
       const ch = club.length ? d.heightOfString(club.join(' '), { width: w - 12 }) : 0;
       if (ch) d.text(club.join(' '), x + 6, sy + nh + 1, { width: w - 12, height: ch + 0.1 });
       if (row?.status === 'CONFIRMED' && row.state) {
@@ -178,7 +180,7 @@ export function compactDraw(
       (p) => p.id === `r${card.round + 1}-m${Math.floor(card.index / 2) + 1}`,
     );
     if (parent)
-      d.strokeColor('#8999ae')
+      d.strokeColor(ink.navy)
         .lineWidth(0.7)
         .moveTo(card.x + width, card.y + height / 2)
         .lineTo(card.x + width + gap / 2, card.y + height / 2)
@@ -240,7 +242,7 @@ export function compactDraw(
         height: 10,
       });
     if (rep) {
-      d.strokeColor('#8999ae')
+      d.strokeColor(ink.navy)
         .moveTo(gx + w, ey + height / 2)
         .lineTo(gx + w + 10, ey + height / 2)
         .stroke();
@@ -284,7 +286,7 @@ export function compactDraw(
           { width: width - 10, height: 20 },
         );
       d.font('Regular')
-        .fontSize(6)
+        .fontSize(7)
         .fillColor(ink.muted)
         .text(p.entry?.club ?? '', final.x + 5, py + 45 + i * 34, { width: width - 10, height: 9 });
       d.fillColor(ink.navy);
@@ -293,6 +295,7 @@ export function compactDraw(
     // Short trees leave a wide strip below; no repeated podium cards.
     const py2 = ey + (extra.length ? height + 12 : 0) + (draw.bronzeByes?.length ? 16 : 0);
     d.y = py2;
+    pdf.line(pdf.text('Итоговые места', 'Қорытынды орындар'), 12);
     pdf.table(
       [pdf.text('Место', 'Орын'), pdf.text('Участник', 'Қатысушы'), pdf.text('Клуб', 'Клуб')],
       places.rows.map((p) => [
@@ -305,7 +308,7 @@ export function compactDraw(
     );
   }
   d.font('Regular')
-    .fontSize(6)
+    .fontSize(7)
     .fillColor(ink.muted)
     .text(
       pdf.text(

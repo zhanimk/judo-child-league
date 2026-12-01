@@ -28,12 +28,17 @@ export function paintDrawCard(
         ? 0
         : 1
       : null;
-  d.roundedRect(x, y, width, height, 5).fillAndStroke('#ffffff', '#bdcbe0');
+  d.roundedRect(x, y, width, height, 5).fillAndStroke('#ffffff', ink.navy);
   d.roundedRect(x + 1, y + 1, width - 2, header, 4).fill(ink.pale);
   d.font('Bold')
     .fontSize(7)
-    .fillColor(ink.muted)
-    .text(pdf.safe(bout.label), x + 6, y + 3, { width: width - 12, height: 10, ellipsis: true });
+    .fillColor(ink.navy)
+    .text(
+      record?.status === 'CONFIRMED' || bout.label === 'BYE' ? pdf.safe(bout.label) : '',
+      x + 6,
+      y + 3,
+      { width: width - 12, height: 10, ellipsis: true },
+    );
   for (const [i, label] of [bout.white, bout.blue].entries()) {
     const sy = y + header + i * half;
     const [name, ...club] = pdf.safe(label).split('\n');
@@ -42,7 +47,7 @@ export function paintDrawCard(
         ? (record.state as unknown as MatchState)
         : null;
     const score = state ? scoreboardScores(state, i === 0 ? 'WHITE' : 'BLUE') : null;
-    d.rect(x + 1, sy, width - 2, half).fill(i ? '#f5f8ff' : '#ffffff');
+    d.rect(x + 1, sy, width - 2, half).fill('#ffffff');
     d.roundedRect(x + 5, sy + 5, 11, 15, 2).fillAndStroke(i ? ink.blue : '#ffffff', '#b1c0d5');
     d.font('Bold')
       .fontSize(7)
@@ -78,7 +83,7 @@ export function paintDrawCard(
           sy + half - 10,
           { width: tw, height: 9 },
         );
-    d.strokeColor('#d6e0ee')
+    d.strokeColor(ink.navy)
       .lineWidth(0.5)
       .moveTo(x + 1, sy + half)
       .lineTo(x + width - 1, sy + half)
@@ -93,7 +98,7 @@ export function paintDrawCard(
         ? pdf.text('Проход без схватки', 'Белдесусіз өту')
         : record?.status === 'CONFIRMED'
           ? pdf.text('Без победителя', 'Жеңімпаз жоқ')
-          : pdf.text('Ожидает', 'Күтілуде');
+          : '';
   d.rect(x + 1, y + height - footer, width - 2, footer - 1).fill(
     winnerSide !== null ? '#edf6ef' : '#ffffff',
   );
