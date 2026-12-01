@@ -180,11 +180,20 @@ export function renderProtocol(
         continue;
       }
       if (k === 'PARTICIPANTS') {
-        pdf.section(
-          `${text(...titles[k])} · ${c.name}`,
-          `${c.birthYearFrom}-${c.birthYearTo} · ${t.startDate} · ${t.venue}`,
-        );
-        pdf.line(`${c.entries.length} ${text('участников', 'қатысушы')}`);
+        pdf.section(`${text(...titles[k])} · ${c.name}`, '', false, false, [
+          {
+            label: text('Годы рождения', 'Туған жылдары'),
+            value: `${c.birthYearFrom}–${c.birthYearTo}`,
+          },
+          {
+            label: text('Весовая категория', 'Салмақ санаты'),
+            value:
+              c.maxWeightGrams === null
+                ? `+${(c.minWeightGrams ?? 0) / 1000} кг`
+                : `−${c.maxWeightGrams / 1000} кг`,
+          },
+          { label: text('Участников', 'Қатысушылар'), value: String(c.entries.length) },
+        ]);
         pdf.table(
           [
             '№',

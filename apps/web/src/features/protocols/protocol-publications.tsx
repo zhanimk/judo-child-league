@@ -351,17 +351,24 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
           </button>
         )}
 
-        <dialog ref={dialog} className="protocol-export" aria-labelledby={dialogTitle}>
-          <button type="button" onClick={() => dialog.current?.close()}>
-            {text('Закрыть', 'Жабу')} ×
-          </button>
-          <h2 id={dialogTitle}>{text('Создать PDF', 'PDF жасау')}</h2>
-          <p>
-            {text(
-              'Выберите вид документа. Все категории турнира включаются одним действием.',
-              'Құжат түрін таңдаңыз. Турнирдің барлық санаттары бір әрекетпен қосылады.',
-            )}
-          </p>
+        <dialog
+          ref={dialog}
+          className="protocol-export protocol-create-dialog"
+          aria-labelledby={dialogTitle}
+        >
+          <header className="protocol-create-heading">
+            <div>
+              <h2 id={dialogTitle}>{text('Создать PDF', 'PDF жасау')}</h2>
+              <p>{text('Документ, язык и категории', 'Құжат, тіл және санаттар')}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => dialog.current?.close()}
+              aria-label={text('Закрыть окно', 'Терезені жабу')}
+            >
+              ×
+            </button>
+          </header>
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -369,7 +376,9 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
             }}
           >
             <fieldset disabled={blocked || !!selection}>
-              <legend>{text('Создать новую версию', 'Жаңа нұсқа жасау')}</legend>
+              <legend className="sr-only">
+                {text('Параметры документа', 'Құжат параметрлері')}
+              </legend>
               <div className="protocol-fields">
                 <label>
                   {text('Документ', 'Құжат')}
@@ -443,16 +452,19 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
                   )}
                 </p>
               )}
-              <label>
-                {text('Комментарий (необязательно)', 'Түсініктеме (міндетті емес)')}
-                <textarea
-                  rows={2}
-                  maxLength={500}
-                  value={reason}
-                  onChange={(event) => setReason(event.target.value)}
-                  placeholder={text('3–500 символов', '3–500 таңба')}
-                />
-              </label>
+              <details className="protocol-create-comment">
+                <summary>{text('Добавить комментарий', 'Түсініктеме қосу')}</summary>
+                <label>
+                  {text('Комментарий (необязательно)', 'Түсініктеме (міндетті емес)')}
+                  <textarea
+                    rows={2}
+                    maxLength={500}
+                    value={reason}
+                    onChange={(event) => setReason(event.target.value)}
+                    placeholder={text('Необязательно', 'Міндетті емес')}
+                  />
+                </label>
+              </details>
               <button
                 className="solid-button"
                 type="submit"

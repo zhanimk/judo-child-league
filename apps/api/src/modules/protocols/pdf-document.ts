@@ -25,6 +25,7 @@ export class ProtocolPdf {
   readonly finished: Promise<Buffer>;
   private sectionTitle = '';
   private subtitle = '';
+  private facts: { label: string; value: string }[] = [];
   private landscape = false;
   private compactHeader = false;
   private headerBottom = 0;
@@ -68,9 +69,16 @@ export class ProtocolPdf {
   get width() {
     return this.doc.page.width - 72;
   }
-  section(title: string, subtitle = '', landscape = false, compactHeader = false) {
+  section(
+    title: string,
+    subtitle = '',
+    landscape = false,
+    compactHeader = false,
+    facts: { label: string; value: string }[] = [],
+  ) {
     this.sectionTitle = this.safe(title);
     this.subtitle = this.safe(subtitle);
+    this.facts = facts;
     this.landscape = landscape;
     this.compactHeader = compactHeader;
     this.page();
@@ -148,14 +156,65 @@ export class ProtocolPdf {
       });
     if (!compact && category.length)
       d.fontSize(12).text(category.join(' · '), 36, d.y + 4, { width: this.width });
-    d.font('Regular')
-      .fontSize(compact ? 7.5 : 8)
-      .fillColor(ink.muted)
-      .text(this.safe(`${this.tournament.city} · ${this.subtitle}`), 36, d.y + 5, {
-        width: this.width,
-      });
-    d.y += compact ? 10 : 13;
+    if (compact) {
+      d.font('Regular')
+        .fontSize(7.5)
+        .fillColor(ink.muted)
+        .text(this.safe(`${this.tournament.city} · ${this.subtitle}`), 36, d.y + 5, {
+          width: this.width,
+        });
+      d.y += 10;
+    } else {
+      this.factBlocks([
+        {
+          label: this.text('Место проведения', 'Өтетін орын'),
+          value: `${this.tournament.city} · ${this.tournament.venue}`,
+        },
+        {
+          label: this.text('Дата', 'Күні'),
+          value:
+            this.tournament.startDate === this.tournament.endDate
+              ? this.tournament.startDate
+              : `${this.tournament.startDate} — ${this.tournament.endDate}`,
+        },
+        ...this.facts,
+        ...(this.subtitle
+          ? [{ label: this.text('Сведения', 'Мәліметтер'), value: this.subtitle }]
+          : []),
+      ]);
+    }
     this.headerBottom = d.y;
+  }
+
+  private factBlocks(facts: { label: string; value: string }[]) {
+    const d = this.doc;
+    const columns = facts.length <= 2 ? 2 : 3;
+    const gap = 8;
+    const width = (this.width - gap * (columns - 1)) / columns;
+    let top = d.y + 12;
+    for (let start = 0; start < facts.length; start += columns) {
+      const group = facts.slice(start, start + columns);
+      d.font('Regular').fontSize(8.5);
+      const height = Math.max(
+        43,
+        ...group.map((item) => d.heightOfString(this.safe(item.value), { width: width - 20 }) + 29),
+      );
+      group.forEach((item, index) => {
+        const x = 36 + index * (width + gap);
+        d.roundedRect(x, top, width, height, 5).fill(ink.pale);
+        d.font('Regular')
+          .fontSize(7)
+          .fillColor(ink.muted)
+          .text(this.safe(item.label), x + 10, top + 8, { width: width - 20 });
+        d.font('Regular')
+          .fontSize(8.5)
+          .fillColor(ink.navy)
+          .text(this.safe(item.value), x + 10, top + 21, { width: width - 20 });
+      });
+      top += height + gap;
+    }
+    d.y = top + 8;
+    d.x = 36;
   }
 
   ensure(height: number) {
