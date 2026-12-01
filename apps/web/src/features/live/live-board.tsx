@@ -9,6 +9,7 @@ import {
   restoreMatchPending,
   saveMatchPending,
   mayRetryMatch,
+  matchRetryBlock,
   deliverMatchPacket,
   isUnknownMatchFailure,
   reviewedMatchArchive,
@@ -159,17 +160,21 @@ export function LiveBoard({
     setPending(p);
   }
   async function execute(p: PendingMatchCommand) {
-    if (
-      lock.current ||
-      pendingInvalid ||
-      !connected ||
-      !lease.connected ||
-      lease.busy ||
-      lease.pending ||
-      lease.corrupt ||
-      (operator && (!offline.restored || offline.arming || !!offline.journal))
-    )
+    const blockedBy = matchRetryBlock({
+      busy: lock.current,
+      invalid: !!pendingInvalid,
+      connected,
+      controlConnected: lease.connected,
+      controlBusy: lease.busy,
+      controlPending: !!lease.pending,
+      controlCorrupt: lease.corrupt,
+      offlineReady: !operator || (offline.restored && !offline.arming),
+      offlineActive: operator && !!offline.journal,
+    });
+    if (blockedBy) {
+      setError(retryExplanation(blockedBy));
       return;
+    }
     const exactRetry = pending && JSON.stringify(pending) === JSON.stringify(p);
     if (
       !sameGrant(p.payload, lease.grant) &&
@@ -246,11 +251,22 @@ export function LiveBoard({
         setError(m ? text(...m) : authMessage(e.message, locale === 'kk'));
       } else
         setError(
-          text(
-            'Ответ не получен. Повторите ту же команду кнопкой ниже.',
-            'Жауап алынбады. Төмендегі батырмамен сол команданы қайталаңыз.',
-          ),
+          e instanceof Error && e.message === 'MATCH_RECEIPT_INVALID'
+            ? text(
+                'Ответ сервера получен, но не прошёл проверку (MATCH_RECEIPT_INVALID). Команда сохранена. Скачайте исходную запись для администратора.',
+                'Сервер жауабы алынды, бірақ тексеруден өтпеді (MATCH_RECEIPT_INVALID). Команда сақталған. Бастапқы жазбаны әкімшіге жүктеңіз.',
+              )
+            : e instanceof ApiError
+              ? text(
+                  `Сервер вернул HTTP ${e.status}. Команда сохранена для повтора; если ошибка повторяется, передайте исходную запись администратору.`,
+                  `Сервер HTTP ${e.status} қатесін қайтарды. Команда қайталауға сақталған; қате қайталанса, бастапқы жазбаны әкімшіге беріңіз.`,
+                )
+              : text(
+                  'Ответ сервера не получен. Команда сохранена без изменений; повторите её после восстановления связи.',
+                  'Сервер жауабы алынбады. Команда өзгеріссіз сақталған; байланыс қалпына келгенде қайталаңыз.',
+                ),
         );
+
       await load();
       await lease.refresh();
     } finally {
@@ -267,6 +283,58 @@ export function LiveBoard({
     device.deviceId,
     { admin: lease.context?.workRole === 'ADMIN', connected: connected && lease.connected, view },
   );
+  function retryExplanation(code: string) {
+    const reasons: Record<string, [string, string]> = {
+      COMMAND_IN_PROGRESS: [
+        'Дождитесь завершения текущей команды.',
+        'Ағымдағы команданың аяқталуын күтіңіз.',
+      ],
+      SERVER_UNAVAILABLE: [
+        'Нет подтверждённой связи с сервером или проверкой доступа к татами.',
+        'Сервермен не татами рұқсатын тексерумен расталған байланыс жоқ.',
+      ],
+      CONTROL_PENDING: [
+        'Сначала проверьте сохранённую команду доступа в блоке управления татами выше.',
+        'Алдымен жоғарыдағы татамиді басқару бөлімінде сақталған рұқсат командасын тексеріңіз.',
+      ],
+      SAVED_CONTROL_INVALID: [
+        'Сохранённые данные управления требуют сверки администратора.',
+        'Сақталған басқару деректерін әкімші тексеруі керек.',
+      ],
+      OFFLINE_RESTORING: [
+        'Восстанавливается автономный журнал. Дождитесь его загрузки.',
+        'Автономды журнал қалпына келтірілуде. Жүктелуін күтіңіз.',
+      ],
+      OFFLINE_ACTIVE: [
+        'Сначала сверяйте автономный журнал и верните управление серверу.',
+        'Алдымен автономды журналды салыстырып, басқаруды серверге қайтарыңыз.',
+      ],
+      SAVED_MATCH_INVALID: [
+        'Исходная запись не читается. Скачайте её для сверки администратором.',
+        'Бастапқы жазба оқылмайды. Әкімші тексеруі үшін жүктеңіз.',
+      ],
+      CONTROL_GENERATION_STALE: [
+        'Сменился доступ к татами. Сохраните исходную запись и передайте администратору для сверки.',
+        'Татами рұқсаты өзгерген. Бастапқы жазбаны сақтап, әкімшіге тексеруге беріңіз.',
+      ],
+    };
+    return reasons[code] ? text(...reasons[code]) : authMessage(code, locale === 'kk');
+  }
+  const retryBlockedBy =
+    matchRetryBlock({
+      busy,
+      invalid: !!pendingInvalid,
+      connected,
+      controlConnected: lease.connected,
+      controlBusy: lease.busy,
+      controlPending: !!lease.pending,
+      controlCorrupt: lease.corrupt,
+      offlineReady: !operator || (offline.restored && !offline.arming),
+      offlineActive: operator && !!offline.journal,
+    }) ??
+    (pending && !mayRetryMatch(pending, lease.grant, lease.context?.workRole === 'ADMIN')
+      ? 'CONTROL_GENERATION_STALE'
+      : null);
   function send(action: MatchAction) {
     if (offline.journal) {
       void offline.send(action);
@@ -553,22 +621,13 @@ export function LiveBoard({
         </p>
       )}
       {operator && pending && (
-        <button
-          disabled={
-            busy ||
-            !connected ||
-            !lease.connected ||
-            !mayRetryMatch(pending, lease.grant, lease.context?.workRole === 'ADMIN') ||
-            !offline.restored ||
-            !!offline.journal
-          }
-          onClick={() => void execute(pending)}
-        >
+        <button disabled={!!retryBlockedBy} onClick={() => void execute(pending)}>
           {text('Повторить неподтверждённую команду', 'Жауабы алынбаған команданы қайталау')}
         </button>
       )}
       {operator && (pending || pendingInvalid) && (
         <div className="control-pending">
+          {retryBlockedBy && <p role="status">{retryExplanation(retryBlockedBy)}</p>}
           <p>
             {text(
               'Исход спортивной команды требует сверки. Её устройство и поколение управления не изменяются при повторе.',

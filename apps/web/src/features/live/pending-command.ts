@@ -137,3 +137,25 @@ export function reviewedMatchArchive(
     reviewedAt: now,
   };
 }
+
+/** The retry button and transport must share these gates: no clickable silent no-op. */
+export function matchRetryBlock(input: {
+  busy: boolean;
+  invalid: boolean;
+  connected: boolean;
+  controlConnected: boolean;
+  controlBusy: boolean;
+  controlPending: boolean;
+  controlCorrupt: boolean;
+  offlineReady: boolean;
+  offlineActive: boolean;
+}) {
+  if (input.invalid) return 'SAVED_MATCH_INVALID';
+  if (input.busy || input.controlBusy) return 'COMMAND_IN_PROGRESS';
+  if (!input.connected || !input.controlConnected) return 'SERVER_UNAVAILABLE';
+  if (input.controlCorrupt) return 'SAVED_CONTROL_INVALID';
+  if (input.controlPending) return 'CONTROL_PENDING';
+  if (!input.offlineReady) return 'OFFLINE_RESTORING';
+  if (input.offlineActive) return 'OFFLINE_ACTIVE';
+  return null;
+}

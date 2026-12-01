@@ -320,3 +320,31 @@ test('rest skip survives exact retry and reload only as an explicit START flag',
       /SAVED_MATCH_INVALID/,
     );
 });
+
+test('pending match retry exposes every transport blocker instead of a clickable no-op', async () => {
+  const { matchRetryBlock } = await import('../src/features/live/pending-command.ts');
+  const ready = {
+    busy: false,
+    invalid: false,
+    connected: true,
+    controlConnected: true,
+    controlBusy: false,
+    controlPending: false,
+    controlCorrupt: false,
+    offlineReady: true,
+    offlineActive: false,
+  };
+  assert.equal(matchRetryBlock(ready), null);
+  for (const [key, value, expected] of [
+    ['busy', true, 'COMMAND_IN_PROGRESS'],
+    ['controlBusy', true, 'COMMAND_IN_PROGRESS'],
+    ['controlPending', true, 'CONTROL_PENDING'],
+    ['controlCorrupt', true, 'SAVED_CONTROL_INVALID'],
+    ['connected', false, 'SERVER_UNAVAILABLE'],
+    ['controlConnected', false, 'SERVER_UNAVAILABLE'],
+    ['offlineReady', false, 'OFFLINE_RESTORING'],
+    ['offlineActive', true, 'OFFLINE_ACTIVE'],
+    ['invalid', true, 'SAVED_MATCH_INVALID'],
+  ] as const)
+    assert.equal(matchRetryBlock({ ...ready, [key]: value }), expected);
+});
