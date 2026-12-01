@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { liveClockProjection } from '../live/clock-projection';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { scoreboardScores, type MatchState } from '@judo/engine/match';
 import { request } from '../tournaments/api';
@@ -127,7 +128,7 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
     poller.current = currentPoller;
     void refresh();
     const clockTimer = setInterval(
-      () => setProjection(Math.min(2500, performance.now() - received.current)),
+      () => setProjection(liveClockProjection(received.current, performance.now())),
       100,
     );
     const unsubscribe = subscribeTournament(tournamentId, (e) => {

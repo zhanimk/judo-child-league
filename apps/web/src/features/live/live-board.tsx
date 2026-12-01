@@ -1,4 +1,5 @@
 'use client';
+import { liveClockProjection } from './clock-projection';
 import { useOfflineMatch } from '../offline/use-offline-match';
 import { useTabDevice } from '../auth/use-tab-device';
 import { useControlLease } from '../auth/use-control-lease';
@@ -150,7 +151,7 @@ export function LiveBoard({
   }, [view?.tournamentId, tatamiId, load]);
   useEffect(() => {
     const timer = setInterval(
-      () => setProjection(Math.min(1000, Math.max(0, performance.now() - received.current))),
+      () => setProjection(liveClockProjection(received.current, performance.now())),
       100,
     );
     return () => clearInterval(timer);
