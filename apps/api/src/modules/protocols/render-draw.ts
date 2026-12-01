@@ -14,7 +14,7 @@ export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: stri
     data = categoryResults(c);
   const title = `${text('Сетка', 'Тор')} · ${c.name}`;
   if (!data) {
-    pdf.section(title, subtitle);
+    pdf.section(title, subtitle, true, true);
     pdf.line(text('Жеребьёвка ещё не проведена', 'Жеребе әлі өткізілмеген'));
     return;
   }
@@ -69,7 +69,7 @@ export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: stri
       pdf.section(
         title,
         `${subtitle} · ${pool.id ? text('Группа ', 'Топ ') + pool.id : text('Каждый с каждым', 'Әрқайсысы әрқайсысымен')}`,
-        false,
+        true,
         true,
       );
       paintRoundMatrix(pdf, c, pool.id || undefined);
@@ -103,7 +103,7 @@ export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: stri
       pdf.section(
         title,
         `${subtitle} · ${text('Лист сетки', 'Тор парағы')} ${pageIndex + 1}/${pages.length}`,
-        false,
+        true,
         true,
       );
       const d = pdf.doc,
@@ -113,7 +113,7 @@ export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: stri
         columns = v.endRound - v.startRound + 1,
         cardW = (chartWidth - gap * (columns - 1)) / columns,
         pitch = Math.min(150, (d.page.height - 82 - top) / (v.leafCount / 2 ** v.startRound)),
-        cardH = Math.min(132, pitch - 18);
+        cardH = Math.min(132, pitch - 6);
       const cards = nodes
         .filter(
           (n) =>
@@ -205,7 +205,12 @@ export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: stri
       if (pageIndex === pages.length - 1 && !draw.matches.some((m) => m.stage === 'BRONZE')) {
         const placesY = Math.max(...cards.map((card) => card.y + cardH)) + 22;
         if (placesY + 400 > d.page.height - 55)
-          pdf.section(title, `${subtitle} · ${text('Итоговые места', 'Қорытынды орындар')}`);
+          pdf.section(
+            title,
+            `${subtitle} · ${text('Итоговые места', 'Қорытынды орындар')}`,
+            true,
+            true,
+          );
         else d.y = placesY;
         paintDrawPlaces(pdf, c, 36, d.y, pdf.width);
       }
@@ -216,7 +221,8 @@ export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: stri
     pdf.section(
       title,
       `${subtitle} · ${text('Утешение и итоговые места', 'Жұбаныш және қорытынды орындар')}`,
-      false,
+      true,
+      true,
     );
     const d = pdf.doc,
       top = d.y + 24;
@@ -264,6 +270,14 @@ export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: stri
     }
     d.y = top + 300;
     scoreLegend(pdf);
+    if (d.y + 190 > d.page.height - 55)
+      pdf.section(
+        title,
+        `${subtitle} · ${text('Итоговые места', 'Қорытынды орындар')}`,
+        true,
+        true,
+      );
+    pdf.line(text('Итоговые места', 'Қорытынды орындар'), 12);
     paintDrawPlaces(pdf, c, 36, d.y + 12, pdf.width, true);
   }
 }

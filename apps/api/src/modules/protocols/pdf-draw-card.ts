@@ -18,8 +18,8 @@ export function paintDrawCard(
     width -= matchNumberGutter;
   }
   const d = pdf.doc;
-  const header = 15,
-    footer = 17,
+  const header = height >= 110 ? 15 : 0,
+    footer = height >= 110 ? 17 : 10,
     half = (height - header - footer) / 2;
   const record = bout.record;
   const winnerSide =
@@ -29,12 +29,14 @@ export function paintDrawCard(
         : 1
       : null;
   d.roundedRect(x, y, width, height, 5).fillAndStroke('#ffffff', ink.navy);
-  d.roundedRect(x + 1, y + 1, width - 2, header, 4).fill(ink.pale);
+  if (header) d.roundedRect(x + 1, y + 1, width - 2, header, 4).fill(ink.pale);
   d.font('Bold')
     .fontSize(7)
     .fillColor(ink.navy)
     .text(
-      record?.status === 'CONFIRMED' || bout.label === 'BYE' ? pdf.safe(bout.label) : '',
+      header && (record?.status === 'CONFIRMED' || bout.label === 'BYE')
+        ? pdf.safe(bout.label)
+        : '',
       x + 6,
       y + 3,
       { width: width - 12, height: 10, ellipsis: true },
@@ -58,7 +60,7 @@ export function paintDrawCard(
         align: 'center',
       });
     const tw = width - 28,
-      nameHeight = half - 22;
+      nameHeight = half - 25;
     let size = 9;
     d.font('Bold').fontSize(size);
     while (size > 6.5 && d.heightOfString(name, { width: tw }) > nameHeight)

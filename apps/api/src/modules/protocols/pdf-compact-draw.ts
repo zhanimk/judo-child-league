@@ -40,13 +40,13 @@ export function compactDraw(
   if (!nodes.length || rounds > 4 || draw.pools) return false;
   const d = pdf.doc,
     gap = 10,
-    width = (523.28 - gap * (rounds - 1)) / rounds;
+    width = (769.89 - gap * (rounds - 1)) / rounds;
   const extra = finalPage
     ? draw.matches.filter((m) => m.stage === 'BRONZE' || m.stage === 'REPECHAGE')
     : [];
   const all = [...nodes.map((n) => ({ white: n.white, blue: n.blue })), ...extra];
   const measureWidth = extra.some((m) => m.stage === 'REPECHAGE')
-    ? Math.min(width, (523.28 - 36) / 4)
+    ? Math.min(width, (769.89 - 36) / 4)
     : width;
   let half = 22;
   for (const pair of all)
@@ -64,12 +64,12 @@ export function compactDraw(
     pitch = height + 3;
   // Reserve room under the tree for both repechage paths; places use the final column.
   d.font('Regular').fontSize(7);
-  const subtitleHeight = d.heightOfString(pdf.safe(subtitle), { width: 523.28 });
+  const subtitleHeight = d.heightOfString(pdf.safe(subtitle), { width: 769.89 });
   const top = Math.max(142, 110 + subtitleHeight + 16),
     treeHeight = pitch * 2 ** (rounds - 1);
   const extraHeight = extra.length ? height + 22 + (draw.bronzeByes?.length ? 16 : 0) : 0;
-  if (top + treeHeight > 785 || extra.length > 4) return false;
-  const extraPage = top + treeHeight + extraHeight > 785;
+  if (top + treeHeight > 540.28 || extra.length > 4) return false;
+  const extraPage = top + treeHeight + extraHeight > 540.28;
   const podium = drawPlaces(c);
   const sidebarY = top + treeHeight / 2 + height / 2 + 18;
   const sidebarTextFits = podium.rows.every((p) => {
@@ -89,16 +89,17 @@ export function compactDraw(
       d.font('Bold').fontSize(9);
       const nh = d.heightOfString(
         row.entry ? row.entry.lastName + ' ' + row.entry.firstName : '—',
-        { width: 523.28 * 0.5 - 16 },
+        { width: 769.89 * 0.5 - 16 },
       );
       d.font('Regular').fontSize(9);
-      const ch = d.heightOfString(row.entry?.club ?? '', { width: 523.28 * 0.4 - 16 });
+      const ch = d.heightOfString(row.entry?.club ?? '', { width: 769.89 * 0.4 - 16 });
       rowsHeight += Math.max(30, nh + 12, ch + 12);
     }
-    if (top + treeHeight + 16 + (extra.length ? height + 12 : 0) + rowsHeight > 785) return false;
+    if (top + treeHeight + 16 + (extra.length ? height + 12 : 0) + rowsHeight > 540.28)
+      return false;
   }
   if (window?.preview) return true;
-  pdf.section(title, subtitle, false, true);
+  pdf.section(title, subtitle, true, true);
   const number = (id: string) => `№ ${draw.matches.findIndex((m) => m.id === id) + 1}`;
   const paint = (
     id: string | null,
@@ -211,7 +212,7 @@ export function compactDraw(
             window!.target,
         ),
         36,
-        790,
+        543.28,
         { width: pdf.width, height: 10 },
       );
     return true;
@@ -221,7 +222,7 @@ export function compactDraw(
     pdf.section(
       title,
       subtitle + ' · ' + pdf.text('Утешение и места', 'Жұбаныш және орындар'),
-      false,
+      true,
       true,
     );
   const ey = extraPage ? Math.max(top + 12, d.y + 12) : top + treeHeight + 16;
@@ -316,7 +317,7 @@ export function compactDraw(
         'Жасыл жол — жеңімпаз. I: Ippon · W: Waza-ari · Y: Yuko · S: Shido.',
       ),
       36,
-      790,
+      543.28,
       { width: pdf.width, height: 10 },
     );
   return true;

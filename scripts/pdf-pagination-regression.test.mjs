@@ -158,7 +158,7 @@ test('landscape medal cells are measured using their printed numeric font', asyn
   await pdf.end();
 });
 
-test('portrait draw pages retain every main, repechage and bronze bout, scores and complete names', async () => {
+test('landscape A4 draw pages retain every main, repechage and bronze bout, scores and complete names', async () => {
   const { renderDraw } = await import('../apps/api/dist/modules/protocols/render-draw.js');
   const { portraitCategory, portraitTournament } = await import('./fixtures/portrait-protocol.mjs');
   for (const lang of ['ru', 'kk']) {
@@ -200,8 +200,13 @@ test('portrait draw pages retain every main, repechage and bronze bout, scores a
         renderDraw(pdf, category, 'QA');
         await pdf.end();
         assert.ok(
-          pages.every((p) => p.width < p.height),
-          `${count}/${lang}: portrait only`,
+          pages.every(
+            (p) =>
+              p.width > p.height &&
+              Math.abs(p.width - 841.89) < 1 &&
+              Math.abs(p.height - 595.28) < 1,
+          ),
+          `${count}/${lang}: landscape A4 only`,
         );
         assert.deepEqual(violations, [], `${count}/${lang}: no clipped names or clubs`);
         if (count <= 8)
@@ -309,7 +314,7 @@ test('sixteen-person category keeps its full tree, repechage and medals on bound
       };
       renderDraw(pdf, c, 'QA');
       await pdf.end();
-      assert.ok(pages <= 3);
+      assert.ok(pages <= 5);
       for (const [i] of c.draw.snapshot.matches.entries()) assert.ok(calls.includes(String(i + 1)));
       for (const entry of c.entries)
         assert.ok(calls.includes(`${entry.lastName} ${entry.firstName}`));
