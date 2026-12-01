@@ -101,3 +101,55 @@ test('different open weight lower bounds sort by weight before category identifi
     ['bounded', 'z-light', 'a-heavy'],
   );
 });
+
+test('initial allocation balances estimated time when categories have different clocks', () => {
+  const plan = balanceCategoryLoads(
+    [
+      { id: 'long', matches: 4, durationSeconds: 240 },
+      { id: 'short-a', matches: 4, durationSeconds: 120 },
+      { id: 'short-b', matches: 4, durationSeconds: 120 },
+    ],
+    ['one', 'two'],
+  );
+  assert.deepEqual(plan.assignments, [
+    { categoryId: 'long', tatamiId: 'one' },
+    { categoryId: 'short-a', tatamiId: 'two' },
+    { categoryId: 'short-b', tatamiId: 'two' },
+  ]);
+  assert.throws(() =>
+    balanceCategoryLoads([{ id: 'bad', matches: 1, durationSeconds: 0 }], ['one']),
+  );
+});
+
+test('exhausted mats receive whole categories without emptying the donor or moving fixed work', async () => {
+  const { fillIdleTatamis } = await import('../src/draw/index.ts');
+  const work = [
+    { id: 'active', tatamiId: 'one', seconds: 240, movable: false },
+    { id: 'weight-a', tatamiId: 'one', seconds: 720, movable: true },
+    { id: 'weight-b', tatamiId: 'one', seconds: 480, movable: true },
+  ];
+  const before = structuredClone(work);
+  assert.deepEqual(fillIdleTatamis(work, ['one', 'two', 'three']), [
+    { categoryId: 'weight-a', fromTatamiId: 'one', tatamiId: 'two' },
+    { categoryId: 'weight-b', fromTatamiId: 'one', tatamiId: 'three' },
+  ]);
+  assert.deepEqual(work, before);
+  assert.deepEqual(fillIdleTatamis([work[1]!], ['one', 'two']), []);
+  assert.deepEqual(fillIdleTatamis(work, ['one']), []);
+});
+
+test('busy and review-blocked mats do not receive automatic transfers; planning is deterministic', async () => {
+  const { fillIdleTatamis } = await import('../src/draw/index.ts');
+  const work = [
+    { id: 'a', tatamiId: 'one', seconds: 600, movable: true },
+    { id: 'b', tatamiId: 'one', seconds: 600, movable: true },
+    { id: 'review', tatamiId: 'two', seconds: 1, movable: false },
+  ];
+  assert.deepEqual(fillIdleTatamis(work, ['one', 'two']), []);
+  assert.deepEqual(
+    fillIdleTatamis(work, ['one', 'two', 'three']),
+    fillIdleTatamis([...work].reverse(), ['one', 'two', 'three']),
+  );
+  assert.throws(() => fillIdleTatamis([{ ...work[0]!, seconds: -1 }], ['one']));
+  assert.throws(() => fillIdleTatamis(work, ['one', 'one']));
+});

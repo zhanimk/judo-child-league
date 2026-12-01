@@ -673,7 +673,12 @@ export function dependentMatches(draw: Draw, matchId: string): string[] {
   return [...affected].filter((id) => id !== matchId);
 }
 
-export type CategoryLoad = { id: string; matches: number; tatamiId?: string | null };
+export type CategoryLoad = {
+  id: string;
+  matches: number;
+  tatamiId?: string | null;
+  durationSeconds?: number;
+};
 /** Largest categories first; fixed categories remain on their tatami. No category is split. */
 export function balanceCategoryLoads(
   categories: readonly CategoryLoad[],
@@ -687,31 +692,80 @@ export function balanceCategoryLoads(
       (c) =>
         !Number.isInteger(c.matches) ||
         c.matches < 0 ||
+        (c.durationSeconds !== undefined &&
+          (!Number.isSafeInteger(c.durationSeconds) || c.durationSeconds <= 0)) ||
         (c.tatamiId && !tatamiIds.includes(c.tatamiId)),
     )
   )
     throw new Error('INVALID_CATEGORY_LOAD');
   const loads = new Map(tatamiIds.map((id) => [id, 0]));
   const assignments = new Map<string, string>();
+  const seconds = new Map(tatamiIds.map((id) => [id, 0]));
+  const weight = (c: CategoryLoad) => c.matches * (c.durationSeconds ?? 1);
   for (const c of categories)
     if (c.tatamiId) {
       assignments.set(c.id, c.tatamiId);
       loads.set(c.tatamiId, loads.get(c.tatamiId)! + c.matches);
+      seconds.set(c.tatamiId, seconds.get(c.tatamiId)! + weight(c));
     }
   const pending = categories
     .filter((c) => !c.tatamiId)
-    .sort((a, b) => b.matches - a.matches || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    .sort((a, b) => weight(b) - weight(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const c of pending) {
     const tatamiId = tatamiIds.reduce((best, id) =>
-      loads.get(id)! < loads.get(best)! ? id : best,
+      seconds.get(id)! < seconds.get(best)! ? id : best,
     );
     assignments.set(c.id, tatamiId);
     loads.set(tatamiId, loads.get(tatamiId)! + c.matches);
+    seconds.set(tatamiId, seconds.get(tatamiId)! + weight(c));
   }
   return {
     assignments: categories.map((c) => ({ categoryId: c.id, tatamiId: assignments.get(c.id)! })),
     loads: tatamiIds.map((id) => ({ tatamiId: id, matches: loads.get(id)! })),
   };
+}
+
+/** Fill exhausted mats with whole remaining categories, only when this reduces
+ * the squared time imbalance. Fixed work includes active bouts and stage reviews. */
+export function fillIdleTatamis(
+  categories: readonly { id: string; tatamiId: string; seconds: number; movable: boolean }[],
+  tatamiIds: readonly string[],
+) {
+  if (
+    !tatamiIds.length ||
+    new Set(tatamiIds).size !== tatamiIds.length ||
+    new Set(categories.map((c) => c.id)).size !== categories.length ||
+    categories.some(
+      (c) => !tatamiIds.includes(c.tatamiId) || !Number.isSafeInteger(c.seconds) || c.seconds < 0,
+    )
+  )
+    throw new Error('INVALID_CATEGORY_LOAD');
+  const loads = new Map(tatamiIds.map((id) => [id, 0]));
+  for (const c of categories) loads.set(c.tatamiId, loads.get(c.tatamiId)! + c.seconds);
+  const moves: { categoryId: string; fromTatamiId: string; tatamiId: string }[] = [];
+  const moved = new Set<string>();
+  for (const target of tatamiIds) {
+    if (loads.get(target)! !== 0) continue;
+    const candidate = categories
+      .filter(
+        (c) =>
+          c.movable &&
+          !moved.has(c.id) &&
+          c.seconds > 0 &&
+          c.tatamiId !== target &&
+          loads.get(c.tatamiId)! > c.seconds,
+      )
+      .sort((a, b) => {
+        const improvement = (c: typeof a) => c.seconds * (loads.get(c.tatamiId)! - c.seconds);
+        return improvement(b) - improvement(a) || a.id.localeCompare(b.id);
+      })[0];
+    if (!candidate) continue;
+    loads.set(candidate.tatamiId, loads.get(candidate.tatamiId)! - candidate.seconds);
+    loads.set(target, candidate.seconds);
+    moved.add(candidate.id);
+    moves.push({ categoryId: candidate.id, fromTatamiId: candidate.tatamiId, tatamiId: target });
+  }
+  return moves;
 }
 
 export type ScheduledBout = {

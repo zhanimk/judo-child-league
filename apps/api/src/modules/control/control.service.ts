@@ -1,3 +1,4 @@
+import { balanceIdleQueues } from '../tournaments/queue-balancing.js';
 import { enqueueLive } from '../matches/live-outbox.js';
 import {
   BadRequestException,
@@ -564,6 +565,7 @@ export class ControlService {
         if (!category.homeTatamiId)
           await tx.category.update({ where: { id: category.id }, data: { homeTatamiId } });
         await propagateDraw(tx, row.draw, homeTatamiId, user.id, id);
+        await balanceIdleQueues(tx, id, user.id, dto.id);
         if (await tournamentComplete(tx, id)) {
           await tx.tournament.update({ where: { id }, data: { status: 'FINISHED' } });
           await tx.auditEvent.create({

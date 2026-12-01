@@ -280,6 +280,10 @@ function fixture({
             ],
     },
     tatami: {
+      findMany: async ({ where }) =>
+        structuredClone(
+          Object.values(data.grants).filter((mat) => mat.tournamentId === where.tournamentId),
+        ),
       findFirst: async ({ where }) =>
         where.id === mat && where.tournamentId === tournament
           ? structuredClone(data.grants[mat])

@@ -1,3 +1,4 @@
+import { balanceIdleQueues } from '../tournaments/queue-balancing.js';
 import { matchRules, profile } from '../rules/profile.js';
 import type { Draw } from '@judo/engine/draw';
 import { readyQueue, unfinishedRound } from '../tatamis/queue.js';
@@ -624,6 +625,7 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
         if (!row.draw.category.homeTatamiId)
           await tx.category.update({ where: { id: row.draw.categoryId }, data: { homeTatamiId } });
         await propagateDraw(tx, row.draw, homeTatamiId, user.id, access.tournamentId);
+        await balanceIdleQueues(tx, access.tournamentId, user.id, dto.id);
       }
       if (confirmed && (await tournamentComplete(tx, access.tournamentId))) {
         await tx.tournament.update({

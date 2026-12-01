@@ -739,10 +739,6 @@ export function LiveBoard({
                 );
               })}
               <div className="timer-zone">
-                <div className="timer-category">
-                  <strong>{m.category}</strong>
-                  <span>{m.key}</span>
-                </div>
                 <div className="timer-caption">
                   {s!.phase === 'GOLDEN' ? 'GOLDEN SCORE' : text('ОСНОВНОЕ ВРЕМЯ', 'НЕГІЗГІ УАҚЫТ')}
                 </div>

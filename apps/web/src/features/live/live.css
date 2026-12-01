@@ -40,7 +40,7 @@
   font-size: clamp(64px, 8vw, 112px);
 }
 .live-board .operator-board .timer-zone {
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 }
 .live-board .operator-board .timer-zone > p {
   grid-column: 1 / -1;
@@ -83,8 +83,11 @@
   outline-offset: 3px;
 }
 .stopped-clock-editor {
-  margin: 12px 0;
-  padding: 16px;
+  width: min(100%, 640px);
+  box-sizing: border-box;
+  margin: 16px auto;
+  padding: 24px;
+  text-align: center;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
@@ -106,8 +109,11 @@
   gap: 8px;
 }
 .stopped-clock-editor input:not([type='range']) {
-  max-width: 220px;
-  font-size: 28px;
+  width: min(100%, 280px);
+  box-sizing: border-box;
+  justify-self: center;
+  text-align: center;
+  font-size: 40px;
   font-variant-numeric: tabular-nums;
 }
 .stopped-clock-editor input[type='range'] {
@@ -120,14 +126,25 @@
 }
 .clock-nudge-actions {
   display: flex;
+  justify-content: center;
   gap: 8px;
   flex-wrap: wrap;
 }
 .stopped-clock-editor button {
-  min-height: 44px;
+  min-height: 48px;
+}
+.stopped-clock-editor .form-actions {
+  justify-content: center;
+}
+.live-board .broadcast-board .score small {
+  display: none;
+}
+.live-board .operator-board .timer {
+  font-size: clamp(76px, 8vw, 112px);
 }
 @media (max-width: 600px) {
   .live-board .operator-board .timer-zone {
+    grid-template-columns: minmax(0, 1fr);
     gap: 4px 8px;
   }
   .live-board .operator-board .timer-category {
@@ -137,16 +154,17 @@
   }
   .live-board .operator-board .timer-caption {
     grid-column: 1;
-    grid-row: 2;
+    grid-row: 1;
   }
   .live-board .operator-board .timer {
     grid-column: 1;
-    grid-row: 3;
+    grid-row: 2;
   }
   .live-board .clock-inline-controls {
-    grid-column: 2 / -1;
-    grid-row: 2 / 4;
-    max-width: 130px;
+    grid-column: 1;
+    grid-row: 3;
+    justify-content: center;
+    max-width: none;
   }
   .live-board .operator-board .timer-zone > p {
     grid-row: 4;

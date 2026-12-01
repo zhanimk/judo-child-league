@@ -31,6 +31,7 @@ export async function scheduleCategories(
       id: c.id,
       tatamiId: c.homeTatamiId,
       matches: c.draw!.contests.filter((m) => m.status !== 'CONFIRMED').length,
+      durationSeconds: c.durationSeconds,
     })),
     t.tatamis.map((m) => m.id),
   );
