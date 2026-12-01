@@ -159,3 +159,8 @@ export function matchRetryBlock(input: {
   if (input.offlineActive) return 'OFFLINE_ACTIVE';
   return null;
 }
+
+/** A durable in-flight packet is normal, not an uncertain result requiring recovery. */
+export function showMatchRecovery(pending: boolean, invalid: boolean, sending: boolean) {
+  return invalid || (pending && !sending);
+}

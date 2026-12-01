@@ -10,6 +10,7 @@ import {
   saveMatchPending,
   mayRetryMatch,
   matchRetryBlock,
+  showMatchRecovery,
   deliverMatchPacket,
   isUnknownMatchFailure,
   reviewedMatchArchive,
@@ -439,6 +440,11 @@ export function LiveBoard({
                 : ''}
             </span>
           )}
+          {operator && busy && pending && (
+            <span role="status" className="live-command-progress">
+              {text('Сохраняется…', 'Сақталуда…')}
+            </span>
+          )}
         </div>
         <button
           type="button"
@@ -620,12 +626,12 @@ export function LiveBoard({
           {error}
         </p>
       )}
-      {operator && pending && (
+      {operator && pending && showMatchRecovery(true, !!pendingInvalid, busy) && (
         <button disabled={!!retryBlockedBy} onClick={() => void execute(pending)}>
           {text('Повторить неподтверждённую команду', 'Жауабы алынбаған команданы қайталау')}
         </button>
       )}
-      {operator && (pending || pendingInvalid) && (
+      {operator && showMatchRecovery(!!pending, !!pendingInvalid, busy) && (
         <div className="control-pending">
           {retryBlockedBy && <p role="status">{retryExplanation(retryBlockedBy)}</p>}
           <p>

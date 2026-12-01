@@ -348,3 +348,18 @@ test('pending match retry exposes every transport blocker instead of a clickable
   ] as const)
     assert.equal(matchRetryBlock({ ...ready, [key]: value }), expected);
 });
+
+test('ordinary scoring in flight never opens recovery, but unresolved and corrupt packets do', async () => {
+  const { showMatchRecovery } = await import('../src/features/live/pending-command.ts');
+  assert.equal(showMatchRecovery(false, false, false), false);
+  assert.equal(showMatchRecovery(true, false, true), false, 'score is being sent normally');
+  assert.equal(showMatchRecovery(false, false, true), false);
+  assert.equal(
+    showMatchRecovery(true, false, false),
+    true,
+    'unknown or restored packet needs review',
+  );
+  assert.equal(showMatchRecovery(false, true, false), true, 'corrupt packet remains protected');
+  assert.equal(showMatchRecovery(true, true, true), true);
+  assert.equal(showMatchRecovery(false, false, false), false, 'verified receipt clears the panel');
+});

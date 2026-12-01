@@ -490,3 +490,8 @@
 .live-board:not(.operator-live) .broadcast-board .country-side {
   font-size: clamp(14px, 1.4vw, 22px);
 }
+.live-command-progress {
+  font-size: 13px;
+  color: var(--muted, #607089);
+  white-space: nowrap;
+}
