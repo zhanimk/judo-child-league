@@ -242,6 +242,8 @@ export class ControlService {
       key: c.key,
       category: t.categories.find((cat) => cat.id === c.draw.categoryId)!.name,
       durationSeconds: t.categories.find((cat) => cat.id === c.draw.categoryId)!.durationSeconds,
+      plannedTatamiId:
+        c.tatamiId ?? t.categories.find((cat) => cat.id === c.draw.categoryId)!.homeTatamiId,
       status: c.status,
       revision: c.revision,
       tatamiId: c.tatamiId,

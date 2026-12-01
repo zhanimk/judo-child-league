@@ -324,3 +324,21 @@
     white-space: normal;
   }
 }
+
+.control-duration-estimate {
+  display: grid;
+  gap: 8px;
+  padding: 16px 20px;
+  margin: 16px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+.control-duration-estimate strong {
+  font-size: 19px;
+}
+.control-duration-estimate small {
+  color: var(--muted);
+  max-width: 95ch;
+}

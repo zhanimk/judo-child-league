@@ -7,6 +7,7 @@ import { useLanguage } from '../../shared/i18n/provider';
 import { subscribeTournament } from '../../shared/live/subscribe';
 import { pollSnapshots } from '../../shared/live/snapshot-poller';
 import './control.css';
+import { estimateBouts, durationLabel } from './duration-estimate';
 import './announcer.css';
 import { ControlQueue, type QueueBout } from './control-queue';
 import { useAdminCommand } from './use-admin-command';
@@ -26,6 +27,8 @@ type Row = {
   white?: Person;
   blue?: Person;
   queueOrder: number | null;
+  durationSeconds: number;
+  plannedTatamiId?: string | null;
 };
 type Mat = {
   id: string;
@@ -75,7 +78,7 @@ const clock = (ms: number) =>
   `${Math.floor(Math.max(0, ms) / 60000)}:${String(Math.floor(Math.max(0, ms) / 1000) % 60).padStart(2, '0')}`;
 const name = (p?: Person | null) => (p ? `${p.lastName} ${p.firstName}` : '—');
 export function ControlCenter({ tournamentId }: { tournamentId: string }) {
-  const { text } = useLanguage();
+  const { text, locale } = useLanguage();
   const admin = useAdminCommand(tournamentId);
   const [data, setData] = useState<Dashboard | null>(null),
     [error, setError] = useState(''),
@@ -392,11 +395,15 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
     (c) =>
       (filter === 'ALL' ||
         (filter === 'FINISHED' ? c.status === 'CONFIRMED' : c.status !== 'CONFIRMED')) &&
-      (matFilter === 'ALL' || (matFilter === 'NONE' ? !c.tatamiId : c.tatamiId === matFilter)) &&
+      (matFilter === 'ALL' ||
+        (matFilter === 'NONE'
+          ? !(c.tatamiId ?? c.plannedTatamiId)
+          : (c.tatamiId ?? c.plannedTatamiId) === matFilter)) &&
       `${c.key} ${c.category} ${name(c.white)} ${name(c.blue)}`
         .toLocaleLowerCase()
         .includes(search.trim().toLocaleLowerCase()),
   );
+  const listEstimate = estimateBouts(rows);
   const selectedMat = data.tatamis.find((m) => m.id === target);
   const movingLive =
     review?.row.status === 'ACTIVE'
@@ -578,8 +585,15 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
                   {text('Завершено', 'Аяқталған')}: <b>{mat.finished}</b>
                 </span>
                 <span>
-                  {text('Время готовой очереди', 'Дайын кезек уақыты')}: ≈{' '}
-                  {Math.ceil(mat.scheduledSeconds / 60)} {text('мин', 'мин')}
+                  {text('Оставшиеся схватки, примерно', 'Қалған белдесулер, шамамен')}: ≈{' '}
+                  {durationLabel(
+                    estimateBouts(
+                      data.contests.filter(
+                        (bout) => (bout.tatamiId ?? bout.plannedTatamiId) === mat.id,
+                      ),
+                    ).totalSeconds,
+                    locale === 'kk',
+                  )}
                 </span>
               </div>
               {m && (
@@ -839,6 +853,34 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
           <h3>
             {text('Все схватки', 'Барлық белдесулер')} · {rows.length}
           </h3>
+        </div>
+        <div className="control-duration-estimate" role="status">
+          <strong>
+            {text('Оставшиеся схватки в списке', 'Тізімдегі қалған белдесулер')}:{' '}
+            {listEstimate.count} · ≈ {durationLabel(listEstimate.totalSeconds, locale === 'kk')}{' '}
+            {text('суммарно', 'барлығы')}
+          </strong>
+          {matFilter === 'ALL' && listEstimate.parallelSeconds > 0 && (
+            <span>
+              {text(
+                'При параллельной работе назначенных татами',
+                'Тағайындалған татамилер қатар жұмыс істегенде',
+              )}
+              : ≈ {durationLabel(listEstimate.parallelSeconds, locale === 'kk')}
+            </span>
+          )}
+          {listEstimate.unassignedSeconds > 0 && (
+            <span>
+              {text('Ещё не распределено по татами', 'Татамиге әлі бөлінбеген')}: ≈{' '}
+              {durationLabel(listEstimate.unassignedSeconds, locale === 'kk')}
+            </span>
+          )}
+          <small>
+            {text(
+              'Оценка: полное основное время + 1 минута на смену для каждой оставшейся схватки, включая будущие раунды. Golden Score, обязательный отдых и задержки могут увеличить время; досрочные победы — сократить. Фильтры меняют расчёт.',
+              'Болжам: әр қалған белдесудің толық негізгі уақыты + ауысуға 1 минут, келесі айналымдармен бірге. Golden Score, міндетті демалыс пен кідірістер уақытты ұзартады; мерзімінен бұрын жеңістер қысқартады. Сүзгілер есепті өзгертеді.',
+            )}
+          </small>
         </div>
         <div className="control-filters">
           <input
