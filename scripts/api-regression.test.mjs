@@ -82,6 +82,7 @@ function harness({
     },
     events: structuredClone(oldEvents),
     accessCommands: [],
+    invitation: null,
     audit: [],
     matStatus: 'BUSY',
     mat: {
@@ -129,6 +130,7 @@ function harness({
             staged.accessCommands.find((command) => where.id.in.includes(command.id)) ?? null,
         },
         session: { findUnique: async () => structuredClone(staged.session) },
+        invitation: { findUnique: async () => structuredClone(staged.invitation) },
         tournament: { findUnique: async () => ({ id: tournament, ownerId: actor.id }) },
         entry: {
           findMany: async ({ where }) =>
@@ -155,6 +157,7 @@ function harness({
         },
         tatami: {
           findUnique: async () => structuredClone(staged.mat),
+          findFirst: async () => structuredClone(staged.mat),
           update: async ({ data }) => {
             staged.matStatus = data.status;
           },
@@ -1056,4 +1059,47 @@ test('an ordinary online clock advance changes no command revision or transition
   assert.deepEqual(after.events, before.events);
   assert.deepEqual(after.audit, before.audit);
   assert.deepEqual(after.mat, before.mat);
+});
+
+test('device-bound judge clock keeps running across ticks and pauses on invitation revocation', async () => {
+  const h = harness({ offline: false });
+  h.mutate((saved) => {
+    saved.session.user.role = 'OPERATOR';
+    saved.session.tatamiId = mat;
+    saved.session.expiresAt = null;
+    saved.session.deviceTokenHash = 'trusted-device-hash';
+    saved.session.invitationId = randomUUID();
+    saved.invitation = {
+      id: saved.session.invitationId,
+      tatamiId: mat,
+      expiresAt: null,
+      revokedAt: null,
+    };
+    saved.mat.tournament = { status: 'RUNNING', archivedAt: null };
+    saved.row.state = applyCommand(saved.row.state, {
+      id: randomUUID(),
+      expectedVersion: saved.row.state.version,
+      type: 'START',
+    });
+    saved.row.clockEpoch = h.service.epoch;
+  });
+  for (let i = 0; i < 4; i++) {
+    const before = h.snapshot().row.state.elapsedMs;
+    h.mutate((saved) => {
+      saved.row.clockAnchorMs = Number(process.hrtime.bigint() / 1000000n) - 500;
+    });
+    await h.service.tick();
+    assert.equal(h.snapshot().row.state.status, 'RUNNING');
+    assert.ok(h.snapshot().row.state.elapsedMs >= before + 500);
+    assert.equal(
+      h.snapshot().events.some((event) => event.type === 'CONTROL_LOST_PAUSED'),
+      false,
+    );
+  }
+  h.mutate((saved) => {
+    saved.invitation.revokedAt = new Date();
+  });
+  await h.service.tick();
+  assert.equal(h.snapshot().row.state.status, 'PAUSED');
+  assert.equal(h.snapshot().events.at(-1).type, 'CONTROL_LOST_PAUSED');
 });

@@ -119,6 +119,7 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
                     role: holder.user.role,
                     tatamiId: holder.tatamiId,
                     sessionId: holder.id,
+                    ...(holder.deviceTokenHash ? { deviceTokenHash: holder.deviceTokenHash } : {}),
                   },
                   { tournamentId: mat.tournamentId, tatamiId: mat.id },
                 );
