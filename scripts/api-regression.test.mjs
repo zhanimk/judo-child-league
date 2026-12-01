@@ -1301,3 +1301,48 @@ test('device-bound judge clock keeps running across ticks and pauses on invitati
   assert.equal(h.snapshot().row.state.status, 'PAUSED');
   assert.equal(h.snapshot().events.at(-1).type, 'CONTROL_LOST_PAUSED');
 });
+
+test('live clock metadata accounts for a stored tick age without advancing or mutating sporting data', async () => {
+  const h = harness({ offline: false });
+  const row = h.snapshot().row;
+  row.draw.category.entries = [];
+  row.state = applyCommand(row.state, {
+    id: randomUUID(),
+    expectedVersion: row.state.version,
+    type: 'START',
+  });
+  const service = new MatchesService(
+    {
+      tatami: {
+        findUnique: async () => ({
+          tournamentId: tournament,
+          number: 1,
+          tournament: { name: 'QA', status: 'RUNNING' },
+        }),
+      },
+      contest: {
+        count: async () => 1,
+        findFirst: async ({ where }) => (where.status === 'ACTIVE' ? row : null),
+      },
+    },
+    {},
+    {},
+  );
+  row.clockEpoch = service.epoch;
+  row.clockAnchorMs = Number(process.hrtime.bigint() / 1000000n) - 700;
+  const before = structuredClone(row);
+  const live = await service.view(mat);
+  assert.ok(live.currentMatch.clockProjectionMs >= 700);
+  assert.deepEqual(live.currentMatch.state, { ...before.state, receipts: {} });
+  assert.deepEqual(row, before);
+  for (const changes of [
+    { clockEpoch: 'previous-process' },
+    { clockAnchorMs: null },
+    { offlineSessionId: 'owned-locally' },
+    { offlineActorId: 'partial-lease' },
+    { state: { ...row.state, status: 'PAUSED' } },
+  ]) {
+    Object.assign(row, before, changes);
+    assert.equal((await service.view(mat)).currentMatch.clockProjectionMs, 0);
+  }
+});

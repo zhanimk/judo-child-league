@@ -3,7 +3,12 @@ import { createMatch, type MatchState } from '@judo/engine/match';
 import { isRevision } from '../auth/control-model.ts';
 import type { View } from './live-board';
 
-export type CommandResponse = { revision: number; status: string; state: MatchState };
+export type CommandResponse = {
+  revision: number;
+  status: string;
+  state: MatchState;
+  clockProjectionMs?: number;
+};
 
 export function isMatchState(value: unknown): value is MatchState {
   if (!value || typeof value !== 'object') return false;
@@ -66,6 +71,7 @@ export function validateMatchReceipt(
     receipt.revision <= expectedRevision ||
     !['ACTIVE', 'CONFIRMED'].includes(receipt.status) ||
     !isMatchState(receipt.state) ||
+    (receipt.clockProjectionMs !== undefined && !isRevision(receipt.clockProjectionMs)) ||
     (receipt.status === 'CONFIRMED') !== (receipt.state.status === 'CONFIRMED') ||
     typeof receipt.updatedAt !== 'string' ||
     !Number.isFinite(Date.parse(receipt.updatedAt))
@@ -105,6 +111,7 @@ export function mergeCommandResponse(
         category: starting.category,
         revision: result.revision,
         state: result.state,
+        clockProjectionMs: result.clockProjectionMs,
         white: { ...starting.white, id: starting.white.id },
         blue: { ...starting.blue, id: starting.blue.id },
       },
@@ -123,6 +130,11 @@ export function mergeCommandResponse(
     currentMatch:
       result.status === 'CONFIRMED'
         ? null
-        : { ...match, revision: result.revision, state: result.state },
+        : {
+            ...match,
+            revision: result.revision,
+            state: result.state,
+            clockProjectionMs: result.clockProjectionMs,
+          },
   };
 }

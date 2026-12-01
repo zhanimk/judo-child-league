@@ -36,12 +36,13 @@ import { lockContestAthletes, requireAvailableAthletes } from './athlete-guards.
 import { hasOfflineOwnership, hasIncompleteOfflineOwnership } from './offline-ownership.js';
 const json = (v: unknown) => JSON.parse(JSON.stringify(v)) as Prisma.InputJsonValue;
 const now = () => Number(process.hrtime.bigint() / 1000000n);
-const commandResult = (row: Contest) => ({
+const commandResult = (row: Contest, clockProjectionMs = 0) => ({
   contestId: row.id,
   revision: row.revision,
   status: row.status,
   state: row.state,
   updatedAt: row.updatedAt.toISOString(),
+  clockProjectionMs,
 });
 type CommandReceipt = { command: MatchCommandDto; response: ReturnType<typeof commandResult> };
 @Injectable()
@@ -63,6 +64,15 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
   }
   onModuleDestroy() {
     clearInterval(this.timer);
+  }
+  private clockAge(row: Contest) {
+    const state = row.state as unknown as MatchState | null;
+    return state?.status === 'RUNNING' &&
+      !hasOfflineOwnership(row) &&
+      row.clockEpoch === this.epoch &&
+      row.clockAnchorMs !== null
+      ? Math.max(0, now() - row.clockAnchorMs)
+      : 0;
   }
   private advance(row: Contest, at: number) {
     const s = row.state as unknown as MatchState;
@@ -349,6 +359,7 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
         revision: row.revision,
         offlineActive: hasOfflineOwnership(row),
         updatedAt: row.updatedAt,
+        clockProjectionMs: this.clockAge(row),
         state,
         white: person(row.whiteEntryId),
         blue: person(row.blueEntryId),
@@ -405,7 +416,7 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
           throw new ConflictException('COMMAND_ID_REUSED');
         // Older events retain their flat command payload; new receipts preserve
         // the original response even after later commands change the contest.
-        return receipt.response ?? commandResult(row);
+        return receipt.response ?? commandResult(row, this.clockAge(row));
       }
       if (hasIncompleteOfflineOwnership(row))
         throw new ConflictException('OFFLINE_METADATA_INCOMPLETE');
@@ -471,7 +482,7 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
       const ids = [dto.id, ...events.map((event) => event.id)];
       await assertUnusedCommandIds(tx, ids, row.state as unknown as MatchState | null);
       const athletes = await lockContestAthletes(tx, row);
-      const at = now();
+      let at = now();
       let state: MatchState;
       if (!row.state) {
         const tournament = await tx.tournament.findUniqueOrThrow({
@@ -496,6 +507,7 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
         await requireAvailableAthletes(tx, row, athletes, {
           restMs: dto.skipRest ? undefined : profile(tournament.rulesSnapshot).restMs,
         });
+        at = now();
         state = createMatch(
           matchRules(
             tournament.rulesSnapshot,
@@ -508,6 +520,7 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
         // Pauses, provisional results, offline leases and recovery retain ACTIVE
         // reservation. Resuming that reservation does not impose rest again.
         await requireAvailableAthletes(tx, row, athletes);
+        at = now();
         state = row.offlineSessionId
           ? (structuredClone(row.state) as unknown as MatchState)
           : this.advance(row, at);
@@ -579,7 +592,7 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
         where: { id: tatamiId },
         data: { status: confirmed ? 'IDLE' : 'BUSY' },
       });
-      const response = commandResult(updated);
+      const response = commandResult(updated, this.clockAge(updated));
       try {
         if (events.length)
           await tx.matchEvent.createMany({

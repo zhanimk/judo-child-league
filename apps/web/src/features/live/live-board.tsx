@@ -1,5 +1,11 @@
 'use client';
-import { liveClockProjection } from './clock-projection';
+import {
+  liveClockProjection,
+  clockSnapshotAnchor,
+  clockIntentAtClick,
+  clockDisplay,
+  type ClockIntent,
+} from './clock-projection';
 import { useOfflineMatch } from '../offline/use-offline-match';
 import { useTabDevice } from '../auth/use-tab-device';
 import { useControlLease } from '../auth/use-control-lease';
@@ -45,6 +51,7 @@ type LiveMatch = {
   white: Person;
   blue: Person;
   offlineActive?: boolean;
+  clockProjectionMs?: number;
 };
 export type View = {
   tournamentId: string;
@@ -76,6 +83,7 @@ export function LiveBoard({
     [pendingInvalid, setPendingInvalid] = useState(''),
     [queue, setQueue] = useState<(QueueItem & { revision: number })[]>([]),
     [projection, setProjection] = useState(0);
+  const [clockIntent, setClockIntent] = useState<ClockIntent | null>(null);
   const [restBlocked, setRestBlocked] = useState<{ id: string; revision: number } | null>(null);
   const [clockEditor, setClockEditor] = useState<{
     contestId: string;
@@ -97,13 +105,22 @@ export function LiveBoard({
     inflight.current = true;
     const gen = generation.current;
     try {
+      const sentAt = performance.now();
       const v = await request<View>(`/tatamis/${tatamiId}/live`);
+      const arrivedAt = performance.now();
       if (gen !== generation.current) return;
+      const anchor = clockSnapshotAnchor(
+        current.current?.currentMatch,
+        v.currentMatch,
+        received.current,
+        arrivedAt,
+        arrivedAt - sentAt,
+      );
       setView(v);
       if (v.currentMatch || v.tournamentStatus === 'FINISHED') setStartingMatch(null);
       current.current = v;
-      received.current = performance.now();
-      setProjection(0);
+      received.current = anchor.anchor;
+      setProjection(anchor.projection);
       setConnected(true);
     } catch (error) {
       if (gen === generation.current) {
@@ -125,6 +142,7 @@ export function LiveBoard({
   useEffect(() => {
     generation.current++;
     setView(null);
+    setClockIntent(null);
     setRestBlocked(null);
     setStartingMatch(null);
     current.current = null;
@@ -204,19 +222,44 @@ export function LiveBoard({
     setRestBlocked(null);
     try {
       remember(structuredClone(p));
+      const clickedAt = performance.now();
+      const sample = current.current?.currentMatch;
+      if (
+        !exactRetry &&
+        sample?.id === p.contestId &&
+        sample.revision === p.payload.expectedVersion
+      )
+        setClockIntent(
+          clockIntentAtClick(
+            sample,
+            p.payload.type,
+            liveClockProjection(received.current, clickedAt),
+            clickedAt,
+          ),
+        );
       generation.current++;
+      const sentAt = performance.now();
       const result = await deliverMatchPacket(p.contestId, p.payload, (id, payload) =>
         request(`/tatamis/${tatamiId}/live/${id}/command`, payload),
       );
+      const arrivedAt = performance.now();
+      setClockIntent(null);
       generation.current++;
       if (result.status === 'CONFIRMED' || p.payload.type === 'START') setQueue([]);
       const old = current.current;
       const next = mergeCommandResponse(old, p.contestId, result, queuedStart);
       if (next !== old) {
+        const anchor = clockSnapshotAnchor(
+          old?.currentMatch,
+          next?.currentMatch,
+          received.current,
+          arrivedAt,
+          arrivedAt - sentAt,
+        );
         current.current = next;
         setView(next);
-        received.current = performance.now();
-        setProjection(0);
+        received.current = anchor.anchor;
+        setProjection(anchor.projection);
       }
       remember(null);
       if (next?.currentMatch?.id === p.contestId || result.status === 'CONFIRMED')
@@ -225,6 +268,7 @@ export function LiveBoard({
       // command lock through a second network round trip.
       void load();
     } catch (e) {
+      setClockIntent(null);
       if (e instanceof ApiError && e.status < 500) {
         setStartingMatch(null);
         if (!isUnknownMatchFailure(e)) remember(null);
@@ -397,26 +441,19 @@ export function LiveBoard({
       : view;
   const m = effectiveView?.currentMatch,
     s = m?.state;
-  const shown = s
-    ? {
-        ...s,
-        elapsedMs:
-          s.status === 'RUNNING' && !offline.journal
-            ? Math.min(s.rules.durationMs, s.elapsedMs + projection)
-            : s.elapsedMs,
-        goldenMs:
-          s.phase === 'GOLDEN' && s.status === 'RUNNING' && !offline.journal
-            ? s.goldenMs + projection
-            : s.goldenMs,
-        hold: s.hold
-          ? {
-              ...s.hold,
-              elapsedMs:
-                s.hold.elapsedMs + (s.status === 'RUNNING' && !offline.journal ? projection : 0),
-            }
-          : null,
-      }
-    : null;
+  const clock =
+    m && s
+      ? clockDisplay(
+          m,
+          offline.journal ? 0 : projection,
+          offline.journal ? null : clockIntent,
+          performance.now(),
+        )
+      : null;
+  const shown =
+    s && clock
+      ? { ...s, elapsedMs: clock.elapsedMs, goldenMs: clock.goldenMs, hold: clock.hold }
+      : null;
   const disabled = offline.journal
     ? !offline.ready ||
       offline.journal.opening ||
@@ -752,7 +789,11 @@ export function LiveBoard({
                 <div className="timer-caption">
                   {s!.phase === 'GOLDEN' ? 'GOLDEN SCORE' : text('ОСНОВНОЕ ВРЕМЯ', 'НЕГІЗГІ УАҚЫТ')}
                 </div>
-                <div className={`timer ${s!.phase === 'GOLDEN' ? 'golden' : ''}`} role="timer">
+                <div
+                  className={`timer ${s!.phase === 'GOLDEN' ? 'golden' : ''}`}
+                  role="timer"
+                  aria-busy={clock?.pending ?? false}
+                >
                   {
                     time(
                       s!.phase === 'GOLDEN'

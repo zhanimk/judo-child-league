@@ -188,3 +188,18 @@ test('START and STOP receipts update a running board without waiting for the pol
     stopped,
   );
 });
+
+test('running receipts replace old tick-age metadata instead of carrying it into a newly paused timer', () => {
+  const view = fixture();
+  view.currentMatch!.clockProjectionMs = 900;
+  const state = { ...view.currentMatch!.state, status: 'PAUSED' as const };
+  const next = mergeCommandResponse(view, 'match', {
+    revision: 11,
+    status: 'ACTIVE',
+    state,
+    clockProjectionMs: 0,
+  })!;
+  assert.equal(next.currentMatch?.clockProjectionMs, 0);
+  const legacy = mergeCommandResponse(next, 'match', { revision: 12, status: 'ACTIVE', state })!;
+  assert.equal(legacy.currentMatch?.clockProjectionMs, undefined);
+});
