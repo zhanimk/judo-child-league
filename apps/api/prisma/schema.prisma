@@ -261,6 +261,7 @@ model ProtocolArtifact {
  createdById String
  createdAt DateTime @default(now())
  publishedAt DateTime?
+ deletedAt DateTime?
  @@unique([tournamentId,version])
  @@index([tournamentId,publishedAt,version])
 }

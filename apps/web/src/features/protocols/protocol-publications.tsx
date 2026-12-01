@@ -52,7 +52,7 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
     [notice, setNotice] = useState('');
   const [selection, setSelection] = useState<{
     artifact: ProtocolArtifact;
-    type: 'PUBLISH' | 'UNPUBLISH';
+    type: 'PUBLISH' | 'UNPUBLISH' | 'DELETE' | 'RESTORE';
   } | null>(null);
   const [visibilityReason, setVisibilityReason] = useState(''),
     [approved, setApproved] = useState('');
@@ -496,14 +496,34 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
           <h2 id={visibilityTitle}>
             {selection.type === 'PUBLISH'
               ? text('Опубликовать проверенную версию', 'Тексерілген нұсқаны жариялау')
-              : text('Снять публикацию', 'Жариялауды тоқтату')}
+              : selection.type === 'DELETE'
+                ? text('Удалить PDF?', 'PDF жою керек пе?')
+                : selection.type === 'RESTORE'
+                  ? text('Восстановить PDF?', 'PDF қалпына келтіру керек пе?')
+                  : text('Снять публикацию', 'Жариялауды тоқтату')}
           </h2>
           <p>
             {text('Версия', 'Нұсқа')} {selection.artifact.version} ·{' '}
             {text(...protocolLabels[selection.artifact.kind])} ·{' '}
             {selection.artifact.lang.toUpperCase()}
           </p>
-          <ProtocolPreview artifact={selection.artifact} />
+          {!selection.artifact.deletedAt && <ProtocolPreview artifact={selection.artifact} />}
+          {selection.type === 'DELETE' && (
+            <p>
+              {text(
+                'Документ исчезнет из списка и станет недоступен зрителям. Его можно восстановить в разделе «Удалённые».',
+                'Құжат тізімнен алынып, көрермендерге жабылады. «Жойылған» бөлімінде қалпына келтіруге болады.',
+              )}
+            </p>
+          )}
+          {selection.type === 'RESTORE' && (
+            <p>
+              {text(
+                'Документ вернётся в список без публикации.',
+                'Құжат тізімге жарияланбай қайтарылады.',
+              )}
+            </p>
+          )}
           <details className="protocol-file-details">
             <summary>{text('Добавить комментарий', 'Түсініктеме қосу')}</summary>
             <label>
@@ -528,10 +548,15 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
                   'Я проверил PDF и подтверждаю публикацию этой версии для зрителей.',
                   'PDF-ті тексеріп, осы нұсқаны көрермендерге жариялауды растаймын.',
                 )
-              : text(
-                  'Подтверждаю закрытие гостевого скачивания этой версии. История и файл сохранятся.',
-                  'Осы нұсқаны қонақтарға жүктеуді жабуды растаймын. Тарих пен файл сақталады.',
-                )}
+              : selection.type === 'DELETE' || selection.type === 'RESTORE'
+                ? text(
+                    'Подтверждаю действие с этой версией PDF.',
+                    'PDF-тің осы нұсқасына әрекетті растаймын.',
+                  )
+                : text(
+                    'Подтверждаю закрытие гостевого скачивания этой версии. История и файл сохранятся.',
+                    'Осы нұсқаны қонақтарға жүктеуді жабуды растаймын. Тарих пен файл сақталады.',
+                  )}
           </label>
           {selection.type === 'PUBLISH' &&
             (!target?.sourceCurrent || !history?.tournamentPublished) && (
@@ -560,7 +585,11 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
             >
               {selection.type === 'PUBLISH'
                 ? text('Опубликовать PDF', 'PDF жариялау')
-                : text('Снять публикацию', 'Жариялауды тоқтату')}
+                : selection.type === 'DELETE'
+                  ? text('Удалить PDF', 'PDF жою')
+                  : selection.type === 'RESTORE'
+                    ? text('Восстановить', 'Қалпына келтіру')
+                    : text('Снять публикацию', 'Жариялауды тоқтату')}
             </button>
             <button type="button" disabled={busy || !!pending} onClick={() => setSelection(null)}>
               {text('Отмена', 'Бас тарту')}
@@ -588,29 +617,70 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
           <p>{text('Сохранённых версий пока нет.', 'Сақталған нұсқалар әлі жоқ.')}</p>
         ) : (
           <div className="protocol-artifacts">
-            {history.artifacts.map((artifact) => (
-              <ProtocolArtifactCard key={artifact.id} artifact={artifact}>
-                <button
-                  type="button"
-                  disabled={
-                    blocked || !!selection || (!artifact.publishedAt && !artifact.sourceCurrent)
-                  }
-                  onClick={() => {
-                    setSelection({
-                      artifact: structuredClone(artifact),
-                      type: artifact.publishedAt ? 'UNPUBLISH' : 'PUBLISH',
-                    });
-                    setVisibilityReason('');
-                    setApproved('');
-                  }}
-                >
-                  {artifact.publishedAt
-                    ? text('Снять публикацию', 'Жариялауды тоқтату')
-                    : text('Опубликовать', 'Жариялау')}
-                </button>
-              </ProtocolArtifactCard>
-            ))}
+            {history.artifacts
+              .filter((artifact) => !artifact.deletedAt)
+              .map((artifact) => (
+                <ProtocolArtifactCard key={artifact.id} artifact={artifact}>
+                  <button
+                    type="button"
+                    disabled={
+                      blocked || !!selection || (!artifact.publishedAt && !artifact.sourceCurrent)
+                    }
+                    onClick={() => {
+                      setSelection({
+                        artifact: structuredClone(artifact),
+                        type: artifact.publishedAt ? 'UNPUBLISH' : 'PUBLISH',
+                      });
+                      setVisibilityReason('');
+                      setApproved('');
+                    }}
+                  >
+                    {artifact.publishedAt
+                      ? text('Снять публикацию', 'Жариялауды тоқтату')
+                      : text('Опубликовать', 'Жариялау')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={blocked || !!selection}
+                    onClick={() => {
+                      setSelection({ artifact: structuredClone(artifact), type: 'DELETE' });
+                      setVisibilityReason('');
+                      setApproved('');
+                    }}
+                  >
+                    {text('Удалить', 'Жою')}
+                  </button>
+                </ProtocolArtifactCard>
+              ))}
           </div>
+        )}
+        {history?.artifacts.some((artifact) => artifact.deletedAt) && (
+          <details className="protocol-file-details">
+            <summary>{text('Удалённые PDF', 'Жойылған PDF')}</summary>
+            <div className="protocol-artifacts">
+              {history.artifacts
+                .filter((artifact) => artifact.deletedAt)
+                .map((artifact) => (
+                  <article className="protocol-artifact" key={artifact.id}>
+                    <h3>
+                      {text(...protocolLabels[artifact.kind])} · {text('Версия', 'Нұсқа')}{' '}
+                      {artifact.version}
+                    </h3>
+                    <button
+                      type="button"
+                      disabled={blocked || !!selection}
+                      onClick={() => {
+                        setSelection({ artifact: structuredClone(artifact), type: 'RESTORE' });
+                        setVisibilityReason('');
+                        setApproved('');
+                      }}
+                    >
+                      {text('Восстановить', 'Қалпына келтіру')}
+                    </button>
+                  </article>
+                ))}
+            </div>
+          </details>
         )}
         <div className="protocol-artifact-actions">
           {beforeVersion && (

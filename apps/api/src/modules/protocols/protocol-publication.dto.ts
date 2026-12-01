@@ -46,6 +46,7 @@ export class ProtocolVisibilityDto {
   @IsString()
   @Length(3, 500)
   reason: string = '';
-  @IsIn(['PUBLISH', 'UNPUBLISH']) type!: 'PUBLISH' | 'UNPUBLISH';
+  @IsIn(['PUBLISH', 'UNPUBLISH', 'DELETE', 'RESTORE']) type!:
+    'PUBLISH' | 'UNPUBLISH' | 'DELETE' | 'RESTORE';
   @IsString() @Length(64, 64) sha256!: string;
 }

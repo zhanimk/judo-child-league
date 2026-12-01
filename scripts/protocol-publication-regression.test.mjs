@@ -200,6 +200,7 @@ function harness({
     createdById: actor.id,
     createdAt: new Date(),
     publishedAt: published ? new Date() : null,
+    deletedAt: null,
   };
   saved.artifacts.push(artifact);
   if (stale) saved.t.categories[0].entries[0].firstName = 'Changed';
@@ -215,8 +216,12 @@ function harness({
     (!where.id || row.id === where.id) &&
     (!where.tournamentId || row.tournamentId === where.tournamentId) &&
     (!where.publishedAt || row.publishedAt !== null) &&
+    (!Object.hasOwn(where, 'deletedAt') || (row.deletedAt ?? null) === where.deletedAt) &&
     (!where.version || row.version < where.version.lt);
   const db = {
+    protocolArtifact: {
+      findFirst: async ({ where }) => saved.artifacts.find((row) => matches(row, where)) ?? null,
+    },
     $transaction: async (callback) => {
       const working = structuredClone(saved),
         tx = {
@@ -433,4 +438,86 @@ test('saved PDF preview uses inline delivery with the same owner and public down
     () => guestController.protocol(tournamentId, artifactId, '1'),
     /PUBLIC_PROTOCOL_NOT_FOUND/,
   );
+});
+
+test('PDF deletion revokes both download paths, keeps bytes and audit, and restoration stays private', async () => {
+  const h = harness({ published: true });
+  const original = h.state().artifacts[0];
+  const command = h.command('DELETE');
+  const deleted = await h.service.visibility(h.tournament, h.artifact.id, command, actor);
+  assert.ok(deleted.artifact.deletedAt);
+  assert.equal(deleted.artifact.publishedAt, null);
+  assert.deepEqual(h.state().artifacts[0].bytes, original.bytes);
+  assert.equal(h.state().audits[0].action, 'PROTOCOL_DELETE');
+  assert.equal(h.state().outbox.length, 1);
+  assert.deepEqual(
+    await h.service.visibility(h.tournament, h.artifact.id, command, actor),
+    deleted,
+  );
+  assert.equal(h.state().audits.length, 1);
+  assert.equal((await h.service.history(h.tournament, null)).artifacts.length, 0);
+  assert.equal((await h.service.history(h.tournament, actor)).artifacts.length, 1);
+  for (const reader of [null, actor]) {
+    await assert.rejects(
+      () => h.service.download(h.tournament, h.artifact.id, reader),
+      (error) => error.getStatus() === 404,
+    );
+  }
+  await assert.rejects(
+    () => h.service.visibility(h.tournament, h.artifact.id, h.command('PUBLISH'), actor),
+    conflict('PROTOCOL_DELETED'),
+  );
+  const restore = await h.service.visibility(
+    h.tournament,
+    h.artifact.id,
+    h.command('RESTORE'),
+    actor,
+  );
+  assert.equal(restore.artifact.deletedAt, null);
+  assert.equal(restore.artifact.publishedAt, null);
+  assert.equal((await h.service.history(h.tournament, null)).artifacts.length, 0);
+  assert.equal(
+    (await h.service.download(h.tournament, h.artifact.id, actor)).sha256,
+    original.sha256,
+  );
+  assert.equal(h.state().audits[1].action, 'PROTOCOL_RESTORE');
+});
+test('PDF deletion and restoration require fresh session, correct version and matching file hash', async () => {
+  const h = harness();
+  await assert.rejects(
+    () =>
+      h.service.visibility(
+        h.tournament,
+        h.artifact.id,
+        { ...h.command('DELETE'), expectedRevision: 9 },
+        actor,
+      ),
+    conflict('PROTOCOL_VERSION_CONFLICT'),
+  );
+  await assert.rejects(
+    () =>
+      h.service.visibility(
+        h.tournament,
+        h.artifact.id,
+        { ...h.command('DELETE'), sha256: 'a'.repeat(64) },
+        actor,
+      ),
+    conflict('PROTOCOL_REVIEW_CHANGED'),
+  );
+  await assert.rejects(
+    () => h.service.visibility(h.tournament, h.artifact.id, h.command('RESTORE'), actor),
+    conflict('PROTOCOL_NOT_DELETED'),
+  );
+  const expired = harness({ expired: true });
+  await assert.rejects(
+    () =>
+      expired.service.visibility(
+        expired.tournament,
+        expired.artifact.id,
+        expired.command('DELETE'),
+        actor,
+      ),
+    (error) => error.getStatus() === 401,
+  );
+  assert.equal(h.state().audits.length, 0);
 });

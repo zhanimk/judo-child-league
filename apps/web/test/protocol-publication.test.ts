@@ -268,3 +268,49 @@ test('new document creation exposes exactly participants, protocols and results 
     assert.equal(result.kind, 'success');
   }
 });
+
+test('delete and restore retain exact pending commands and require matching deletion receipts', async () => {
+  for (const action of ['DELETE', 'RESTORE'] as const) {
+    const store = storage();
+    const snapshot = artifact();
+    const pending: PendingProtocol = {
+      tournamentId,
+      action,
+      artifactId,
+      artifactSnapshot: snapshot,
+      body: {
+        id: commandId,
+        expectedRevision: 0,
+        reason: '',
+        type: action,
+        sha256: snapshot.sha256,
+      },
+    };
+    savePendingProtocol(store, pending);
+    assert.deepEqual(readPendingProtocol(store, tournamentId), pending);
+    assert.equal(
+      (
+        await deliverProtocol(pending, async () => {
+          throw new TypeError('network');
+        })
+      ).kind,
+      'retry',
+    );
+    const result = await deliverProtocol(
+      readPendingProtocol(store, tournamentId)!,
+      async (_path, body) => {
+        assert.deepEqual(body, pending.body);
+        return {
+          revision: 1,
+          artifact: { ...snapshot, deletedAt: action === 'DELETE' ? '2026-12-01T00:00:00Z' : null },
+        };
+      },
+    );
+    assert.equal(result.kind, 'success');
+    assert.equal(
+      (await deliverProtocol(pending, async () => ({ revision: 1, artifact: snapshot }))).kind,
+      'retry',
+    );
+    assert.deepEqual(readPendingProtocol(store, tournamentId), pending);
+  }
+});

@@ -45,6 +45,7 @@ const headerSelect = {
   createdById: true,
   createdAt: true,
   publishedAt: true,
+  deletedAt: true,
 } satisfies Prisma.ProtocolArtifactSelect;
 type Header = Omit<ProtocolArtifact, 'bytes'>;
 
@@ -125,7 +126,10 @@ function validateCommand(dto: ProtocolCreateDto | ProtocolVisibilityDto) {
   )
     throw new BadRequestException('REASON_REQUIRED');
   if ('type' in dto) {
-    if (!['PUBLISH', 'UNPUBLISH'].includes(dto.type) || !/^[a-f0-9]{64}$/.test(dto.sha256))
+    if (
+      !['PUBLISH', 'UNPUBLISH', 'DELETE', 'RESTORE'].includes(dto.type) ||
+      !/^[a-f0-9]{64}$/.test(dto.sha256)
+    )
       throw new BadRequestException('INVALID_PROTOCOL_COMMAND');
   } else if (
     !PUBLISHED_PROTOCOL_KINDS.includes(dto.kind) ||
@@ -208,6 +212,7 @@ export class ProtocolPublicationsService {
           sha256: artifact.sha256,
           source: artifact.source,
           publishedAt: artifact.publishedAt,
+          deletedAt: artifact.deletedAt,
         }),
       },
     });
@@ -305,6 +310,9 @@ export class ProtocolPublicationsService {
       });
       if (!artifact) throw new NotFoundException('PROTOCOL_NOT_FOUND');
       if (artifact.sha256 !== dto.sha256) throw new ConflictException('PROTOCOL_REVIEW_CHANGED');
+      if (dto.type === 'RESTORE') {
+        if (!artifact.deletedAt) throw new ConflictException('PROTOCOL_NOT_DELETED');
+      } else if (artifact.deletedAt) throw new ConflictException('PROTOCOL_DELETED');
       if (dto.type === 'PUBLISH') {
         if (!t.publishedAt) throw new ConflictException('TOURNAMENT_NOT_PUBLISHED');
         if (!sourceCurrent(artifact, t)) throw new ConflictException('PROTOCOL_SOURCE_CHANGED');
@@ -314,10 +322,18 @@ export class ProtocolPublicationsService {
           select: { bytes: true },
         });
         verifiedProtocolBytes(content.bytes, artifact.byteSize, artifact.sha256);
-      } else if (!artifact.publishedAt) throw new ConflictException('PROTOCOL_NOT_PUBLISHED');
+      } else if (dto.type === 'UNPUBLISH' && !artifact.publishedAt)
+        throw new ConflictException('PROTOCOL_NOT_PUBLISHED');
       const changed = await tx.protocolArtifact.update({
         where: { id: artifactId },
-        data: { publishedAt: dto.type === 'PUBLISH' ? new Date() : null },
+        data: {
+          publishedAt: dto.type === 'PUBLISH' ? new Date() : null,
+          ...(dto.type === 'DELETE'
+            ? { deletedAt: new Date() }
+            : dto.type === 'RESTORE'
+              ? { deletedAt: null }
+              : {}),
+        },
         select: headerSelect,
       });
       return this.commit(tx, id, changed, dto.type, dto, user, t);
@@ -332,7 +348,7 @@ export class ProtocolPublicationsService {
         const rows = await tx.protocolArtifact.findMany({
           where: {
             tournamentId: id,
-            ...(user ? {} : { publishedAt: { not: null } }),
+            ...(user ? {} : { publishedAt: { not: null }, deletedAt: null }),
             ...(beforeVersion ? { version: { lt: beforeVersion } } : {}),
           },
           orderBy: { version: 'desc' },
@@ -340,7 +356,11 @@ export class ProtocolPublicationsService {
           select: headerSelect,
         });
         const versions = await tx.protocolArtifact.findMany({
-          where: { tournamentId: id, ...(user ? {} : { publishedAt: { not: null } }) },
+          where: {
+            tournamentId: id,
+            deletedAt: null,
+            ...(user ? {} : { publishedAt: { not: null } }),
+          },
           orderBy: { version: 'desc' },
           select: { version: true, kind: true, lang: true, scope: true, categoryIds: true },
         });
@@ -366,6 +386,7 @@ export class ProtocolPublicationsService {
       where: {
         id: artifactId,
         tournamentId: id,
+        deletedAt: null,
         ...(user ? {} : { publishedAt: { not: null }, tournament: { publishedAt: { not: null } } }),
       },
     });

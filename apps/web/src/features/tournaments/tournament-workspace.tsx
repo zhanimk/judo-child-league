@@ -212,15 +212,20 @@ export function TournamentWorkspace({ id }: { id: string }) {
             <TournamentLogo name={t.name} src={t.logoData} large />
             <h1>{t.name}</h1>
           </div>
-          <p className={styles.location}>
-            {[
-              t.city,
-              t.venue,
-              t.startDate === t.endDate ? t.startDate : `${t.startDate} — ${t.endDate}`,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
+          <dl className={styles.facts}>
+            <div>
+              <dt>{text('Дата', 'Күні')}</dt>
+              <dd>{t.startDate === t.endDate ? t.startDate : `${t.startDate} — ${t.endDate}`}</dd>
+            </div>
+            <div>
+              <dt>{text('Город', 'Қала')}</dt>
+              <dd>{t.city || '—'}</dd>
+            </div>
+            <div>
+              <dt>{text('Место проведения', 'Өтетін орын')}</dt>
+              <dd>{t.venue || '—'}</dd>
+            </div>
+          </dl>
         </div>
         <div className={styles.actions}>
           {t.status === 'DRAFT' ? (

@@ -16,6 +16,7 @@ export type ProtocolArtifact = {
   byteSize: number;
   createdAt: string;
   publishedAt: string | null;
+  deletedAt?: string | null;
   sourceCurrent: boolean;
   latest?: boolean;
   source: {
@@ -45,14 +46,14 @@ export type PendingProtocol = { tournamentId: string } & (
       };
     }
   | {
-      action: 'PUBLISH' | 'UNPUBLISH';
+      action: 'PUBLISH' | 'UNPUBLISH' | 'DELETE' | 'RESTORE';
       artifactId: string;
       artifactSnapshot: ProtocolArtifact;
       body: {
         id: string;
         expectedRevision: number;
         reason: string;
-        type: 'PUBLISH' | 'UNPUBLISH';
+        type: 'PUBLISH' | 'UNPUBLISH' | 'DELETE' | 'RESTORE';
         sha256: string;
       };
     }
@@ -85,6 +86,7 @@ export function validProtocolArtifact(value: unknown): value is ProtocolArtifact
     row.byteSize <= 64 * 1024 * 1024 &&
     date(row.createdAt) &&
     (row.publishedAt === null || date(row.publishedAt)) &&
+    (row.deletedAt === undefined || row.deletedAt === null || date(row.deletedAt)) &&
     typeof row.sourceCurrent === 'boolean' &&
     (row.latest === undefined || typeof row.latest === 'boolean') &&
     !!row.source &&
@@ -162,7 +164,7 @@ function validPending(value: unknown, tournamentId: string): value is PendingPro
           new Set(command.body.categoryIds).size === command.body.categoryIds.length))
     );
   return (
-    ['PUBLISH', 'UNPUBLISH'].includes(command.action) &&
+    ['PUBLISH', 'UNPUBLISH', 'DELETE', 'RESTORE'].includes(command.action) &&
     'artifactId' in command &&
     uuid(command.artifactId) &&
     validProtocolArtifact(command.artifactSnapshot) &&
@@ -230,7 +232,9 @@ export async function deliverProtocol(
           receipt.artifact.sha256 !== command.body.sha256 ||
           (command.action === 'PUBLISH'
             ? receipt.artifact.publishedAt === null
-            : receipt.artifact.publishedAt !== null))
+            : receipt.artifact.publishedAt !== null)) ||
+      (command.action === 'DELETE' && !date(receipt.artifact.deletedAt)) ||
+      (command.action === 'RESTORE' && receipt.artifact.deletedAt !== null)
     )
       throw new Error('PROTOCOL_RESPONSE_INVALID');
     return { kind: 'success', receipt };

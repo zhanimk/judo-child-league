@@ -7,6 +7,14 @@ export const protocolLabels: Record<ProtocolKind, [string, string]> = {
 };
 export function protocolError(code: string, kk: boolean) {
   const messages: Record<string, [string, string]> = {
+    PROTOCOL_DELETED: [
+      'Документ удалён. Восстановите его в разделе «Удалённые PDF».',
+      'Құжат жойылған. «Жойылған PDF» бөлімінде қалпына келтіріңіз.',
+    ],
+    PROTOCOL_NOT_DELETED: [
+      'Документ уже восстановлен. Обновите список.',
+      'Құжат қалпына келтірілген. Тізімді жаңартыңыз.',
+    ],
     PROTOCOL_SOURCE_CHANGED: [
       'Имена, состав или результаты изменились. Создайте и проверьте новую версию PDF.',
       'Есімдер, құрам немесе нәтижелер өзгерді. PDF-тің жаңа нұсқасын жасап, тексеріңіз.',
