@@ -848,69 +848,85 @@ export function ControlCenter({ tournamentId }: { tournamentId: string }) {
           </div>
         </section>
       )}
-      <section className="panel" ref={allMatchesElement}>
-        <div className="panel-heading">
-          <h3>
-            {text('Все схватки', 'Барлық белдесулер')} · {rows.length}
-          </h3>
-        </div>
+      <section className="panel control-bouts-panel" ref={allMatchesElement}>
+        <header className="control-bouts-heading">
+          <h3>{text('Все схватки', 'Барлық белдесулер')}</h3>
+          <span>
+            {rows.length} {text('в списке', 'тізімде')}
+          </span>
+        </header>
         <div className="control-duration-estimate" role="status">
-          <strong>
-            {text('Оставшиеся схватки в списке', 'Тізімдегі қалған белдесулер')}:{' '}
-            {listEstimate.count} · ≈ {durationLabel(listEstimate.totalSeconds, locale === 'kk')}{' '}
-            {text('суммарно', 'барлығы')}
-          </strong>
-          {matFilter === 'ALL' && listEstimate.parallelSeconds > 0 && (
-            <span>
-              {text(
-                'При параллельной работе назначенных татами',
-                'Тағайындалған татамилер қатар жұмыс істегенде',
-              )}
-              : ≈ {durationLabel(listEstimate.parallelSeconds, locale === 'kk')}
-            </span>
-          )}
-          {listEstimate.unassignedSeconds > 0 && (
-            <span>
-              {text('Ещё не распределено по татами', 'Татамиге әлі бөлінбеген')}: ≈{' '}
-              {durationLabel(listEstimate.unassignedSeconds, locale === 'kk')}
-            </span>
-          )}
-          <small>
-            {text(
-              'Оценка: полное основное время + 1 минута на смену для каждой оставшейся схватки, включая будущие раунды. Golden Score, обязательный отдых и задержки могут увеличить время; досрочные победы — сократить. Фильтры меняют расчёт.',
-              'Болжам: әр қалған белдесудің толық негізгі уақыты + ауысуға 1 минут, келесі айналымдармен бірге. Golden Score, міндетті демалыс пен кідірістер уақытты ұзартады; мерзімінен бұрын жеңістер қысқартады. Сүзгілер есепті өзгертеді.',
+          <dl className="control-duration-metrics">
+            <div>
+              <dt>{text('Осталось схваток', 'Қалған белдесулер')}</dt>
+              <dd>{listEstimate.count}</dd>
+            </div>
+            {matFilter === 'ALL' && listEstimate.parallelSeconds > 0 && (
+              <div className="control-duration-primary">
+                <dt>{text('На назначенных татами', 'Тағайындалған татамилерде')}</dt>
+                <dd>≈ {durationLabel(listEstimate.parallelSeconds, locale === 'kk')}</dd>
+                <span>{text('При параллельной работе', 'Қатар жұмыс істегенде')}</span>
+              </div>
             )}
-          </small>
+            <div>
+              <dt>{text('Сумма времени схваток', 'Белдесулер уақытының қосындысы')}</dt>
+              <dd>≈ {durationLabel(listEstimate.totalSeconds, locale === 'kk')}</dd>
+            </div>
+            {listEstimate.unassignedSeconds > 0 && (
+              <div>
+                <dt>{text('Ещё без татами', 'Әлі татамисіз')}</dt>
+                <dd>≈ {durationLabel(listEstimate.unassignedSeconds, locale === 'kk')}</dd>
+              </div>
+            )}
+          </dl>
         </div>
+        <details className="control-duration-help">
+          <summary>{text('Как рассчитано время', 'Уақыт қалай есептеледі')}</summary>
+          <p>
+            {text(
+              'Основное время каждой оставшейся схватки + 1 минута на смену, включая будущие раунды. Golden Score, отдых и задержки могут увеличить время, досрочные победы — сократить. Оценка меняется вместе с фильтрами. Нераспределённые встречи не входят в оценку параллельной работы.',
+              'Әр қалған белдесудің негізгі уақыты + ауысуға 1 минут, келесі айналымдармен бірге. Golden Score, демалыс пен кідірістер уақытты ұзартады, ерте жеңістер қысқартады. Болжам сүзгілерге қарай өзгереді. Бөлінбеген белдесулер қатар жұмыс уақытына кірмейді.',
+            )}
+          </p>
+        </details>
         <div className="control-filters">
-          <input
-            aria-label={text('Поиск схватки', 'Белдесуді іздеу')}
-            placeholder={text('Участник, категория, номер', 'Қатысушы, санат, нөмір')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <select
-            aria-label={text('Статус', 'Мәртебе')}
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          >
-            <option value="OPEN">{text('Предстоящие и активные', 'Алдағы және белсенді')}</option>
-            <option value="FINISHED">{text('Завершённые', 'Аяқталған')}</option>
-            <option value="ALL">{text('Все', 'Барлығы')}</option>
-          </select>
-          <select
-            aria-label="Татами"
-            value={matFilter}
-            onChange={(e) => setMatFilter(e.target.value)}
-          >
-            <option value="ALL">{text('Все татами', 'Барлық татами')}</option>
-            <option value="NONE">{text('Без татами', 'Татамисіз')}</option>
-            {data.tatamis.map((m) => (
-              <option value={m.id} key={m.id}>
-                Татами {m.number}
-              </option>
-            ))}
-          </select>
+          <label>
+            <span>{text('Поиск', 'Іздеу')}</span>
+            <input
+              aria-label={text('Поиск схватки', 'Белдесуді іздеу')}
+              placeholder={text('Участник, категория, номер', 'Қатысушы, санат, нөмір')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+          <label>
+            <span>{text('Статус', 'Мәртебе')}</span>
+            <select
+              aria-label={text('Статус', 'Мәртебе')}
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            >
+              <option value="OPEN">{text('Предстоящие и активные', 'Алдағы және белсенді')}</option>
+              <option value="FINISHED">{text('Завершённые', 'Аяқталған')}</option>
+              <option value="ALL">{text('Все', 'Барлығы')}</option>
+            </select>
+          </label>
+          <label>
+            <span>{text('Татами', 'Татами')}</span>
+            <select
+              aria-label="Татами"
+              value={matFilter}
+              onChange={(e) => setMatFilter(e.target.value)}
+            >
+              <option value="ALL">{text('Все татами', 'Барлық татами')}</option>
+              <option value="NONE">{text('Без татами', 'Татамисіз')}</option>
+              {data.tatamis.map((m) => (
+                <option value={m.id} key={m.id}>
+                  Татами {m.number}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
         <div className="table-wrap control-table">
           <table>

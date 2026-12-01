@@ -342,3 +342,113 @@
   color: var(--muted);
   max-width: 95ch;
 }
+
+.control-center .control-bouts-panel {
+  padding: 24px;
+  overflow: hidden;
+}
+.control-bouts-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.control-bouts-heading h3 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.3;
+}
+.control-bouts-heading > span {
+  color: var(--muted);
+  font-size: 15px;
+}
+.control-bouts-panel .control-duration-estimate {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.control-duration-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.control-duration-metrics > div {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+}
+.control-duration-metrics dt {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.control-duration-metrics dd {
+  margin: 8px 0 0;
+  font-size: clamp(23px, 2vw, 30px);
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.25;
+}
+.control-duration-metrics span {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.control-duration-metrics .control-duration-primary {
+  border-color: #91afd4;
+  background: #f2f7fd;
+}
+html[data-theme='dark'] .control-duration-metrics .control-duration-primary {
+  background: #20344e;
+  border-color: #54759b;
+}
+.control-duration-help {
+  margin: 14px 0 22px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.control-duration-help summary {
+  cursor: pointer;
+  width: fit-content;
+  padding: 6px 0;
+}
+.control-duration-help p {
+  max-width: 90ch;
+  margin: 8px 0 0;
+}
+.control-bouts-panel .control-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  padding: 0 0 22px;
+  margin: 0;
+}
+.control-bouts-panel .control-filters label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.control-bouts-panel .control-filters :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  height: 48px;
+  min-height: 48px;
+  font-size: 16px;
+}
+@media (max-width: 700px) {
+  .control-center .control-bouts-panel {
+    padding: 16px;
+  }
+  .control-bouts-panel .control-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
