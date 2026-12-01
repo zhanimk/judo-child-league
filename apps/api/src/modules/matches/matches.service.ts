@@ -15,7 +15,13 @@ import {
 import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { Prisma, type Contest } from '@prisma/client';
-import { createMatch, applyCommand, type MatchState, type Command } from '@judo/engine/match';
+import {
+  createMatch,
+  applyCommand,
+  correctStoppedClock,
+  type MatchState,
+  type Command,
+} from '@judo/engine/match';
 import { propagateDraw, tournamentComplete } from '../draws/draw-propagation.js';
 import { DatabaseService } from '../../database/database.service.js';
 import { AuthService } from '../auth/auth.service.js';
@@ -421,6 +427,20 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
       )
         throw new ConflictException('ENTRY_WITHDRAWN');
       const offline = dto.type.startsWith('OFFLINE_');
+      if (dto.type !== 'ADJUST_TIME' && (dto.phase !== undefined || dto.elapsedMs !== undefined))
+        throw new BadRequestException('UNEXPECTED_CLOCK_PAYLOAD');
+      if (dto.type === 'ADJUST_TIME' && (dto.phase === undefined || dto.elapsedMs === undefined))
+        throw new BadRequestException('CLOCK_FIELDS_REQUIRED');
+      if (
+        dto.type === 'ADJUST_TIME' &&
+        (row.state as unknown as MatchState | null)?.status !== 'PAUSED'
+      )
+        throw new ConflictException('PAUSE_REQUIRED');
+      if (
+        dto.type === 'ADJUST_TIME' &&
+        (dto.side !== undefined || dto.kind !== undefined || dto.awardId !== undefined)
+      )
+        throw new BadRequestException('UNEXPECTED_MATCH_PAYLOAD');
       if (!offline && (dto.events !== undefined || dto.sessionId !== undefined))
         throw new BadRequestException('UNEXPECTED_OFFLINE_PAYLOAD');
       if (
@@ -505,7 +525,11 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
         state.receipts = {};
       };
       try {
-        if (dto.type === 'OFFLINE_OPEN') {
+        if (dto.type === 'ADJUST_TIME') {
+          if (state.status !== 'PAUSED') throw new Error('PAUSE_REQUIRED');
+          state = correctStoppedClock(state, { phase: dto.phase!, elapsedMs: dto.elapsedMs! });
+          endedAt = state.outcome ? finishingAt : null;
+        } else if (dto.type === 'OFFLINE_OPEN') {
           if (!['PAUSED', 'DECISION', 'PROVISIONAL'].includes(state.status) || state.hold)
             throw new Error('PAUSE_REQUIRED');
         } else if (offline) {
@@ -590,6 +614,7 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
             commandId: dto.id,
             revision: updated.revision,
             state,
+            ...(dto.type === 'ADJUST_TIME' ? { before: row.state } : {}),
             ...(dto.skipRest ? { restSkipped: true } : {}),
           }),
         },

@@ -39,91 +39,117 @@
 .live-board .timer {
   font-size: clamp(64px, 8vw, 112px);
 }
-.live-board.operator-live:not(.live-fullscreen) {
-  overflow: visible;
+.live-board .operator-board .timer-zone {
+  grid-template-columns: minmax(0, 1fr) auto auto;
 }
-.live-board .operator-clock-dock {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  flex-shrink: 0;
+.live-board .operator-board .timer-zone > p {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  margin: 6px 0 0;
+  text-align: center;
+}
+.clock-inline-controls {
+  grid-column: 3;
+  grid-row: 1 / 3;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   flex-wrap: wrap;
-  gap: 10px 20px;
-  margin: 0 0 12px;
-  padding: 12px 16px;
-  border: 1px solid #536b88;
+  gap: 8px;
+  max-width: 180px;
+}
+.live-board .clock-inline-controls button {
+  min-height: 48px;
+  min-width: 48px;
+  padding: 8px;
+  border: 1px solid #7087a3;
   border-radius: 10px;
-  background: #0a1220;
-  color: #fff;
-  box-shadow: 0 4px 16px #0003;
-}
-.operator-clock-readout {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-}
-.operator-clock-readout > span {
-  font-size: 14px;
-  color: #dce6f5;
-}
-.operator-clock-readout > strong {
-  font-size: clamp(32px, 4vw, 48px);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-.operator-clock-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.live-board .operator-clock-actions button {
-  min-width: 140px;
-  min-height: 56px;
-  padding: 10px 18px;
-  border: 2px solid #8b9db5;
-  border-radius: 8px;
   background: #23364f;
-  color: #fff;
-  font-size: 20px;
-  font-weight: 800;
+  color: white;
 }
-.live-board .operator-clock-actions .clock-start {
+.live-board .clock-inline-controls .clock-play-toggle {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  font-size: 30px;
   background: #176239;
   border-color: #80d99e;
 }
-.live-board .operator-clock-actions .clock-stop {
-  background: #9b351e;
-  border-color: #ffb49e;
+.live-board .clock-edit-toggle {
+  font-size: 26px;
 }
-.live-board .operator-clock-actions button:disabled {
-  opacity: 1;
-  background: #202c3d;
-  color: #92a1b6;
-  border-color: #46556c;
-}
-.live-board .operator-clock-actions button:focus-visible {
-  outline: 3px solid #fff;
+.live-board .clock-inline-controls button:focus-visible {
+  outline: 3px solid white;
   outline-offset: 3px;
 }
-.operator-clock-dock > p {
-  flex-basis: 100%;
+.stopped-clock-editor {
+  margin: 12px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.stopped-clock-editor fieldset {
+  border: 0;
   margin: 0;
-  color: #ffe3b0;
+  padding: 0;
+  min-width: 0;
+}
+.stopped-clock-editor legend {
+  margin-bottom: 12px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.stopped-clock-editor label {
+  display: grid;
+  gap: 8px;
+}
+.stopped-clock-editor input:not([type='range']) {
+  max-width: 220px;
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.stopped-clock-editor input[type='range'] {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 12px 0;
+  padding: 0;
+  accent-color: #237cba;
+}
+.clock-nudge-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.stopped-clock-editor button {
+  min-height: 44px;
 }
 @media (max-width: 600px) {
-  .live-board .operator-clock-dock {
-    padding: 10px;
+  .live-board .operator-board .timer-zone {
+    gap: 4px 8px;
   }
-  .operator-clock-actions {
-    width: 100%;
+  .live-board .operator-board .timer-category {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    text-align: center;
   }
-  .live-board .operator-clock-actions button {
-    flex: 1;
-    min-width: 110px;
+  .live-board .operator-board .timer-caption {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .live-board .operator-board .timer {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .live-board .clock-inline-controls {
+    grid-column: 2 / -1;
+    grid-row: 2 / 4;
+    max-width: 130px;
+  }
+  .live-board .operator-board .timer-zone > p {
+    grid-row: 4;
   }
 }
 .live-board .live-wait {

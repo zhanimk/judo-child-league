@@ -16,6 +16,7 @@ import {
   isUnknownMatchFailure,
   reviewedMatchArchive,
   type PendingMatchCommand,
+  type LiveMatchAction,
 } from './pending-command';
 import { PendingMatchReview } from './pending-match-review';
 import { resultReasonLabel } from './labels';
@@ -30,7 +31,7 @@ import { request, ApiError } from '../tournaments/api';
 import { subscribeTournament } from '../../shared/live/subscribe';
 import { useLanguage } from '../../shared/i18n/provider';
 import { AthleteRow } from '../scoreboard/components/athlete-row';
-import type { MatchAction } from '../scoreboard/model/types';
+import { StoppedClockEditor } from './stopped-clock-editor';
 import { time } from '../scoreboard/lib/format-time';
 import '../scoreboard/scoreboard.css';
 import './live.css';
@@ -76,6 +77,11 @@ export function LiveBoard({
     [queue, setQueue] = useState<(QueueItem & { revision: number })[]>([]),
     [projection, setProjection] = useState(0);
   const [restBlocked, setRestBlocked] = useState<{ id: string; revision: number } | null>(null);
+  const [clockEditor, setClockEditor] = useState<{
+    contestId: string;
+    revision: number;
+    state: MatchState;
+  } | null>(null);
   const received = useRef(0),
     inflight = useRef(false),
     reloadRequested = useRef(false),
@@ -213,6 +219,12 @@ export function LiveBoard({
         setStartingMatch(null);
         if (!isUnknownMatchFailure(e)) remember(null);
         const messages: Record<string, [string, string]> = {
+          PAUSE_REQUIRED: ['Сначала остановите время.', 'Алдымен уақытты тоқтатыңыз.'],
+          INVALID_TIME: ['Время вне допустимого диапазона.', 'Уақыт рұқсат етілген аралықтан тыс.'],
+          CLOCK_PHASE_MISMATCH: [
+            'Фаза времени изменилась. Откройте корректировку заново.',
+            'Уақыт кезеңі өзгерді. Түзетуді қайта ашыңыз.',
+          ],
           VERSION_CONFLICT: [
             'Состояние изменилось в другом пульте. Проверьте обновлённое табло.',
             'Басқа пульт күйді өзгертті. Жаңартылған таблоны тексеріңіз.',
@@ -337,9 +349,9 @@ export function LiveBoard({
     (pending && !mayRetryMatch(pending, lease.grant, lease.context?.workRole === 'ADMIN')
       ? 'CONTROL_GENERATION_STALE'
       : null);
-  function send(action: MatchAction) {
+  function send(action: LiveMatchAction) {
     if (offline.journal) {
-      void offline.send(action);
+      if (action.type !== 'ADJUST_TIME') void offline.send(action);
       return;
     }
     const m = current.current?.currentMatch;
@@ -481,60 +493,6 @@ export function LiveBoard({
                   'Байланыс жоқ — соңғы күй көрсетілген',
                 )}{' '}
       </div>
-      {operator && s && shown && (
-        <section
-          className="operator-clock-dock"
-          aria-label={text('Управление временем', 'Уақытты басқару')}
-        >
-          <div className="operator-clock-readout">
-            <span>{s.phase === 'GOLDEN' ? 'Golden Score' : text('Время', 'Уақыт')}</span>
-            <strong>
-              {
-                time(
-                  s.phase === 'GOLDEN' ? shown.goldenMs : shown.rules.durationMs - shown.elapsedMs,
-                ).main
-              }
-            </strong>
-            <span>{text(...(statuses[s.status] ?? ['Готово', 'Дайын']))}</span>
-          </div>
-          <div className="operator-clock-actions">
-            <button
-              type="button"
-              className="clock-start"
-              disabled={disabled || !['READY', 'PAUSED'].includes(s.status)}
-              onClick={() => send({ type: 'START' })}
-            >
-              {text('▶ Старт', '▶ Бастау')}
-            </button>
-            <button
-              type="button"
-              className="clock-stop"
-              disabled={disabled || s.status !== 'RUNNING' || !!s.hold}
-              onClick={() => send({ type: 'STOP' })}
-            >
-              {text('Ⅱ Стоп', 'Ⅱ Тоқтату')}
-            </button>
-            {s.hold && s.status === 'RUNNING' && (
-              <button type="button" disabled={disabled} onClick={() => send({ type: 'TOKETA' })}>
-                TOKETA
-              </button>
-            )}
-            {s.status === 'DECISION' && (
-              <button type="button" disabled={disabled} onClick={() => send({ type: 'GOLDEN' })}>
-                Golden Score
-              </button>
-            )}
-          </div>
-          {s.hold && s.status === 'RUNNING' && (
-            <p>
-              {text(
-                'Для остановки времени сначала завершите удержание: TOKETA.',
-                'Уақытты тоқтату үшін алдымен ұстап тұруды аяқтаңыз: TOKETA.',
-              )}
-            </p>
-          )}
-        </section>
-      )}
       {operator && !offline.journal && offline.error && (
         <p className="error" role="alert">
           {text(
@@ -807,6 +765,74 @@ export function LiveBoard({
                     }
                   </small>
                 </div>
+                {operator && (
+                  <div
+                    className="clock-inline-controls"
+                    role="group"
+                    aria-label={text('Управление временем', 'Уақытты басқару')}
+                  >
+                    <button
+                      type="button"
+                      className="clock-play-toggle"
+                      aria-label={
+                        s!.status === 'RUNNING'
+                          ? text('Остановить время', 'Уақытты тоқтату')
+                          : text('Запустить время', 'Уақытты бастау')
+                      }
+                      title={
+                        s!.status === 'RUNNING' ? text('Стоп', 'Тоқтату') : text('Старт', 'Бастау')
+                      }
+                      disabled={
+                        disabled ||
+                        !['READY', 'PAUSED', 'RUNNING'].includes(s!.status) ||
+                        (s!.status === 'RUNNING' && !!s!.hold)
+                      }
+                      onClick={() => send({ type: s!.status === 'RUNNING' ? 'STOP' : 'START' })}
+                    >
+                      <span aria-hidden="true">{s!.status === 'RUNNING' ? 'Ⅱ' : '▶'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="clock-edit-toggle"
+                      aria-label={text('Изменить время', 'Уақытты өзгерту')}
+                      title={text('Изменить время на паузе', 'Үзілістегі уақытты өзгерту')}
+                      disabled={
+                        disabled ||
+                        s!.status !== 'PAUSED' ||
+                        !!s!.hold ||
+                        !!offline.journal ||
+                        !!m.offlineActive
+                      }
+                      onClick={() =>
+                        setClockEditor({
+                          contestId: m.id,
+                          revision: m.revision,
+                          state: structuredClone(s!),
+                        })
+                      }
+                    >
+                      <span aria-hidden="true">✎</span>
+                    </button>
+                    {s!.hold && s!.status === 'RUNNING' && (
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => send({ type: 'TOKETA' })}
+                      >
+                        TOKETA
+                      </button>
+                    )}
+                    {s!.status === 'DECISION' && (
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => send({ type: 'GOLDEN' })}
+                      >
+                        Golden Score
+                      </button>
+                    )}
+                  </div>
+                )}
                 <p>
                   {offline.journal && s!.status === 'CONFIRMED'
                     ? text(
@@ -818,6 +844,44 @@ export function LiveBoard({
               </div>
             </div>
           </div>
+          {operator && clockEditor && clockEditor.contestId === m.id && (
+            <StoppedClockEditor
+              key={`${clockEditor.contestId}:${clockEditor.revision}`}
+              state={clockEditor.state}
+              disabled={
+                disabled ||
+                !!offline.journal ||
+                !!m.offlineActive ||
+                s!.status !== 'PAUSED' ||
+                !!s!.hold ||
+                m.revision !== clockEditor.revision
+              }
+              onClose={() => setClockEditor(null)}
+              onSave={(correction) => {
+                if (
+                  lease.grant &&
+                  connected &&
+                  !offline.journal &&
+                  !m.offlineActive &&
+                  m.revision === clockEditor.revision &&
+                  s!.status === 'PAUSED' &&
+                  !disabled
+                ) {
+                  void execute({
+                    contestId: clockEditor.contestId,
+                    payload: {
+                      type: 'ADJUST_TIME',
+                      ...correction,
+                      id: crypto.randomUUID(),
+                      expectedVersion: clockEditor.revision,
+                      ...lease.grant,
+                    },
+                  });
+                  setClockEditor(null);
+                }
+              }}
+            />
+          )}
           {winner && (
             <section className="result">
               <div>

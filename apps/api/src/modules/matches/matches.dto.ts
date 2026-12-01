@@ -80,8 +80,17 @@ export class MatchCommandDto {
     'OFFLINE_OPEN',
     'OFFLINE_SYNC',
     'OFFLINE_RELEASE',
+    'ADJUST_TIME',
   ])
   type!: string;
+  @ValidateIf((o: MatchCommandDto) => o.type === 'ADJUST_TIME' || o.phase !== undefined)
+  @IsIn(['REGULAR', 'GOLDEN'])
+  phase?: 'REGULAR' | 'GOLDEN';
+  @ValidateIf((o: MatchCommandDto) => o.type === 'ADJUST_TIME' || o.elapsedMs !== undefined)
+  @IsInt()
+  @Min(0)
+  @Max(21600000)
+  elapsedMs?: number;
   @ValidateIf((o: MatchCommandDto) => ['AWARD', 'HOLD'].includes(o.type) || o.side !== undefined)
   @IsIn(['WHITE', 'BLUE'])
   side?: 'WHITE' | 'BLUE';

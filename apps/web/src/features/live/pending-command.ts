@@ -10,8 +10,14 @@ import { ApiError } from '../tournaments/api.ts';
 import { validateMatchReceipt, type CommandResponse, isMatchState } from './command-response.ts';
 export type PendingMatchCommand = {
   contestId: string;
-  payload: MatchAction & { id: string; expectedVersion: number; skipRest?: boolean } & ControlGrant;
+  payload: LiveMatchAction & {
+    id: string;
+    expectedVersion: number;
+    skipRest?: boolean;
+  } & ControlGrant;
 };
+export type LiveMatchAction =
+  MatchAction | { type: 'ADJUST_TIME'; phase: 'REGULAR' | 'GOLDEN'; elapsedMs: number };
 type MatchStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export const matchPendingKey = (tatamiId: string) => `judo.pending.${tatamiId}`;
 export function readMatchPending(storage: MatchStorage, tatamiId: string) {
@@ -34,9 +40,17 @@ export function restoreMatchPending(raw: string): PendingMatchCommand {
     !isUuid(p?.contestId) ||
     !isUuid(p?.payload?.id) ||
     !isRevision(p?.payload?.expectedVersion) ||
-    !['START', 'STOP', 'GOLDEN', 'TOKETA', 'CONFIRM', 'AWARD', 'HOLD', 'REVOKE'].includes(
-      p?.payload?.type,
-    )
+    ![
+      'START',
+      'STOP',
+      'GOLDEN',
+      'TOKETA',
+      'CONFIRM',
+      'AWARD',
+      'HOLD',
+      'REVOKE',
+      'ADJUST_TIME',
+    ].includes(p?.payload?.type)
   )
     throw new Error('SAVED_MATCH_INVALID');
   if (
@@ -45,6 +59,14 @@ export function restoreMatchPending(raw: string): PendingMatchCommand {
   )
     throw new Error('SAVED_MATCH_INVALID');
   if (!isGrant(p.payload)) throw new Error('LEGACY_CONTROL_METADATA');
+  if (
+    p.payload.type === 'ADJUST_TIME' &&
+    (!['REGULAR', 'GOLDEN'].includes(p.payload.phase) ||
+      !Number.isSafeInteger(p.payload.elapsedMs) ||
+      p.payload.elapsedMs < 0 ||
+      p.payload.elapsedMs > 21600000)
+  )
+    throw new Error('SAVED_MATCH_INVALID');
   return structuredClone(p);
 }
 

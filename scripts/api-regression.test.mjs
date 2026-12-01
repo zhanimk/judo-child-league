@@ -220,7 +220,8 @@ function harness({
         ...extra,
       };
     },
-    send: (dto) => service.command(mat, matchId, { deviceId, controlGeneration, ...dto }, actor),
+    send: (dto, principal = actor) =>
+      service.command(mat, matchId, { deviceId, controlGeneration, ...dto }, principal),
   };
 }
 
@@ -1085,6 +1086,177 @@ test('clock START, STOP and START resume elapsed time without restarting or adva
   await h.service.tick();
   assert.equal(h.snapshot().row.state.status, 'RUNNING');
   assert.ok(h.snapshot().row.state.elapsedMs >= paused.elapsedMs + 1000);
+});
+
+test('assigned clock adjustment preserves scores, records before/after, retries exactly and resumes corrected time', async () => {
+  const h = harness({ offline: false });
+  const before = h.snapshot();
+  const command = {
+    id: randomUUID(),
+    expectedVersion: before.row.revision,
+    type: 'ADJUST_TIME',
+    phase: 'REGULAR',
+    elapsedMs: 35000,
+  };
+  const response = await h.send(command);
+  const after = h.snapshot();
+  assert.equal(after.row.state.elapsedMs, 35000);
+  assert.equal(after.row.state.status, 'PAUSED');
+  assert.deepEqual(after.row.state.awards, before.row.state.awards);
+  assert.equal(after.row.revision, before.row.revision + 1);
+  assert.deepEqual(after.audit.at(-1).payload.before, before.row.state);
+  assert.deepEqual(after.audit.at(-1).payload.state, after.row.state);
+  assert.equal(after.audit.at(-1).action, 'MATCH_ADJUST_TIME');
+  assert.deepEqual(await h.send(command), response);
+  assert.deepEqual(h.snapshot(), after);
+  await h.send({ id: randomUUID(), expectedVersion: after.row.revision, type: 'START' });
+  assert.equal(h.snapshot().row.state.elapsedMs, 35000);
+  h.mutate((saved) => {
+    saved.row.clockAnchorMs = Number(process.hrtime.bigint() / 1000000n) - 1000;
+  });
+  await h.service.tick();
+  assert.ok(h.snapshot().row.state.elapsedMs >= 36000);
+});
+
+test('clock adjustment rejects running, hold, offline ownership, wrong phase, stale version and invalid time without mutation', async () => {
+  for (const scenario of [
+    'running',
+    'hold',
+    'offline',
+    'phase',
+    'stale',
+    'negative',
+    'too-large',
+    'fraction',
+    'control',
+  ]) {
+    const h = harness({ offline: scenario === 'offline' });
+    h.mutate((saved) => {
+      if (scenario === 'running') {
+        saved.row.state = applyCommand(saved.row.state, {
+          id: randomUUID(),
+          expectedVersion: saved.row.state.version,
+          type: 'START',
+        });
+        saved.row.clockEpoch = h.service.epoch;
+        saved.row.clockAnchorMs = Number(process.hrtime.bigint() / 1000000n);
+      }
+      if (scenario === 'hold')
+        saved.row.state.hold = { side: 'WHITE', elapsedMs: 1000, awardId: null };
+      if (scenario === 'control') saved.mat.controllerDeviceId = randomUUID();
+    });
+    const before = h.snapshot();
+    await assert.rejects(
+      h.send({
+        id: randomUUID(),
+        expectedVersion: before.row.revision - (scenario === 'stale' ? 1 : 0),
+        type: 'ADJUST_TIME',
+        phase: scenario === 'phase' ? 'GOLDEN' : 'REGULAR',
+        elapsedMs:
+          scenario === 'negative'
+            ? -1
+            : scenario === 'too-large'
+              ? rules.durationMs + 1
+              : scenario === 'fraction'
+                ? 0.5
+                : 10000,
+      }),
+    );
+    assert.deepEqual(h.snapshot(), before, scenario);
+  }
+});
+
+test('Golden Score clock adjustment changes only stopped Golden time', async () => {
+  const h = harness({ offline: false });
+  h.mutate((saved) => {
+    saved.row.state.phase = 'GOLDEN';
+    saved.row.state.elapsedMs = rules.durationMs;
+    saved.row.state.goldenMs = 1000;
+  });
+  const before = h.snapshot();
+  await h.send({
+    id: randomUUID(),
+    expectedVersion: before.row.revision,
+    type: 'ADJUST_TIME',
+    phase: 'GOLDEN',
+    elapsedMs: 12300,
+  });
+  assert.equal(h.snapshot().row.state.elapsedMs, rules.durationMs);
+  assert.equal(h.snapshot().row.state.goldenMs, 12300);
+  assert.equal(h.snapshot().row.state.status, 'PAUSED');
+});
+
+test('a bound judge may adjust only the assigned stopped clock with a live invitation', async () => {
+  const h = harness({ offline: false });
+  const judge = {
+    ...actor,
+    role: 'OPERATOR',
+    tatamiId: mat,
+    deviceTokenHash: 'judge-clock-device',
+  };
+  h.mutate((saved) => {
+    saved.session.user.role = 'OPERATOR';
+    saved.session.tatamiId = mat;
+    saved.session.deviceTokenHash = judge.deviceTokenHash;
+    saved.session.expiresAt = null;
+    saved.session.invitationId = randomUUID();
+    saved.invitation = {
+      id: saved.session.invitationId,
+      tatamiId: mat,
+      expiresAt: null,
+      revokedAt: null,
+    };
+    saved.mat.tournament = { status: 'RUNNING', archivedAt: null };
+  });
+  const command = () => ({
+    id: randomUUID(),
+    expectedVersion: h.snapshot().row.revision,
+    type: 'ADJUST_TIME',
+    phase: 'REGULAR',
+    elapsedMs: 10000,
+  });
+  await h.send(command(), judge);
+  assert.equal(h.snapshot().row.state.elapsedMs, 10000);
+  for (const principal of [
+    { ...judge, tatamiId: randomUUID() },
+    { ...judge, deviceTokenHash: 'other-device' },
+  ]) {
+    const before = h.snapshot();
+    await assert.rejects(h.send(command(), principal));
+    assert.deepEqual(h.snapshot(), before);
+  }
+  h.mutate((saved) => {
+    saved.invitation.revokedAt = new Date();
+  });
+  const revoked = h.snapshot();
+  await assert.rejects(h.send(command(), judge));
+  assert.deepEqual(h.snapshot(), revoked);
+});
+
+test('online clock adjustment DTO requires phase and exact time and remains excluded from offline events', async () => {
+  const command = {
+    id: randomUUID(),
+    expectedVersion: 7,
+    deviceId,
+    controlGeneration,
+    type: 'ADJUST_TIME',
+    phase: 'REGULAR',
+    elapsedMs: 10000,
+  };
+  assert.equal((await validate(plainToInstance(MatchCommandDto, command))).length, 0);
+  for (const changes of [
+    { phase: undefined },
+    { phase: 'NEXT' },
+    { elapsedMs: undefined },
+    { elapsedMs: -1 },
+    { elapsedMs: 0.5 },
+    { elapsedMs: 21600001 },
+  ])
+    assert.ok(
+      (await validate(plainToInstance(MatchCommandDto, { ...command, ...changes }))).length > 0,
+    );
+  const { OfflineEventDto } = await apiModule('matches/matches.dto');
+  assert.ok((await validate(plainToInstance(OfflineEventDto, command))).length > 0);
 });
 
 test('device-bound judge clock keeps running across ticks and pauses on invitation revocation', async () => {

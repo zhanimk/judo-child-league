@@ -63,6 +63,41 @@ function memory() {
     },
   };
 }
+
+test('stopped-clock correction survives reload with its exact phase, time, revision and device grant', () => {
+  const { pending } = fixture();
+  const correction: PendingMatchCommand = {
+    ...pending,
+    payload: {
+      id: pending.payload.id,
+      expectedVersion: pending.payload.expectedVersion,
+      deviceId: pending.payload.deviceId,
+      controlGeneration: pending.payload.controlGeneration,
+      type: 'ADJUST_TIME',
+      phase: 'REGULAR',
+      elapsedMs: 12300,
+    },
+  };
+  const storage = memory();
+  const tatamiId = randomUUID();
+  saveMatchPending(storage, tatamiId, correction);
+  assert.deepEqual(readMatchPending(storage, tatamiId), correction);
+  for (const change of [
+    { phase: 'NEXT' },
+    { elapsedMs: -1 },
+    { elapsedMs: 0.5 },
+    { elapsedMs: 21600001 },
+    { elapsedMs: null },
+  ]) {
+    assert.throws(
+      () =>
+        restoreMatchPending(
+          JSON.stringify({ ...correction, payload: { ...correction.payload, ...change } }),
+        ),
+      /SAVED_MATCH_INVALID/,
+    );
+  }
+});
 function journal(): Journal {
   const { pending, receipt } = fixture();
   const sessionId = randomUUID();
