@@ -116,7 +116,7 @@ export function compactDraw(
       x += matchNumberGutter;
       w -= matchNumberGutter;
     }
-    d.lineWidth(0.5).rect(x, y, w, height).fillAndStroke('#fff', ink.navy);
+    d.lineWidth(0.5).rect(x, y, w, height).fillAndStroke('#fff', ink.line);
     d.rect(x + 1, y + 1, w - 2, 10).fill(ink.pale);
     d.font('Bold')
       .fontSize(6)

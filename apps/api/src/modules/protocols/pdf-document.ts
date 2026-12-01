@@ -2,14 +2,14 @@ import PDFDocument from 'pdfkit';
 import { fileURLToPath } from 'node:url';
 import type { ProtocolTournament, Translate } from './protocol-model.js';
 export const ink = {
-  navy: '#142238',
+  navy: '#24364b',
   muted: '#617087',
-  gold: '#eab63d',
-  goldLight: '#fff5d9',
-  blue: '#245bbe',
-  blueLight: '#eef4ff',
-  line: '#dbe3ec',
-  pale: '#f5f7fa',
+  gold: '#d6b366',
+  goldLight: '#fcf8ed',
+  blue: '#476d98',
+  blueLight: '#f1f6fb',
+  line: '#cdd8e3',
+  pale: '#f7f9fc',
 };
 export type TableStyle = {
   printGrid?: boolean;
@@ -113,8 +113,12 @@ export class ProtocolPdf {
       this.headerBottom = d.y;
       return;
     }
-    d.rect(24, 22, d.page.width - 48, compact ? 50 : 64).fill(ink.navy);
-    d.rect(24, compact ? 70 : 84, d.page.width - 48, 3).fill(ink.gold);
+    d.rect(24, 22, d.page.width - 48, compact ? 50 : 64).fill('#ffffff');
+    d.moveTo(36, compact ? 73 : 87)
+      .lineTo(d.page.width - 36, compact ? 73 : 87)
+      .lineWidth(0.6)
+      .strokeColor(ink.line)
+      .stroke();
     d.image(
       fileURLToPath(new URL('../../../assets/brand/jcl-logo.jpg', import.meta.url)),
       36,
@@ -123,13 +127,13 @@ export class ProtocolPdf {
     );
     d.font('Bold')
       .fontSize(8)
-      .fillColor(ink.gold)
+      .fillColor(ink.blue)
       .text('JUDO CHILD LEAGUE', 90, compact ? 27 : 31, {
         width: this.width - 68,
         characterSpacing: 1.3,
       });
     d.fontSize(compact ? 11 : 12)
-      .fillColor('#ffffff')
+      .fillColor(ink.navy)
       .text(this.safe(this.tournament.name), 90, compact ? 40 : 45, {
         width: this.width - 68,
         height: compact ? 27 : 33,
@@ -139,7 +143,7 @@ export class ProtocolPdf {
     d.font('Bold')
       .fontSize(compact ? 16 : 20)
       .fillColor(ink.navy)
-      .text(compact ? this.sectionTitle : heading.toLocaleUpperCase(), 36, compact ? 85 : 100, {
+      .text(compact ? this.sectionTitle : heading, 36, compact ? 85 : 100, {
         width: this.width,
       });
     if (!compact && category.length)
@@ -267,7 +271,9 @@ export class ProtocolPdf {
       }
       const y = d.y;
       let x = 36;
-      d.rect(x, y, this.width, h).fill(head ? ink.navy : index % 2 === 0 ? '#ffffff' : ink.pale);
+      d.rect(x, y, this.width, h).fill(
+        head ? ink.blueLight : index % 2 === 0 ? '#ffffff' : ink.pale,
+      );
       cells.forEach((c, i) => {
         if (!head && style.medals && i >= 2 && i <= 4)
           d.rect(x, y, widths[i], h).fill(i === 2 ? '#fff6dc' : i === 3 ? '#edf1f6' : '#f7eee6');
@@ -282,7 +288,7 @@ export class ProtocolPdf {
           const { font, size, align } = cellStyle(i, head);
           d.font(font)
             .fontSize(size)
-            .fillColor(head ? '#ffffff' : ink.navy)
+            .fillColor(ink.navy)
             .text(c, x + horizontalPadding, y + padding, {
               width: widths[i] - horizontalPadding * 2,
               height: h - padding * 2,
@@ -293,7 +299,7 @@ export class ProtocolPdf {
       });
       if (style.printGrid) {
         let edge = 36;
-        d.strokeColor(ink.navy).lineWidth(0.45);
+        d.strokeColor(ink.line).lineWidth(0.45);
         for (const width of widths) {
           d.moveTo(edge, y)
             .lineTo(edge, y + h)
@@ -304,7 +310,7 @@ export class ProtocolPdf {
           .lineTo(edge, y + h)
           .stroke();
       }
-      d.strokeColor(style.printGrid ? ink.navy : ink.line)
+      d.strokeColor(ink.line)
         .lineWidth(0.5)
         .moveTo(36, y + h)
         .lineTo(36 + this.width, y + h)
