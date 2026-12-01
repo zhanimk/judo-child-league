@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
+import { createRoundRobin, resolveMatches } from '@judo/engine/draw';
 
 const dist = process.env.JUDO_TEST_API_DIST ?? 'apps/api/dist';
 const load = (path) => import(pathToFileURL(resolve(dist, path)).href);
@@ -230,6 +231,14 @@ function harness({ failAudit = false, failOutbox = false } = {}) {
       expectedRevision: revision,
     }),
     readyCategory: () => {
+      const snapshot = createRoundRobin(
+        [
+          { id: randomUUID(), clubId: 'a' },
+          { id: randomUUID(), clubId: 'b' },
+        ],
+        17,
+      );
+      const resolved = resolveMatches(snapshot, {})[0];
       saved.tournaments[0].categories = [
         {
           id: categoryId,
@@ -240,11 +249,20 @@ function harness({ failAudit = false, failOutbox = false } = {}) {
           format: 'ROUND_ROBIN',
           draw: {
             status: 'CONFIRMED',
-            snapshot: { algorithm: 'custom-round-robin-v1' },
+            snapshot,
             contests: [
               {
                 id: randomUUID(),
-                key: 'r1-m1',
+                key: resolved.id,
+                whiteEntryId: resolved.whiteEntryId,
+                blueEntryId: resolved.blueEntryId,
+                state: null,
+                winnerEntryId: null,
+                confirmedAt: null,
+                endedAt: null,
+                offlineSessionId: null,
+                offlineActorId: null,
+                offlineControlGeneration: null,
                 round: 1,
                 status: 'READY',
                 tatamiId: null,

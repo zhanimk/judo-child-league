@@ -266,10 +266,11 @@ export class ControlService {
           ...m,
           live: await this.matches.view(m.id),
           queue: await tatamiQueue(this.db, m.id),
-          remaining: rows.filter((c) => c.tatamiId === m.id && c.status !== 'CONFIRMED').length,
+          remaining: contests.filter((c) => c.plannedTatamiId === m.id && c.status !== 'CONFIRMED')
+            .length,
           finished: rows.filter((c) => c.tatamiId === m.id && c.status === 'CONFIRMED').length,
           scheduledSeconds: contests
-            .filter((c) => c.tatamiId === m.id && c.status === 'READY')
+            .filter((c) => c.plannedTatamiId === m.id && c.status !== 'CONFIRMED')
             .reduce((n, c) => n + c.durationSeconds, 0),
         })),
       ),

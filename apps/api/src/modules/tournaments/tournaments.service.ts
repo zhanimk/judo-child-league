@@ -1,3 +1,4 @@
+import { categoryQueueLoads } from './queue-summary.js';
 import { informationContent, informationState } from './tournament-information.js';
 import { enqueueLive } from '../matches/live-outbox.js';
 import { drawFormat, generateDraw, type Draw } from '@judo/engine/draw';
@@ -795,6 +796,7 @@ export class TournamentsService {
                 status: true,
                 publishedAt: true,
                 _count: { select: { contests: true } },
+                contests: { select: { tatamiId: true, status: true } },
               },
             },
           },
@@ -808,6 +810,8 @@ export class TournamentsService {
       logoData: informationState(publicInformation).draft.logoData ?? '',
       categories: t.categories.map((category) => ({
         ...category,
+        tatamiLoads: categoryQueueLoads(category),
+        draw: category.draw ? (({ contests, ...summary }) => summary)(category.draw) : null,
         entries: category.entries.map((entry) => ({
           ...entry,
           gender: entry.gender ?? category.gender,

@@ -90,14 +90,25 @@ export async function unfinishedRound(db: Prisma.TransactionClient, tatamiId: st
     _min: { round: true },
   });
   const categories = await db.category.findMany({
-    // A moved individual bout does not move its category or later virtual
-    // reviews. Only the pinned home mat owns a missing tie-break circle.
-    where: { homeTatamiId: tatamiId },
+    // Categories may span mats. Their previous circles and virtual review
+    // barriers must be respected on every mat hosting an unfinished bout.
+    where: {
+      OR: [
+        { homeTatamiId: tatamiId },
+        { draw: { contests: { some: { tatamiId, status: { not: 'CONFIRMED' } } } } },
+      ],
+    },
     include: {
       draw: {
         include: {
           contests: {
-            select: { key: true, status: true, winnerEntryId: true, resultReason: true },
+            select: {
+              key: true,
+              round: true,
+              status: true,
+              winnerEntryId: true,
+              resultReason: true,
+            },
           },
         },
       },
@@ -109,7 +120,10 @@ export async function unfinishedRound(db: Prisma.TransactionClient, tatamiId: st
       category.draw.snapshot as unknown as Draw,
       winners(category.draw.contests),
     );
-    return progress.roundBarrier === null ? [] : [progress.roundBarrier];
+    return [
+      ...category.draw.contests.filter((row) => row.status !== 'CONFIRMED').map((row) => row.round),
+      ...(progress.roundBarrier === null ? [] : [progress.roundBarrier]),
+    ];
   });
   return earliest._min.round === null && !barriers.length
     ? null

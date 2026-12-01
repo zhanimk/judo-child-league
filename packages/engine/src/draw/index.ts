@@ -807,3 +807,61 @@ export {
   type TieRequirement,
   type AdditionalRoundApproval,
 } from './rematches.ts';
+
+/** Balance physical bouts, including future rounds of a large category. Active
+ * reservations are fixed; equal loads prefer the previous mat to avoid churn. */
+export function balanceScheduledBouts(
+  bouts: readonly (ScheduledBout & {
+    id: string;
+    durationSeconds: number;
+    tatamiId: string | null;
+    fixed: boolean;
+  })[],
+  tatamiIds: readonly string[],
+) {
+  if (!tatamiIds.length || new Set(tatamiIds).size !== tatamiIds.length)
+    throw new Error('INVALID_TATAMIS');
+  if (
+    new Set(bouts.map((bout) => bout.id)).size !== bouts.length ||
+    bouts.some(
+      (bout) =>
+        !Number.isSafeInteger(bout.durationSeconds) ||
+        bout.durationSeconds <= 0 ||
+        (bout.tatamiId !== null && !tatamiIds.includes(bout.tatamiId)) ||
+        (bout.fixed && bout.tatamiId === null),
+    )
+  )
+    throw new Error('INVALID_BOUT_LOAD');
+  const loads = new Map(tatamiIds.map((id) => [id, { matches: 0, seconds: 0 }]));
+  const assignments = new Map<string, string>();
+  const assign = (bout: (typeof bouts)[number], tatamiId: string) => {
+    assignments.set(bout.id, tatamiId);
+    const load = loads.get(tatamiId)!;
+    load.matches++;
+    load.seconds += bout.durationSeconds;
+  };
+  for (const bout of bouts) if (bout.fixed) assign(bout, bout.tatamiId!);
+  const pending = bouts
+    .filter((bout) => !bout.fixed)
+    .sort(
+      (a, b) =>
+        a.round - b.round ||
+        b.durationSeconds - a.durationSeconds ||
+        compareScheduledBouts({ ...a, queueOrder: null }, { ...b, queueOrder: null }) ||
+        a.id.localeCompare(b.id),
+    );
+  for (const bout of pending) {
+    const least = tatamiIds.reduce((best, id) =>
+      loads.get(id)!.seconds < loads.get(best)!.seconds ? id : best,
+    );
+    const target =
+      bout.tatamiId && loads.get(bout.tatamiId)!.seconds === loads.get(least)!.seconds
+        ? bout.tatamiId
+        : least;
+    assign(bout, target);
+  }
+  return {
+    assignments: bouts.map((bout) => ({ contestId: bout.id, tatamiId: assignments.get(bout.id)! })),
+    loads: tatamiIds.map((tatamiId) => ({ tatamiId, ...loads.get(tatamiId)! })),
+  };
+}

@@ -1,9 +1,10 @@
+import { distributeQueuedBouts } from './queue-balancing.js';
 import { balanceCategoryLoads } from '@judo/engine/draw';
 import type { Prisma } from '@prisma/client';
 import type { Principal } from '../auth/auth.types.js';
 import { assertActivePrincipal } from '../auth/access-guards.js';
 import { requireCompetitionCategories } from './active-categories.js';
-/** Caller holds the tournament lock. Only ready, unassigned contests are queued. */
+/** Caller holds the tournament lock. Rebalance every unstarted physical bout, even in previously pinned categories. */
 export async function scheduleCategories(
   tx: Prisma.TransactionClient,
   tournamentId: string,
@@ -35,14 +36,6 @@ export async function scheduleCategories(
     })),
     t.tatamis.map((m) => m.id),
   );
-  const queues = new Map<string, number>();
-  for (const mat of t.tatamis) {
-    const max = await tx.contest.aggregate({
-      where: { tatamiId: mat.id },
-      _max: { queueOrder: true },
-    });
-    queues.set(mat.id, max._max.queueOrder ?? 0);
-  }
   const pinned: { categoryId: string; tatamiId: string }[] = [];
   const queued: string[] = [];
   for (const c of categories) {
@@ -51,19 +44,14 @@ export async function scheduleCategories(
       await tx.category.update({ where: { id: c.id }, data: { homeTatamiId: tatamiId } });
       pinned.push({ categoryId: c.id, tatamiId });
     }
-    const rows = c
-      .draw!.contests.filter((m) => m.status === 'READY' && !m.tatamiId)
-      .sort((a, b) => a.round - b.round || a.key.localeCompare(b.key, 'en', { numeric: true }));
-    for (const row of rows) {
-      const next = queues.get(tatamiId)! + 1;
-      queues.set(tatamiId, next);
-      await tx.contest.update({
-        where: { id: row.id },
-        data: { tatamiId, queueOrder: next, revision: { increment: 1 } },
-      });
-      queued.push(row.id);
-    }
   }
+  const homes = new Map(plan.assignments.map((a) => [a.categoryId, a.tatamiId]));
+  const physical = await distributeQueuedBouts(
+    tx,
+    categories.map((c) => ({ ...c, homeTatamiId: c.homeTatamiId ?? homes.get(c.id)! })),
+    t.tatamis.map((m) => m.id),
+  );
+  queued.push(...physical.moves.map((m) => m.contestId));
   if (pinned.length || queued.length)
     await tx.auditEvent.create({
       data: {
@@ -71,8 +59,8 @@ export async function scheduleCategories(
         tournamentId,
         entityId: tournamentId,
         action: 'CATEGORIES_SCHEDULED',
-        payload: { pinned, queued, loads: plan.loads },
+        payload: { pinned, queued, loads: physical.loads, moves: physical.moves },
       },
     });
-  return { ...plan, queued: queued.length };
+  return { ...plan, loads: physical.loads, queued: queued.length };
 }

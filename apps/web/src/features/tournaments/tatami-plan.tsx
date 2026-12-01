@@ -40,7 +40,7 @@ export function TatamiPlan({
       <summary>
         <span>{text('Распределение по татами', 'Татамиге бөлу')}</span>
         <span>
-          {pinned} / {active.length} {text('категорий закреплено', 'санат бекітілді')}
+          {pinned} / {active.length} {text('категорий распределено', 'санат бөлінді')}
         </span>
       </summary>
       <div className="tatami-plan-body">
@@ -53,8 +53,8 @@ export function TatamiPlan({
         <div className="draw-section-heading">
           <p>
             {text(
-              'Нагрузка учитывает число и длительность оставшихся схваток. После подтверждения результата свободное татами может получить оставшиеся встречи другой категории целиком. Начатые схватки не переносятся.',
-              'Жүктеме қалған белдесулердің саны мен ұзақтығын ескереді. Нәтиже расталғаннан кейін бос татамиге басқа санаттың қалған белдесулері толық ауыстырылуы мүмкін. Басталған белдесулер ауыстырылмайды.',
+              'Оставшиеся встречи распределяются по времени между всеми татами. Большая категория может идти на нескольких татами. Начатые встречи и результаты сохраняются.',
+              'Қалған белдесулер уақыты бойынша барлық татамиге бөлінеді. Үлкен санат бірнеше татамиде өтуі мүмкін. Басталған белдесулер мен нәтижелер сақталады.',
             )}
           </p>
           <button
@@ -88,21 +88,33 @@ export function TatamiPlan({
         )}
         <div className="tatami-plan-grid">
           {t.tatamis?.map((m) => {
-            const categories = t.categories.filter((c) => c.homeTatamiId === m.id);
-            const count = categories.reduce((sum, c) => sum + (c.draw?._count.contests ?? 0), 0);
+            const categories = t.categories.filter((c) =>
+              c.tatamiLoads
+                ? c.tatamiLoads.some((load) => load.tatamiId === m.id) ||
+                  (!c.tatamiLoads.length && c.homeTatamiId === m.id)
+                : c.homeTatamiId === m.id,
+            );
+            const loads = categories.flatMap(
+              (c) => c.tatamiLoads?.filter((load) => load.tatamiId === m.id) ?? [],
+            );
+            const count = loads.reduce((sum, load) => sum + load.remaining, 0);
+            const seconds = loads.reduce((sum, load) => sum + load.seconds, 0);
             return (
               <article key={m.id}>
                 <header>
                   <strong>Татами {m.number}</strong>
                   <span>
-                    {count} {text('схваток всего', 'барлық белдесу')}
+                    {count} {text('осталось', 'қалды')} · {Math.ceil(seconds / 60)}{' '}
+                    {text('мин', 'мин')}
                   </span>
                 </header>
                 <div>
                   {categories.length ? (
                     categories.map((c) => (
                       <span className="category-chip" key={c.id}>
-                        {c.name}
+                        {c.name} ·{' '}
+                        {c.tatamiLoads?.find((load) => load.tatamiId === m.id)?.remaining ?? 0}{' '}
+                        {text('осталось', 'қалды')}
                       </span>
                     ))
                   ) : (

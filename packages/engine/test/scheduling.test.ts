@@ -153,3 +153,73 @@ test('busy and review-blocked mats do not receive automatic transfers; planning 
   assert.throws(() => fillIdleTatamis([{ ...work[0]!, seconds: -1 }], ['one']));
   assert.throws(() => fillIdleTatamis(work, ['one', 'one']));
 });
+
+test('physical bouts of one large category use all three mats, with stable repeated allocation', async () => {
+  const { balanceScheduledBouts } = await import('../src/draw/index.ts');
+  const bouts = Array.from({ length: 152 }, (_, i) => ({
+    id: `bout-${i}`,
+    round: 1,
+    categoryId: i < 131 ? 'large' : 'small',
+    key: `r1-${i}`,
+    queueOrder: i,
+    birthYearFrom: 2014,
+    birthYearTo: 2015,
+    maxWeightGrams: 30000,
+    durationSeconds: 180,
+    tatamiId: i < 131 ? 'one' : i < 141 ? 'two' : 'three',
+    fixed: false,
+  }));
+  const plan = balanceScheduledBouts(bouts, ['one', 'two', 'three']);
+  assert.deepEqual(
+    plan.loads.map((load) => load.matches).sort((a, b) => b - a),
+    [51, 51, 50],
+  );
+  assert.equal(
+    new Set(
+      plan.assignments.filter((a) => Number(a.contestId.slice(5)) < 131).map((a) => a.tatamiId),
+    ).size,
+    3,
+  );
+  const assigned = new Map(plan.assignments.map((a) => [a.contestId, a.tatamiId]));
+  assert.deepEqual(
+    balanceScheduledBouts(
+      bouts.map((b) => ({ ...b, tatamiId: assigned.get(b.id)! })),
+      ['one', 'two', 'three'],
+    ),
+    plan,
+  );
+});
+
+test('physical time balancing preserves active reservations and handles different match durations', async () => {
+  const { balanceScheduledBouts } = await import('../src/draw/index.ts');
+  const base = {
+    round: 1,
+    categoryId: 'cat',
+    key: 'bout',
+    queueOrder: 0,
+    birthYearFrom: 2014,
+    birthYearTo: 2015,
+    maxWeightGrams: 30000,
+    tatamiId: 'one',
+  };
+  const plan = balanceScheduledBouts(
+    [
+      { ...base, id: 'active', durationSeconds: 240, fixed: true },
+      { ...base, id: 'long', durationSeconds: 240, fixed: false },
+      { ...base, id: 'short1', durationSeconds: 120, fixed: false },
+      { ...base, id: 'short2', durationSeconds: 120, fixed: false },
+    ],
+    ['one', 'two'],
+  );
+  assert.equal(plan.assignments.find((a) => a.contestId === 'active')!.tatamiId, 'one');
+  assert.deepEqual(
+    plan.loads.map((load) => load.seconds),
+    [360, 360],
+  );
+  assert.throws(() =>
+    balanceScheduledBouts(
+      [{ ...base, id: 'bad', tatamiId: null, durationSeconds: 120, fixed: true }],
+      ['one'],
+    ),
+  );
+});

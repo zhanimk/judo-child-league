@@ -982,8 +982,14 @@ test('a moved confirmed individual bout does not carry its category review barri
     category: {
       findMany: async ({ where }) => {
         // The category stays at its home despite a historical bout on targetMat.
-        assert.deepEqual(where, { homeTatamiId: targetMat });
-        return data.category.homeTatamiId === where.homeTatamiId
+        assert.deepEqual(where, {
+          OR: [
+            { homeTatamiId: targetMat },
+            { draw: { contests: { some: { tatamiId: targetMat, status: { not: 'CONFIRMED' } } } } },
+          ],
+        });
+        return data.category.homeTatamiId === targetMat ||
+          data.rows.some((row) => row.tatamiId === targetMat && row.status !== 'CONFIRMED')
           ? [{ ...data.category, draw: { ...data.record, contests: data.rows } }]
           : [];
       },

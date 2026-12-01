@@ -12,6 +12,7 @@ export type Entry = {
 };
 export type Club = { id: string; name: string; _count: { entries: number } };
 export type Category = {
+  tatamiLoads?: { tatamiId: string; total: number; remaining: number; seconds: number }[];
   homeTatamiId?: string | null;
   draw?: {
     snapshot?: { singleEntryAward?: 'PENDING' | 'CONFIRMED' };
