@@ -65,7 +65,7 @@ export function compactDraw(
   // Reserve room under the tree for both repechage paths; places use the final column.
   d.font('Regular').fontSize(7);
   const subtitleHeight = d.heightOfString(pdf.safe(subtitle), { width: 769.89 });
-  const top = Math.max(142, 110 + subtitleHeight + 16),
+  const top = pdf.isContinuation(title) ? 92 : Math.max(142, 110 + subtitleHeight + 16),
     treeHeight = pitch * 2 ** (rounds - 1);
   const extraHeight = extra.length ? height + 22 + (draw.bronzeByes?.length ? 16 : 0) : 0;
   if (top + treeHeight > 540.28 || extra.length > 4) return false;

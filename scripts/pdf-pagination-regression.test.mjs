@@ -321,3 +321,57 @@ test('sixteen-person category keeps its full tree, repechage and medals on bound
       assert.ok(calls.includes(lang === 'kk' ? 'Қорытынды орындар' : 'Итоговые места'));
     }
 });
+
+test('participant continuation repeats column headings without the large tournament/category header', async () => {
+  const { portraitCategory, portraitTournament } = await import('./fixtures/portrait-protocol.mjs');
+  for (const lang of ['ru', 'kk']) {
+    const first = portraitCategory(128, false);
+    const second = { ...first, id: 'second-category' };
+    const tournament = portraitTournament([first, second]);
+    const pdf = new ProtocolPdf(
+      tournament,
+      (ru, kk) => (lang === 'kk' ? kk : ru),
+      'PARTICIPANTS',
+      lang,
+    );
+    const calls = [],
+      pages = [];
+    pdf.doc.on('pageAdded', () =>
+      pages.push({ width: pdf.doc.page.width, height: pdf.doc.page.height }),
+    );
+    const original = pdf.doc.text;
+    pdf.doc.text = function (value, x, y, options) {
+      calls.push({ value: String(value), page: this.bufferedPageRange().count, x, y });
+      return original.call(this, value, x, y, options);
+    };
+    const title = 'Participants · Same category name';
+    pdf.setCategoryMetadata(first);
+    pdf.section(title, '', true, true);
+    const rows = Array.from({ length: 128 }, (_, index) => [
+      String(index + 1),
+      `Participant-${index + 1}`,
+      '2012',
+      'Club',
+    ]);
+    pdf.table(['№', 'Name', 'Year', 'Club'], rows, [0.06, 0.43, 0.14, 0.37], { grid: true });
+    const firstPageCount = pages.length;
+    assert.ok(firstPageCount > 1);
+    assert.equal(calls.filter((row) => row.value === tournament.name).length, 1);
+    assert.equal(
+      calls.filter((row) => row.value === (lang === 'kk' ? 'Жалғасы' : 'Продолжение')).length,
+      firstPageCount - 1,
+    );
+    assert.equal(calls.filter((row) => row.value === 'Name').length, firstPageCount);
+    for (const row of rows) assert.equal(calls.filter((call) => call.value === row[1]).length, 1);
+    pdf.setCategoryMetadata(second);
+    pdf.section(title, '', true, true);
+    pdf.table(['№', 'Name'], [['1', 'Next participant']], [0.1, 0.9]);
+    assert.equal(
+      calls.filter((row) => row.value === tournament.name).length,
+      2,
+      'new category gets its full header even when names match',
+    );
+    assert.ok(pages.every((page) => page.width > page.height));
+    await pdf.end();
+  }
+});

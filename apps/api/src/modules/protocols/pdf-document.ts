@@ -13,6 +13,7 @@ export const ink = {
 };
 export type TableStyle = {
   printGrid?: boolean;
+  grid?: boolean;
   medals?: boolean;
   places?: boolean;
   strongColumn?: number;
@@ -24,6 +25,10 @@ export class ProtocolPdf {
   readonly doc: PDFKit.PDFDocument;
   readonly finished: Promise<Buffer>;
   private sectionTitle = '';
+  private sectionPage = 0;
+  isContinuation(title: string) {
+    return this.sectionTitle === this.safe(title) && this.doc.bufferedPageRange().count > 0;
+  }
   private subtitle = '';
   private facts: { label: string; value: string }[] = [];
   private landscape = false;
@@ -32,7 +37,13 @@ export class ProtocolPdf {
     ProtocolCategory,
     'entries' | 'maxWeightGrams' | 'minWeightGrams'
   > | null = null;
-  setDrawCategory(category: ProtocolCategory) {
+  private categoryId: string | null = null;
+  setCategoryMetadata(category: ProtocolCategory) {
+    if (this.categoryId !== category.id) {
+      this.sectionTitle = '';
+      this.sectionPage = 0;
+      this.categoryId = category.id;
+    }
     this.drawCategory = category;
   }
   private headerBottom = 0;
@@ -83,6 +94,7 @@ export class ProtocolPdf {
     compactHeader = false,
     facts: { label: string; value: string }[] = [],
   ) {
+    if (!this.isContinuation(title)) this.sectionPage = 0;
     this.sectionTitle = this.safe(title);
     this.subtitle = this.safe(subtitle);
     this.facts = facts;
@@ -103,6 +115,26 @@ export class ProtocolPdf {
   private header() {
     const d = this.doc,
       compact = this.landscape;
+    this.sectionPage++;
+    if (this.sectionPage > 1) {
+      d.font('Bold')
+        .fontSize(10)
+        .fillColor(ink.navy)
+        .text(this.text('Продолжение', 'Жалғасы'), 36, 24, { width: this.width });
+      d.font('Regular')
+        .fontSize(8)
+        .fillColor(ink.muted)
+        .text(this.sectionTitle.split(' · ')[0], 36, 40, { width: this.width });
+      d.moveTo(36, 56)
+        .lineTo(d.page.width - 36, 56)
+        .lineWidth(0.6)
+        .strokeColor(ink.line)
+        .stroke();
+      d.y = 68;
+      d.x = 36;
+      this.headerBottom = d.y;
+      return;
+    }
     if (this.compactHeader) {
       const split = this.width * 0.48;
       d.image(
@@ -425,7 +457,7 @@ export class ProtocolPdf {
         }
         x += widths[i];
       });
-      if (style.printGrid) {
+      if (style.printGrid || style.grid) {
         let edge = 36;
         d.strokeColor(ink.line).lineWidth(0.45);
         for (const width of widths) {

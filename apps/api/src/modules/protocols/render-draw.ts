@@ -9,7 +9,7 @@ import { paintDrawPlaces } from './pdf-draw-places.js';
 import { scoreLegend } from './pdf-bout-card.js';
 /** Paginate by three rounds/eight source slots, never shrink an entire 128-person bracket onto A4. */
 export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: string) {
-  pdf.setDrawCategory(c);
+  pdf.setCategoryMetadata(c);
   const text = pdf.text,
     data = categoryResults(c);
   const title = `${text('Сетка', 'Тор')} · ${c.name}`;
