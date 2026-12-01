@@ -391,3 +391,46 @@ test('latest labels compare the full visible history even on an older paginated 
   const admin = await h.service.history(h.tournament, actor);
   assert.equal(admin.artifacts.find((row) => row.version === 3).latest, true);
 });
+
+test('saved PDF preview uses inline delivery with the same owner and public download authorization', async () => {
+  const { ProtocolsController } = await apiModule('protocols.controller');
+  const { PublicController } = await import(
+    new URL(`${apiDist}/modules/public/public.controller.js`, import.meta.url)
+  );
+  const calls = [];
+  const publications = {
+    download: async (...args) => {
+      calls.push(args);
+      return { bytes: Buffer.from('%PDF-test'), filename: 'participants.pdf' };
+    },
+  };
+  const ownerController = new ProtocolsController({}, publications);
+  const guestController = new PublicController({}, publications);
+  const tournamentId = randomUUID(),
+    artifactId = randomUUID();
+  const inline = await ownerController.storedDownload(tournamentId, artifactId, actor, '1');
+  assert.equal(inline.getHeaders().disposition, 'inline; filename="participants.pdf"');
+  const attachment = await ownerController.storedDownload(tournamentId, artifactId, actor);
+  assert.equal(attachment.getHeaders().disposition, 'attachment; filename="participants.pdf"');
+  assert.equal(
+    (await guestController.protocol(tournamentId, artifactId, '1')).getHeaders().disposition,
+    'inline; filename="participants.pdf"',
+  );
+  assert.equal(
+    (await guestController.protocol(tournamentId, artifactId, 'other')).getHeaders().disposition,
+    'attachment; filename="participants.pdf"',
+  );
+  assert.deepEqual(calls, [
+    [tournamentId, artifactId, actor],
+    [tournamentId, artifactId, actor],
+    [tournamentId, artifactId, null],
+    [tournamentId, artifactId, null],
+  ]);
+  publications.download = async () => {
+    throw new Error('PUBLIC_PROTOCOL_NOT_FOUND');
+  };
+  await assert.rejects(
+    () => guestController.protocol(tournamentId, artifactId, '1'),
+    /PUBLIC_PROTOCOL_NOT_FOUND/,
+  );
+});

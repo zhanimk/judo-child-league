@@ -6,6 +6,7 @@ import { request } from '../tournaments/api';
 import { pollSnapshots } from '../../shared/live/snapshot-poller';
 import { subscribeTournament } from '../../shared/live/subscribe';
 import { exportCategories, exportSelection, type ExportCategory } from '../draws/protocol-scope';
+import { ProtocolPreview } from './protocol-preview';
 import { ProtocolArtifactCard } from './protocol-artifact-card';
 import { protocolError, protocolLabels } from './protocol-labels';
 import {
@@ -28,6 +29,8 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
   const initialCategory = useSearchParams().get('categoryId');
   const dialog = useRef<HTMLDialogElement>(null);
   const dialogTitle = useId();
+  const visibilityDialog = useRef<HTMLDialogElement>(null);
+  const visibilityTitle = useId();
   const [beforeVersion, setBeforeVersion] = useState<number | undefined>();
   const {
     history,
@@ -53,6 +56,9 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
   } | null>(null);
   const [visibilityReason, setVisibilityReason] = useState(''),
     [approved, setApproved] = useState('');
+  useEffect(() => {
+    if (selection) visibilityDialog.current?.showModal();
+  }, [selection]);
   const working = useRef(false),
     mounted = useRef(false);
   const eligible = exportCategories(categories, kind),
@@ -125,6 +131,7 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
       const result = await deliverProtocol(command, (path, body) => request(path, body));
       if (result.kind === 'retry') {
         dialog.current?.close();
+        visibilityDialog.current?.close();
         if (mounted.current)
           setError(
             text(
@@ -151,10 +158,7 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
                   'Версия сохранена. Откройте PDF, проверьте его и опубликуйте отдельно.',
                   'Нұсқа сақталды. PDF-ті ашып, тексеріңіз және бөлек жариялаңыз.',
                 )
-              : text(
-                  'Команда проверена. Ниже показана актуальная история.',
-                  'Команда тексерілді. Төменде қазіргі тарих көрсетілген.',
-                ),
+              : text('Статус документа обновлён.', 'Құжат мәртебесі жаңартылды.'),
           );
         }
       } else {
@@ -174,6 +178,7 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
       }
     } catch {
       dialog.current?.close();
+      visibilityDialog.current?.close();
       if (mounted.current)
         setError(
           text(
@@ -254,11 +259,11 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
       <section className="panel protocol-publish-card">
         <div className="protocol-publish-header">
           <div>
-            <h2>{text('Создание и публикация', 'Жасау және жариялау')}</h2>
+            <h2>{text('PDF документы', 'PDF құжаттары')}</h2>
             <p className="field-note">
               {text(
-                'Участники, сетки и итоговые результаты',
-                'Қатысушылар, торлар және қорытынды нәтижелер',
+                'Создайте PDF → проверьте → опубликуйте',
+                'PDF жасаңыз → тексеріңіз → жариялаңыз',
               )}
             </p>
           </div>
@@ -466,8 +471,17 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
         </dialog>
       </section>
       {selection && (
-        <section className="panel protocol-publish-card">
-          <h2>
+        <dialog
+          className="protocol-export protocol-publish-card protocol-visibility-dialog"
+          ref={visibilityDialog}
+          aria-labelledby={visibilityTitle}
+          onClose={() => setSelection(null)}
+          onCancel={(event) => {
+            if (busy || pending) event.preventDefault();
+            else setSelection(null);
+          }}
+        >
+          <h2 id={visibilityTitle}>
             {selection.type === 'PUBLISH'
               ? text('Опубликовать проверенную версию', 'Тексерілген нұсқаны жариялау')
               : text('Снять публикацию', 'Жариялауды тоқтату')}
@@ -477,15 +491,19 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
             {text(...protocolLabels[selection.artifact.kind])} ·{' '}
             {selection.artifact.lang.toUpperCase()}
           </p>
-          <label>
-            {text('Комментарий (необязательно)', 'Түсініктеме (міндетті емес)')}
-            <textarea
-              value={visibilityReason}
-              maxLength={500}
-              disabled={blocked}
-              onChange={(event) => setVisibilityReason(event.target.value)}
-            />
-          </label>
+          <ProtocolPreview artifact={selection.artifact} />
+          <details className="protocol-file-details">
+            <summary>{text('Добавить комментарий', 'Түсініктеме қосу')}</summary>
+            <label>
+              {text('Комментарий (необязательно)', 'Түсініктеме (міндетті емес)')}
+              <textarea
+                value={visibilityReason}
+                maxLength={500}
+                disabled={blocked}
+                onChange={(event) => setVisibilityReason(event.target.value)}
+              />
+            </label>
+          </details>
           <label className="protocol-approval">
             <input
               type="checkbox"
@@ -528,16 +546,30 @@ export function ProtocolPublications({ tournamentId }: { tournamentId: string })
               className="solid-button"
               onClick={confirmVisibility}
             >
-              {text('Подтвердить', 'Растау')}
+              {selection.type === 'PUBLISH'
+                ? text('Опубликовать PDF', 'PDF жариялау')
+                : text('Снять публикацию', 'Жариялауды тоқтату')}
             </button>
             <button type="button" disabled={busy || !!pending} onClick={() => setSelection(null)}>
               {text('Отмена', 'Бас тарту')}
             </button>
           </div>
-        </section>
+          <p className="field-note">
+            {text(
+              'Для подтверждения отметьте флажок выше. Комментарий необязателен.',
+              'Растау үшін жоғарыдағы құсбелгіні белгілеңіз. Түсініктеме міндетті емес.',
+            )}
+          </p>
+          {error && (
+            <p className="error-box" role="alert">
+              {error}
+            </p>
+          )}
+          {notice && <p role="status">{notice}</p>}
+        </dialog>
       )}
       <section className="panel protocol-publish-card">
-        <h2>{text('История версий', 'Нұсқалар тарихы')}</h2>
+        <h2>{text('Сохранённые документы', 'Сақталған құжаттар')}</h2>
         {!history ? (
           <p role="status">{text('Загрузка…', 'Жүктелуде…')}</p>
         ) : !history.artifacts.length ? (

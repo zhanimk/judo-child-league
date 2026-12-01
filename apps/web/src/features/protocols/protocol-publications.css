@@ -199,3 +199,109 @@
 .protocol-publish-card > .info-note {
   padding-top: 0;
 }
+
+.platform .protocol-artifact {
+  background: var(--surface, #fff);
+  color: var(--ink);
+  border-color: var(--line);
+  padding: 22px;
+  border-radius: 14px;
+}
+.platform .protocol-artifact-title h3 {
+  font-size: 22px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.platform .protocol-artifact-title span,
+.platform .protocol-artifact-date,
+.platform .protocol-file-details {
+  color: var(--muted);
+}
+.protocol-badge {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.platform .protocol-artifact-title .protocol-badge.is-published {
+  background: #e6f5ed;
+  color: #185938;
+}
+.protocol-file-details {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.protocol-file-details summary {
+  cursor: pointer;
+  min-height: 36px;
+}
+.protocol-file-details ul {
+  padding-left: 22px;
+}
+.protocol-file-details code {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.protocol-preview {
+  width: min(1200px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  color: var(--ink);
+}
+.protocol-preview::backdrop {
+  background: #091524b3;
+}
+.protocol-preview header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+.protocol-preview h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.protocol-preview iframe {
+  display: block;
+  width: 100%;
+  height: min(70dvh, 900px);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #e3e8f0;
+  margin-bottom: 12px;
+}
+.protocol-preview a {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.protocol-visibility-dialog {
+  padding: 24px;
+}
+.protocol-visibility-dialog > .protocol-approval {
+  margin: 22px 0;
+}
+html[data-theme='dark'] .protocol-preview,
+html[data-theme='dark'] .protocol-visibility-dialog {
+  color: #e6edf8;
+  background: #172437;
+  border-color: #34455e;
+}
+.platform.public-site .protocol-publications.spectator-section {
+  background: var(--surface, #fff);
+  color: var(--ink);
+}
+@media (max-width: 640px) {
+  .protocol-preview {
+    padding: 12px;
+  }
+  .protocol-preview header {
+    flex-wrap: wrap;
+  }
+}

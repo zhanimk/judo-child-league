@@ -80,11 +80,12 @@ export class ProtocolsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Param('artifactId', ParseUUIDPipe) artifactId: string,
     @CurrentUser() user: Principal,
+    @Query('preview') preview?: string,
   ) {
     const artifact = await this.publications.download(id, artifactId, user);
     return new StreamableFile(artifact.bytes, {
       type: 'application/pdf',
-      disposition: `attachment; filename="${artifact.filename}"`,
+      disposition: `${preview === '1' ? 'inline' : 'attachment'}; filename="${artifact.filename}"`,
     });
   }
   @Get(':id/protocol.pdf')

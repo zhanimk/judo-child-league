@@ -613,15 +613,6 @@ export function TournamentWorkspace({ id }: { id: string }) {
       )}
       {tab === 'protocols' && (
         <section className={styles.documents}>
-          <div className={styles.sectionIntro}>
-            <h2>{text('Документы турнира', 'Турнир құжаттары')}</h2>
-            <p className="field-note">
-              {text(
-                'Три вида PDF: участники; протоколы с парами и сетками; результаты с призёрами и командным зачётом. Для публичного доступа создайте и проверьте PDF, затем опубликуйте его.',
-                'PDF-тің үш түрі: қатысушылар; жұптар мен торлары бар хаттамалар; жүлдегерлер мен командалық есебі бар нәтижелер. Жалпыға қолжетімді ету үшін PDF жасап, тексеріп, содан кейін жариялаңыз.',
-              )}
-            </p>
-          </div>
           <ProtocolPublications tournamentId={id} />
         </section>
       )}

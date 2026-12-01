@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useLanguage } from '../../shared/i18n/provider';
 import type { ProtocolArtifact } from './protocol-model';
 import { protocolLabels } from './protocol-labels';
-
+import { ProtocolPreview } from './protocol-preview';
 export function ProtocolArtifactCard({
   artifact,
   guest = false,
@@ -14,59 +14,62 @@ export function ProtocolArtifactCard({
   children?: ReactNode;
 }) {
   const { text, locale } = useLanguage();
-  const [ru, kk] = protocolLabels[artifact.kind];
   return (
     <article className="protocol-artifact">
       <div className="protocol-artifact-title">
-        <h3>
-          {text(ru, kk)} · {artifact.lang.toUpperCase()}
-        </h3>
-        <span>
-          {text('Версия', 'Нұсқа')} {artifact.version}
-          {artifact.latest ? ` · ${text('последняя', 'соңғы')}` : ''}
+        <div>
+          <h3>{text(...protocolLabels[artifact.kind])}</h3>
+          <span>
+            {artifact.lang === 'kk' ? 'Қазақша' : 'Русский'} · {text('Версия', 'Нұсқа')}{' '}
+            {artifact.version}
+          </span>
+        </div>
+        <span className={`protocol-badge ${artifact.publishedAt ? 'is-published' : ''}`}>
+          {artifact.publishedAt ? text('Опубликован', 'Жарияланған') : text('Черновик', 'Жоба')}
         </span>
       </div>
-      <p>
-        {artifact.scope === 'ALL'
-          ? text('Все категории на момент создания', 'Жасалған кездегі барлық санаттар')
-          : text('Выбранные категории', 'Таңдалған санаттар')}
-        : {artifact.source.categories.map((category) => category.name).join(', ') || '—'}
-      </p>
       <p className="protocol-artifact-date">
-        {text('Создано', 'Жасалған')}:{' '}
         {new Date(artifact.createdAt).toLocaleString(locale === 'kk' ? 'kk-KZ' : 'ru-RU')} ·{' '}
-        {Math.ceil(artifact.byteSize / 1024)} KB
+        {Math.ceil(artifact.byteSize / 1024)} KB · {artifact.source.categories.length}{' '}
+        {text('категорий', 'санат')}
       </p>
-      <p className={artifact.sourceCurrent ? 'protocol-current' : 'protocol-archive'} role="status">
-        {!artifact.sourceCurrent
-          ? text(
-              'Архивная версия: данные документа изменились, включая возможные изменения имён, состава или результатов. Файл сохраняет исходный снимок.',
-              'Мұрағаттық нұсқа: құжат деректері өзгерген, оның ішінде есімдер, құрам немесе нәтижелер өзгеруі мүмкін. Файл бастапқы деректерді сақтайды.',
-            )
-          : text('Соответствует текущим данным документа.', 'Құжаттың қазіргі деректеріне сәйкес.')}
-      </p>
-      {!guest && (
-        <p>
-          {artifact.publishedAt
-            ? text('Опубликовано для зрителей', 'Көрермендерге жарияланған')
-            : text('Не опубликовано', 'Жарияланбаған')}
+      {!artifact.sourceCurrent && (
+        <p className="protocol-archive" role="status">
+          {text(
+            'Данные изменились. Это архивная версия.',
+            'Деректер өзгерген. Бұл — мұрағаттық нұсқа.',
+          )}
         </p>
       )}
       <div className="protocol-artifact-actions">
+        <ProtocolPreview artifact={artifact} guest={guest} />
         <a
           className="solid-link"
           href={`/api/v1${guest ? '/public' : ''}/tournaments/${artifact.tournamentId}/protocols/${artifact.id}.pdf`}
-          target="_blank"
-          rel="noopener noreferrer"
         >
-          {guest
-            ? text('Скачать PDF', 'PDF жүктеу')
-            : text('Открыть PDF для проверки', 'Тексеру үшін PDF ашу')}
+          {text('Скачать PDF', 'PDF жүктеу')}
         </a>
         {children}
       </div>
-      <details className="protocol-checksum">
-        <summary>{text('Контрольная сумма SHA-256', 'SHA-256 бақылау сомасы')}</summary>
+      <details className="protocol-file-details">
+        <summary>{text('Состав и сведения о файле', 'Құрам және файл туралы мәліметтер')}</summary>
+        <p>
+          {artifact.scope === 'ALL'
+            ? text('Все категории на момент создания', 'Жасалған кездегі барлық санаттар')
+            : text('Выбранные категории', 'Таңдалған санаттар')}
+        </p>
+        <ul>
+          {artifact.source.categories.map((category) => (
+            <li key={category.id}>{category.name}</li>
+          ))}
+        </ul>
+        <p>
+          {text(
+            'Файл сохраняет данные на момент создания.',
+            'Файл жасалған кездегі деректерді сақтайды.',
+          )}
+        </p>
+        <small>SHA-256</small>
         <code>{artifact.sha256}</code>
       </details>
     </article>

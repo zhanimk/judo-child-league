@@ -33,11 +33,12 @@ export class PublicController {
   async protocol(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('artifactId', ParseUUIDPipe) artifactId: string,
+    @Query('preview') preview?: string,
   ) {
     const artifact = await this.publications.download(id, artifactId, null);
     return new StreamableFile(artifact.bytes, {
       type: 'application/pdf',
-      disposition: `attachment; filename="${artifact.filename}"`,
+      disposition: `${preview === '1' ? 'inline' : 'attachment'}; filename="${artifact.filename}"`,
     });
   }
   @Get() @Header('Cache-Control', 'no-store') list() {
