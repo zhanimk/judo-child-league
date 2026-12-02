@@ -112,6 +112,16 @@ export function createDraw(entries: readonly Entry[], seed: number): Draw {
     return [...split(left, capacity / 2), ...split(right, capacity / 2)];
   }
   const positions = split(ordered, size);
+  return knockoutFromPositions(positions, seed);
+}
+
+/** Keep published positions when filling a real first-round BYE. */
+export function knockoutFromPositions(positions: readonly (Entry | null)[], seed: number): Draw {
+  const size = positions.length;
+  if (size < 2 || size > 128 || (size & (size - 1)) !== 0) throw new Error('INVALID_SIZE');
+  const entries = positions.filter((e): e is Entry => e !== null);
+  if (entries.length < 2 || new Set(entries.map((e) => e.id)).size !== entries.length)
+    throw new Error('INVALID_ENTRY');
   const matches: Match[] = [];
   let sources: (Slot | null)[] = positions.map((e) => (e ? { entryId: e.id } : null));
   let round = 1;
@@ -971,4 +981,31 @@ export function resultReviewDependencies(draw: Draw, key: string) {
       }
   }
   return [...affected].filter((id) => id !== key);
+}
+
+/** Returns candidates only; the server must protect every affected played/offline dependency. */
+export function lateEntryCandidates(draw: Draw, entry: Entry): Draw[] {
+  if (
+    !['custom-club-balanced-v1', 'custom-quarter-repechage-v1'].includes(draw.algorithm) ||
+    draw.positions.some((e) => e?.id === entry.id) ||
+    draw.positions.filter(Boolean).length >= 128
+  )
+    return [];
+  const candidates: Draw[] = [];
+  for (let i = 0; i < draw.positions.length; i++) {
+    const opponent = draw.positions[i ^ 1];
+    if (draw.positions[i] || !opponent || draw.withdrawnEntryIds?.includes(opponent.id)) continue;
+    const positions = [...draw.positions];
+    positions[i] = entry;
+    const base = knockoutFromPositions(positions, draw.seed);
+    const rebuilt =
+      draw.algorithm === 'custom-quarter-repechage-v1' ? withQuarterRepechage(base) : base;
+    candidates.push({
+      ...draw,
+      ...rebuilt,
+      algorithm: draw.algorithm,
+      bronzeByes: rebuilt.bronzeByes,
+    });
+  }
+  return candidates;
 }

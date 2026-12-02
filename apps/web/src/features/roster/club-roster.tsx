@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../shared/i18n/provider';
 import { ApiError, request } from '../tournaments/api';
 import type { Tournament } from '../tournaments/types';
+import { RosterAdjustments } from './roster-adjustments';
 import { EntryCorrection } from './entry-correction';
 import { EntryIdentity } from './entry-identity';
 import { EntryName } from './entry-name';
@@ -61,6 +62,18 @@ export function ClubRoster({
   const [renamingClubId, setRenamingClubId] = useState('');
   const [rows, setRows] = useState<DraftRow[]>([]);
   const [checked, setChecked] = useState<CheckedDraft | null>(null);
+  const [adjustmentLaunch, setAdjustmentLaunch] = useState<{
+    entryId: string;
+    nonce: number;
+  } | null>(null);
+  const [adjustmentPending, setAdjustmentPending] = useState(false);
+  const adjustmentPendingChange = useCallback(
+    (value: boolean) => {
+      setAdjustmentPending(value);
+      onPendingChange(value);
+    },
+    [onPendingChange],
+  );
   const [pending, setPending] = useState<PendingRosterCommand | null>(null);
   const [correction, setCorrection] = useState<{
     entry: SavedEntry;
@@ -82,7 +95,7 @@ export function ClubRoster({
   const busyRef = useRef(false);
   const mounted = useRef(false);
   const locked = tournament.status !== 'DRAFT';
-  const mutationDisabled = !ready || busy || !!pending || storageBlocked;
+  const mutationDisabled = !ready || busy || !!pending || storageBlocked || adjustmentPending;
   const deliveryDisabled = mutationDisabled || locked;
   const disabled = deliveryDisabled || !!correction || !!renamingClubId;
   const selectedClub = tournament.clubs.find((club) => club.id === selectedClubId);
@@ -236,6 +249,10 @@ export function ClubRoster({
     }
   }
   function openCorrection(entry: SavedEntry, mode: CorrectionMode | 'identity' | 'name') {
+    if (mode === 'update' && !mutationDisabled && !correction) {
+      setAdjustmentLaunch({ entryId: entry.id, nonce: Date.now() });
+      return;
+    }
     if (
       mutationDisabled ||
       correction ||
@@ -441,19 +458,32 @@ export function ClubRoster({
 
   return (
     <div className="club-roster">
+      <RosterAdjustments
+        launch={adjustmentLaunch}
+        tournament={tournament}
+        disabled={
+          !ready ||
+          busy ||
+          !!pending ||
+          storageBlocked ||
+          !!correction ||
+          !!renamingClubId ||
+          !!tournament.archivedAt
+        }
+        onUpdate={onUpdate}
+        onCreateClub={async (name) => {
+          await deliver({
+            tournamentId: tournament.id,
+            kind: 'club',
+            payload: { id: crypto.randomUUID(), expectedRevision: tournament.rosterRevision, name },
+          });
+        }}
+        onPendingChange={adjustmentPendingChange}
+      />
       <section className="panel roster-card roster-setup">
         <div className="roster-card-header">
           <div>
             <h2>{text('Участники по клубам', 'Клубтар бойынша қатысушылар')}</h2>
-            <details className="interface-help">
-              <summary>{text('Как добавить команду', 'Команданы қосу тәртібі')}</summary>
-              <p className="field-note">
-                {text(
-                  'Выберите клуб один раз и внесите всю команду. Категорию каждого спортсмена укажите явно. Вносите уже прошедших взвешивание участников.',
-                  'Клубты бір рет таңдап, бүкіл команданы енгізіңіз. Әр спортшының санатын нақты көрсетіңіз. Өлшеуден өткен қатысушыларды енгізіңіз.',
-                )}
-              </p>
-            </details>
           </div>
         </div>
         <div className="roster-card-body">
@@ -506,15 +536,6 @@ export function ClubRoster({
               </button>
             </form>
           </div>
-          {locked && (
-            <p className="info-note">
-              {rosterMessage('ROSTER_LOCKED', locale === 'kk')}{' '}
-              {text(
-                'ФИО можно исправить в сохранённых заявках ниже.',
-                'Төмендегі сақталған өтінімдерде аты-жөнін түзетуге болады.',
-              )}
-            </p>
-          )}
           {error && (
             <p className="error-box" role="alert">
               {error}

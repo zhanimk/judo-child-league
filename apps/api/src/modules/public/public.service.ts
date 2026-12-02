@@ -71,9 +71,15 @@ export class PublicService {
                 name: true,
                 format: true,
                 entries: {
-                  where: { archivedAt: null },
+                  where: { OR: [{ archivedAt: null }, { transferredToEntryId: { not: null } }] },
                   orderBy: { lastName: 'asc' },
-                  select: { id: true, firstName: true, lastName: true, club: true },
+                  select: {
+                    id: true,
+                    firstName: true,
+                    lastName: true,
+                    club: true,
+                    archivedAt: true,
+                  },
                 },
                 draw: {
                   select: {

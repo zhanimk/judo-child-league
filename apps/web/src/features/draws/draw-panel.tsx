@@ -506,12 +506,6 @@ export function DrawPanel({
           </button>
         </div>
       </header>
-      <p className="field-note">
-        {text(
-          'Общие действия применяются ко всем категориям. Готовые сетки и публикации сохраняются; пустые категории пропускаются. Первое место без схватки подтверждается отдельно. PDF создаются во вкладке «Протоколы».',
-          'Жалпы әрекеттер барлық санаттарға қолданылады. Дайын торлар мен жарияланымдар сақталады; бос санаттар өткізіледі. Белдесусіз бірінші орын бөлек расталады. PDF «Хаттамалар» бөлімінде жасалады.',
-        )}
-      </p>
       {!tournament.publishedAt && (
         <p className="field-note">
           {text(
@@ -750,7 +744,10 @@ export function DrawPanel({
                         key={`${category.id}:${draw.version}`}
                         tournamentId={tournament.id}
                         categoryId={category.id}
-                        entries={category.entries ?? []}
+                        entries={[
+                          ...(category.entries ?? []),
+                          ...(category.historicalEntries ?? []),
+                        ]}
                         disabled={
                           blocked || !!tournament.archivedAt || tournament.status === 'FINISHED'
                         }
@@ -761,7 +758,10 @@ export function DrawPanel({
                       <DrawView
                         key={draw.id + ':' + draw.version}
                         draw={draw.snapshot}
-                        entries={category.entries ?? []}
+                        entries={[
+                          ...(category.entries ?? []),
+                          ...(category.historicalEntries ?? []),
+                        ]}
                         contests={draw.contests}
                         tatamis={tournament.tatamis ?? []}
                         busy={blocked}
@@ -800,7 +800,13 @@ export function DrawPanel({
                     </details>
                     <details className="draw-bottom-section">
                       <summary>{text('Подтверждённые результаты', 'Расталған нәтижелер')}</summary>
-                      <ResultsTable entries={category.entries ?? []} contests={draw.contests} />
+                      <ResultsTable
+                        entries={[
+                          ...(category.entries ?? []),
+                          ...(category.historicalEntries ?? []),
+                        ]}
+                        contests={draw.contests}
+                      />
                       {!draw.contests.some((c) => c.status === 'CONFIRMED') && (
                         <p>
                           {text(

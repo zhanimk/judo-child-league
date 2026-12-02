@@ -122,20 +122,6 @@ export function SavedRoster({
             )}
           </span>
         </p>
-        {(tournament.status !== 'DRAFT' ||
-          tournament.categories.some((category) => category.draw?.status === 'CONFIRMED')) && (
-          <p className="roster-lock-explanation" role="note">
-            {tournament.status === 'FINISHED'
-              ? text(
-                  'Турнир завершён. Доступно исправление ФИО; состав и спортивные результаты сохраняются.',
-                  'Турнир аяқталған. Аты-жөнін түзетуге болады; құрам мен спорттық нәтижелер сақталады.',
-                )
-              : text(
-                  'После подтверждения сетки клуб, категория и связь со спортсменом заблокированы. Для прекращения участия выберите «Действия → Снять с дальнейшей борьбы». История сохраняется.',
-                  'Тор расталғаннан кейін клуб, санат және спортшымен байланыс бұғатталады. Қатысуды тоқтату үшін «Әрекеттер → Келесі белдесулерден шығару» таңдаңыз. Тарих сақталады.',
-                )}
-          </p>
-        )}
         {!visible.length ? (
           <div className="roster-empty">
             <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
@@ -225,8 +211,7 @@ export function SavedRoster({
                                 </button>
                                 <button
                                   type="button"
-                                  title={correctionReason}
-                                  disabled={correctionDisabled}
+                                  disabled={disabled || !record}
                                   onClick={() => record && onCorrect(record, 'update')}
                                   aria-label={`${text('Исправить заявку', 'Өтінімді түзету')}: ${entry.lastName} ${entry.firstName}`}
                                 >

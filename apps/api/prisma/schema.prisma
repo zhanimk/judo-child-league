@@ -69,6 +69,7 @@ model Category {
  @@unique([tournamentId,name])
 }
 model Entry {
+ transferredToEntryId String?
  id String @id @default(uuid())
  athleteId String
  athlete Athlete @relation(fields:[athleteId],references:[id],onDelete:Restrict)

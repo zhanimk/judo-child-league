@@ -749,17 +749,15 @@ test('only confirmed draws lock admission; preview can become stale without rewr
   );
 });
 
-test('running tournament is read-only for new roster commands but preview reports locked rows', async () => {
+test('running tournament requires the adjustment flow for entries but allows explicit new clubs', async () => {
   const h = harness();
   h.mutate((state) => {
     state.tournament.status = 'RUNNING';
   });
   assert.ok((await h.preview()).rows[0].errors.includes('ROSTER_LOCKED'));
   await assert.rejects(h.commit(h.dto()), httpError(409, 'ROSTER_LOCKED'));
-  await assert.rejects(
-    h.club({ id: randomUUID(), expectedRevision: 0, name: 'Locked' }),
-    httpError(409, 'ROSTER_LOCKED'),
-  );
+  const result = await h.club({ id: randomUUID(), expectedRevision: 0, name: 'Late club' });
+  assert.equal(result.club.name, 'Late club');
 });
 
 test('possible duplicates across clubs/categories and in batch require each row acknowledgement', async () => {

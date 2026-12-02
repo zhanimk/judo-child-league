@@ -264,7 +264,10 @@ export class RosterService {
         await lockAdminMutation(tx, user, id);
         const saved = await this.receipt(tx, id, 'CLUB_CREATED', dto, user.id);
         if (saved !== null) return saved;
-        await this.current(tx, id, dto.expectedRevision);
+        const current = await tx.tournament.findUniqueOrThrow({ where: { id } });
+        if (current.archivedAt) throw new ConflictException('TOURNAMENT_ARCHIVED');
+        if (current.rosterRevision !== dto.expectedRevision)
+          throw new ConflictException('VERSION_CONFLICT');
         await assertUnusedCommandIds(tx, [dto.id], null);
         const name = cleanName(dto.name);
         if (name.length < 2) throw new BadRequestException('CLUB_NAME_REQUIRED');

@@ -39,13 +39,15 @@ export function protocolSourceHash(t: ProtocolTournament, kind: PublishedProtoco
       format: category.draw
         ? drawFormat(category.draw.snapshot as unknown as Draw)
         : category.format,
-      entries: category.entries.map(({ id, firstName, lastName, birthYear, club }) => ({
-        id,
-        firstName,
-        lastName,
-        birthYear,
-        club,
-      })),
+      entries: category.entries
+        .filter((e) => kind !== 'PARTICIPANTS' || !e.archivedAt)
+        .map(({ id, firstName, lastName, birthYear, club }) => ({
+          id,
+          firstName,
+          lastName,
+          birthYear,
+          club,
+        })),
       draw: category.draw && {
         version: category.draw.version,
         status: category.draw.status,

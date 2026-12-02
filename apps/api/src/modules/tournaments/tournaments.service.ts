@@ -789,7 +789,10 @@ export class TournamentsService {
         categories: {
           orderBy: { name: 'asc' },
           include: {
-            entries: { where: { archivedAt: null }, orderBy: { lastName: 'asc' } },
+            entries: {
+              where: { OR: [{ archivedAt: null }, { transferredToEntryId: { not: null } }] },
+              orderBy: { lastName: 'asc' },
+            },
             draw: {
               select: {
                 snapshot: true,
@@ -812,10 +815,13 @@ export class TournamentsService {
         ...category,
         tatamiLoads: categoryQueueLoads(category),
         draw: category.draw ? (({ contests, ...summary }) => summary)(category.draw) : null,
-        entries: category.entries.map((entry) => ({
-          ...entry,
-          gender: entry.gender ?? category.gender,
-        })),
+        historicalEntries: category.entries.filter((entry) => !!entry.archivedAt),
+        entries: category.entries
+          .filter((entry) => !entry.archivedAt)
+          .map((entry) => ({
+            ...entry,
+            gender: entry.gender ?? category.gender,
+          })),
       })),
     };
   }

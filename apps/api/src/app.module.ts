@@ -18,6 +18,7 @@ import { AuthGuard } from './modules/auth/auth.guard.js';
 import { TatamisController } from './modules/tatamis/tatamis.controller.js';
 import { TatamisService } from './modules/tatamis/tatamis.service.js';
 import { Module } from '@nestjs/common';
+import { AdjustmentService } from './modules/roster/adjustment.service.js';
 import { RosterController } from './modules/roster/roster.controller.js';
 import { RosterService } from './modules/roster/roster.service.js';
 import { DatabaseService } from './database/database.service.js';
@@ -50,6 +51,7 @@ import { HealthController } from './infrastructure/health.controller.js';
     DrawsService,
     TournamentsService,
     RosterService,
+    AdjustmentService,
     TatamisService,
     AuthService,
     AccessService,

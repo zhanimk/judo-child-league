@@ -41,7 +41,7 @@ export class ProtocolsService {
               orderBy: [{ birthYearFrom: 'desc' }, { maxWeightGrams: 'asc' }, { name: 'asc' }],
               include: {
                 entries: {
-                  where: { archivedAt: null },
+                  where: { OR: [{ archivedAt: null }, { transferredToEntryId: { not: null } }] },
                   orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
                 },
                 draw: { include: { contests: { orderBy: [{ round: 'asc' }, { key: 'asc' }] } } },

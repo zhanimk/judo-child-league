@@ -11,7 +11,9 @@ export function PublicParticipants({ tournament }: { tournament: PublicTournamen
     [categoryId, setCategory] = useState(''),
     [page, setPage] = useState(0);
   const entries = tournament.categories.flatMap((c) =>
-    c.entries.map((e) => ({ ...e, category: c.name, categoryId: c.id })),
+    c.entries
+      .filter((e) => !e.archivedAt)
+      .map((e) => ({ ...e, category: c.name, categoryId: c.id })),
   );
   const filtered = entries.filter(
     (e) =>

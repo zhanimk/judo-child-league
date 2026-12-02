@@ -214,7 +214,10 @@ export function renderProtocol(
                   ? `+${(c.minWeightGrams ?? 0) / 1000} кг`
                   : `−${c.maxWeightGrams / 1000} кг`,
             },
-            { label: text('Участников', 'Қатысушылар'), value: String(c.entries.length) },
+            {
+              label: text('Участников', 'Қатысушылар'),
+              value: String(c.entries.filter((e) => !e.archivedAt).length),
+            },
           ],
         );
         pdf.table(
@@ -224,12 +227,14 @@ export function renderProtocol(
             text('Год рождения', 'Туған жылы'),
             text('Клуб / команда', 'Клуб / команда'),
           ],
-          c.entries.map((e, i) => [
-            String(i + 1),
-            `${e.lastName} ${e.firstName}`,
-            String(e.birthYear),
-            e.club,
-          ]),
+          c.entries
+            .filter((e) => !e.archivedAt)
+            .map((e, i) => [
+              String(i + 1),
+              `${e.lastName} ${e.firstName}`,
+              String(e.birthYear),
+              e.club,
+            ]),
           [0.06, 0.43, 0.14, 0.37],
           { grid: true, strongColumn: 1 },
         );

@@ -286,7 +286,9 @@ export function PublicHub({ id, resultsOnly = false }: { id: string; resultsOnly
   }, [params]);
   const entries =
     t?.categories.flatMap((c) =>
-      c.entries.map((e) => ({ ...e, category: c.name, categoryId: c.id })),
+      c.entries
+        .filter((e) => !e.archivedAt)
+        .map((e) => ({ ...e, category: c.name, categoryId: c.id })),
     ) ?? [];
   const DrawView = CompetitionDraw;
   return (

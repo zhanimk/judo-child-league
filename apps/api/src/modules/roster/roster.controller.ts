@@ -15,11 +15,30 @@ import {
   EntryIdentityBindDto,
   AthleteDirectoryQueryDto,
 } from './roster.dto.js';
+import { AdjustmentPreviewDto, AdjustmentCommitDto } from './adjustment.dto.js';
+import { AdjustmentService } from './adjustment.service.js';
 import { RosterService } from './roster.service.js';
 
 @Controller('tournaments')
 export class RosterController {
-  constructor(private readonly service: RosterService) {}
+  constructor(
+    private readonly service: RosterService,
+    private readonly adjustments: AdjustmentService,
+  ) {}
+  @Post(':id/roster/adjustment/preview') adjustmentPreview(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdjustmentPreviewDto,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.adjustments.preview(id, dto, user);
+  }
+  @Post(':id/roster/adjustment') adjustmentCommit(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdjustmentCommitDto,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.adjustments.commit(id, dto, user);
+  }
   @Get(':id/athletes') athletes(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() dto: AthleteDirectoryQueryDto,

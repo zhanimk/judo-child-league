@@ -30,6 +30,7 @@ export type Category = {
   minWeightGrams?: number | null;
   durationSeconds: number;
   entries?: Entry[];
+  historicalEntries?: Entry[];
   _count?: { entries: number };
 };
 export type Tournament = {
