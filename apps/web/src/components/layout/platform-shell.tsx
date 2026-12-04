@@ -132,11 +132,34 @@ export function PlatformShell({ children }: { children: ReactNode }) {
               <span className="platform-role">{text('Администратор', 'Әкімші')}</span>
             </div>
             <div className="admin-header-tools">
-              <Link href="/settings">{text('Аккаунт', 'Аккаунт')}</Link>
+              <Link
+                className="admin-account-link"
+                href="/settings"
+                aria-label={text('Настройки аккаунта', 'Аккаунт баптаулары')}
+                title={text('Аккаунт', 'Аккаунт')}
+              >
+                <svg
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+                </svg>
+                <span>{text('Аккаунт', 'Аккаунт')}</span>
+              </Link>
               <ThemeSwitch />
               <LanguageSwitch />
 
               <button
+                className="admin-logout-button"
+                aria-label={text('Выйти из аккаунта', 'Аккаунттан шығу')}
+                title={text('Выйти', 'Шығу')}
                 disabled={loggingOut}
                 onClick={async () => {
                   setLoggingOut(true);
@@ -150,7 +173,20 @@ export function PlatformShell({ children }: { children: ReactNode }) {
                   }
                 }}
               >
-                {text('Выйти', 'Шығу')}
+                <svg
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M9 3H4v18h5m4-14 5 5-5 5m-6-5h14" />
+                </svg>
+                <span>{text('Выйти', 'Шығу')}</span>
               </button>
             </div>
           </header>
