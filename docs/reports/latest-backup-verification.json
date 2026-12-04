@@ -1,18 +1,18 @@
 {
-  "startedAt": "2026-12-02T06:57:39.110Z",
+  "startedAt": "2026-12-04T13:49:42.815Z",
   "passed": true,
-  "output": "tmp/backups/verified-2026-12-02T06-57-39.108Z-ca24aac8",
-  "dumpPath": "tmp/backups/verified-2026-12-02T06-57-39.108Z-ca24aac8/database.dump",
+  "output": "tmp/backups/verified-2026-12-04T13-49-42.811Z-34ed0fc8",
+  "dumpPath": "tmp/backups/verified-2026-12-04T13-49-42.811Z-34ed0fc8/database.dump",
   "schema": "public",
-  "verificationDatabase": "qa_restore_273c15b991634b6cb85156578f9462d1",
+  "verificationDatabase": "qa_restore_e286d5fb1c564d1a96661ce12929c294",
   "verificationDatabaseRemoved": true,
   "versions": {
     "server": "180003",
     "dump": "pg_dump (PostgreSQL) 18.7 (Postgres.app)",
     "restore": "pg_restore (PostgreSQL) 18.7 (Postgres.app)"
   },
-  "dumpBytes": 671241,
-  "dumpSha256": "7800d50bf04c0cced4725a7582c89e61168fd570db9cf97a8915d64d3920e39d",
+  "dumpBytes": 693102,
+  "dumpSha256": "095500738d9dcc53e0799f4c466e06593e896ddd545d0da58f604a5ae0331304",
   "tables": [
     {
       "name": "AccessCommand",
@@ -21,12 +21,12 @@
     },
     {
       "name": "Athlete",
-      "rows": 174,
+      "rows": 175,
       "matched": true
     },
     {
       "name": "AuditEvent",
-      "rows": 823,
+      "rows": 828,
       "matched": true
     },
     {
@@ -40,8 +40,38 @@
       "matched": true
     },
     {
+      "name": "CoachApplication",
+      "rows": 0,
+      "matched": true
+    },
+    {
+      "name": "CoachCommand",
+      "rows": 1,
+      "matched": true
+    },
+    {
+      "name": "CoachPayment",
+      "rows": 0,
+      "matched": true
+    },
+    {
+      "name": "CoachProfile",
+      "rows": 2,
+      "matched": true
+    },
+    {
+      "name": "CoachRequest",
+      "rows": 0,
+      "matched": true
+    },
+    {
+      "name": "CoachSubmission",
+      "rows": 0,
+      "matched": true
+    },
+    {
       "name": "Contest",
-      "rows": 121,
+      "rows": 122,
       "matched": true
     },
     {
@@ -61,7 +91,7 @@
     },
     {
       "name": "Entry",
-      "rows": 99,
+      "rows": 100,
       "matched": true
     },
     {
@@ -71,12 +101,17 @@
     },
     {
       "name": "LiveOutbox",
-      "rows": 97,
+      "rows": 101,
       "matched": true
     },
     {
       "name": "MatchEvent",
       "rows": 169,
+      "matched": true
+    },
+    {
+      "name": "PhoneVerification",
+      "rows": 0,
       "matched": true
     },
     {
@@ -91,12 +126,12 @@
     },
     {
       "name": "RosterCommand",
-      "rows": 65,
+      "rows": 66,
       "matched": true
     },
     {
       "name": "Session",
-      "rows": 4,
+      "rows": 7,
       "matched": true
     },
     {
@@ -116,15 +151,15 @@
     },
     {
       "name": "User",
-      "rows": 3,
+      "rows": 4,
       "matched": true
     },
     {
       "name": "_prisma_migrations",
-      "rows": 23,
+      "rows": 26,
       "matched": true
     }
   ],
   "schemaStructureMatched": true,
-  "finishedAt": "2026-12-02T06:57:39.471Z"
+  "finishedAt": "2026-12-04T13:49:44.026Z"
 }

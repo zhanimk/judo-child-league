@@ -1,4 +1,7 @@
 'use client';
+import { RegistrationSettingsFields } from '../coaches/settings-fields';
+import { emptySettings, type RegistrationSettings } from '../coaches/model';
+import '../coaches/coaches.css';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLanguage } from '../../shared/i18n/provider';
@@ -16,6 +19,7 @@ export function TournamentCreate() {
     startDate: '',
     endDate: '',
     tatamiCount: 2,
+    registration: undefined as RegistrationSettings | undefined,
   });
   const [draftReady, setDraftReady] = useState(false);
   useEffect(() => {
@@ -154,6 +158,29 @@ export function TournamentCreate() {
                     />
                   </label>
                 </div>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!!form.registration}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        registration: e.target.checked ? emptySettings() : undefined,
+                      })
+                    }
+                  />
+                  {text(
+                    'Настроить заявки тренеров, оплату и соглашение',
+                    'Жаттықтырушы өтінімдерін, төлемді және келісімді баптау',
+                  )}
+                </label>
+                {form.registration && (
+                  <RegistrationSettingsFields
+                    value={form.registration}
+                    onChange={(registration) => setForm({ ...form, registration })}
+                    disabled={busy}
+                  />
+                )}
                 <label>
                   {text('Количество татами', 'Татами саны')}
                   <input

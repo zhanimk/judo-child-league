@@ -1,4 +1,5 @@
 'use client';
+import { AdminApplications } from '../coaches/admin-applications';
 import { TournamentLogo } from '../../components/layout/tournament-logo';
 import { TournamentDetailsEditor } from './tournament-details-editor';
 import { DeleteEmptyCategory } from './delete-empty-category';
@@ -27,15 +28,16 @@ export function TournamentWorkspace({ id }: { id: string }) {
   const requestedSection = searchParams.get('section');
   const [t, setT] = useState<Tournament | null>(null),
     [tab, setTab] = useState(
-      requestedSection === 'draw'
-        ? 'draw'
-        : requestedSection === 'protocols'
-          ? 'protocols'
-          : 'overview',
+      ['draw', 'protocols', 'entries', 'applications'].includes(requestedSection ?? '')
+        ? requestedSection === 'entries'
+          ? 'applications'
+          : requestedSection!
+        : 'overview',
     ),
     [error, setError] = useState(''),
     [loaded, setLoaded] = useState(false);
   const [rosterPending, setRosterPending] = useState(false);
+  const [applicationPending, setApplicationPending] = useState(false);
   const [informationSaved, setInformationSaved] = useState(0);
   const pollerRef = useRef<{ refresh: () => Promise<void>; stop: () => void } | null>(null);
   const [category, setCategory] = useState({
@@ -48,9 +50,9 @@ export function TournamentWorkspace({ id }: { id: string }) {
     durationSeconds: 180,
   });
   const [openWeight, setOpenWeight] = useState(false);
-  async function load() {
+  const load = useCallback(async () => {
     await pollerRef.current?.refresh();
-  }
+  }, []);
   const administration = useAdministrationCommand(id, async (command) => {
     if (command.operation === 'INFORMATION') setInformationSaved((v) => v + 1);
     if (command.operation === 'CATEGORY') setCategory((current) => ({ ...current, name: '' }));
@@ -59,8 +61,12 @@ export function TournamentWorkspace({ id }: { id: string }) {
   });
   const busy = administration.blocked;
   useEffect(() => {
-    if (['draw', 'protocols'].includes(requestedSection ?? '') && !busy && !rosterPending)
-      setTab(requestedSection!);
+    if (
+      ['draw', 'protocols', 'entries', 'applications'].includes(requestedSection ?? '') &&
+      !busy &&
+      !rosterPending
+    )
+      setTab(requestedSection === 'entries' ? 'applications' : requestedSection!);
   }, [searchParams]);
   const applyReceipt = useCallback(
     (receipt: Receipt) => {
@@ -76,11 +82,11 @@ export function TournamentWorkspace({ id }: { id: string }) {
     try {
       if (readPendingRoster(sessionStorage, id)) {
         setRosterPending(true);
-        setTab('entries');
+        setTab('applications');
       }
     } catch {
       setRosterPending(true);
-      setTab('entries');
+      setTab('applications');
     }
     const poller = pollSnapshots(
       () => request<Tournament>(`/tournaments/${id}`),
@@ -129,7 +135,7 @@ export function TournamentWorkspace({ id }: { id: string }) {
             : text('Подтвердите сетки категорий: ', 'Санаттардың торларын растаңыз: ') +
               readiness.unconfirmed.map((c) => c.name).join(', '),
       );
-      setTab(readiness.single.length || !readiness.active.length ? 'entries' : 'draw');
+      setTab(readiness.single.length || !readiness.active.length ? 'applications' : 'draw');
       return;
     }
     if (
@@ -173,7 +179,7 @@ export function TournamentWorkspace({ id }: { id: string }) {
     (c.entries ?? []).map((e) => ({ ...e, category: c.name })),
   );
   return (
-    <>
+    <div className={styles.workspace}>
       {administration.notice}
       {t.status === 'FINISHED' && (
         <section className="panel">
@@ -208,6 +214,18 @@ export function TournamentWorkspace({ id }: { id: string }) {
       </Link>
       <div className={styles.heading}>
         <div className={styles.details}>
+          <div className={styles.headingCaption}>
+            <span>JUDO CHILD LEAGUE</span>
+            <span className={styles.phase} data-state={t.status}>
+              {t.archivedAt
+                ? text('В архиве', 'Мұрағатта')
+                : t.status === 'DRAFT'
+                  ? text('Подготовка', 'Дайындық')
+                  : t.status === 'RUNNING'
+                    ? text('Турнир идёт', 'Турнир өтуде')
+                    : text('Завершён', 'Аяқталған')}
+            </span>
+          </div>
           <div className="tournament-identity">
             <TournamentLogo name={t.name} src={t.logoData} large />
             <h1>{t.name}</h1>
@@ -250,12 +268,15 @@ export function TournamentWorkspace({ id }: { id: string }) {
           )}
         </div>
       </div>
-      <nav className="tabs" aria-label={text('Разделы турнира', 'Турнир бөлімдері')}>
+      <nav
+        className={`tabs ${styles.navigation}`}
+        aria-label={text('Разделы турнира', 'Турнир бөлімдері')}
+      >
         {[
           ['overview', text('Обзор', 'Шолу')],
           ['information', text('О турнире', 'Турнир туралы')],
           ['categories', text('Категории', 'Санаттар')],
-          ['entries', text('Участники', 'Қатысушылар')],
+          ['applications', text('Заявки', 'Өтінімдер')],
           ['draw', text('Жеребьёвка', 'Жеребе')],
           ['tatamis', text('Татами и доступ', 'Татами және рұқсат')],
           ['protocols', text('Протоколы', 'Хаттамалар')],
@@ -264,7 +285,7 @@ export function TournamentWorkspace({ id }: { id: string }) {
             key={value}
             aria-current={tab === value ? 'page' : undefined}
             className={tab === value ? 'active' : ''}
-            disabled={(rosterPending || busy) && tab !== value}
+            disabled={(rosterPending || applicationPending || busy) && tab !== value}
             onClick={() => {
               setTab(value);
               setError('');
@@ -348,10 +369,10 @@ export function TournamentWorkspace({ id }: { id: string }) {
               </div>
               <b>→</b>
             </button>
-            <button onClick={() => setTab('entries')}>
+            <button onClick={() => setTab('applications')}>
               <span>{entries.length ? '✓' : '02'}</span>
               <div>
-                <strong>{text('Участники', 'Қатысушылар')}</strong>
+                <strong>{text('Заявки и допуск', 'Өтінімдер және қабылдау')}</strong>
                 <p>
                   {text(
                     'Имя, клуб и категория с проверкой возраста',
@@ -594,15 +615,6 @@ export function TournamentWorkspace({ id }: { id: string }) {
           </form>
         </div>
       )}
-      {tab === 'entries' && (
-        <ClubRoster
-          key={t.id}
-          tournament={t}
-          onUpdate={load}
-          onCommitted={applyReceipt}
-          onPendingChange={setRosterPending}
-        />
-      )}
       {tab === 'tatamis' && <ControlCenter tournamentId={t.id} />}
       {tab === 'draw' && (
         <DrawPanel
@@ -616,11 +628,45 @@ export function TournamentWorkspace({ id }: { id: string }) {
           }
         />
       )}
+      {tab === 'applications' && (
+        <>
+          <AdminApplications
+            tournament={t}
+            onUpdate={load}
+            disabled={busy || rosterPending}
+            onPendingChange={setApplicationPending}
+          />
+          <section id="admitted-roster" className={styles.admittedRoster}>
+            <header>
+              <div>
+                <h2>{text('Допущенные участники', 'Қабылданған қатысушылар')}</h2>
+                <span>{entries.length}</span>
+              </div>
+              <button
+                type="button"
+                disabled={busy || rosterPending || applicationPending}
+                onClick={() => setTab('draw')}
+              >
+                {text('К созданию сеток', 'Торларды құруға өту')} →
+              </button>
+            </header>
+            <ClubRoster
+              key={t.id}
+              tournament={t}
+              onUpdate={load}
+              onCommitted={applyReceipt}
+              onPendingChange={setRosterPending}
+              applicationIntake
+              blocked={busy || applicationPending}
+            />
+          </section>
+        </>
+      )}
       {tab === 'protocols' && (
         <section className={styles.documents}>
           <ProtocolPublications tournamentId={id} />
         </section>
       )}
-    </>
+    </div>
   );
 }

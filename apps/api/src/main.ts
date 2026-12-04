@@ -10,7 +10,7 @@ async function bootstrap() {
   const config = app.get(RuntimeConfig);
   app.set('trust proxy', config.trustProxy);
   // A permitted 500-row roster with Unicode names exceeds Express's 100 KB default.
-  app.useBodyParser('json', { limit: '1mb' });
+  app.useBodyParser('json', { limit: '8mb' });
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),

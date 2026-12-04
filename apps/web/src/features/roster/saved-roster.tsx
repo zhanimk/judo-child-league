@@ -2,7 +2,8 @@
 import { CountryFlag } from '../../shared/ui/country-flag';
 
 import Link from 'next/link';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useLanguage } from '../../shared/i18n/provider';
 import type { Tournament } from '../tournaments/types';
 import { ArchivedRoster } from './archived-roster';
@@ -32,6 +33,13 @@ export function SavedRoster({
   clubEditor: ReactNode;
 }) {
   const { text } = useLanguage();
+  const focusedEntry = useSearchParams().get('entry');
+  useEffect(() => {
+    if (!focusedEntry) return;
+    const row = document.getElementById('entry-' + focusedEntry);
+    row?.scrollIntoView({ block: 'center' });
+    row?.focus({ preventScroll: true });
+  }, [focusedEntry, tournament.rosterRevision]);
   const [group, setGroup] = useState<'club' | 'category'>('club');
   const [categoryId, setCategoryId] = useState('');
   const entries = tournament.categories.flatMap((category) =>
@@ -40,6 +48,7 @@ export function SavedRoster({
   const visible = entries.filter(
     (entry) =>
       entry.id === editingEntryId ||
+      entry.id === focusedEntry ||
       (group === 'club'
         ? !selectedClubId || entry.clubId === selectedClubId
         : !categoryId || entry.category.id === categoryId),
@@ -175,7 +184,13 @@ export function SavedRoster({
                   return (
                     <Fragment key={entry.id}>
                       <tr
-                        className={entry.id === editingEntryId ? 'roster-editing-row' : undefined}
+                        id={'entry-' + entry.id}
+                        tabIndex={entry.id === focusedEntry ? -1 : undefined}
+                        className={
+                          entry.id === editingEntryId || entry.id === focusedEntry
+                            ? 'roster-editing-row'
+                            : undefined
+                        }
                       >
                         <td>
                           <strong>

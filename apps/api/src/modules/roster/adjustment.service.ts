@@ -320,215 +320,218 @@ export class AdjustmentService {
   async commit(id: string, dto: AdjustmentCommitDto, user: Principal) {
     await this.auth.owner(user, id);
     const response = await this.db.$transaction(
-      async (tx) => {
-        await lockAdminMutation(tx, user, id);
-        await lockCommandIds(tx, [dto.id]);
-        const receipt = await tx.rosterCommand.findUnique({ where: { id: dto.id } });
-        if (receipt) {
-          if (
-            receipt.tournamentId !== id ||
-            receipt.actorId !== user.id ||
-            receipt.type !== 'ADMIN_ADJUSTMENT' ||
-            !isDeepStrictEqual(receipt.command, json(dto))
-          )
-            throw new ConflictException('COMMAND_ID_REUSED');
-          return receipt.response;
-        }
-        await assertUnusedCommandIds(tx, [dto.id], null);
-        const p = await this.plan(tx, id, dto, user);
-        if (
-          p.tournament.rosterRevision !== dto.expectedRevision ||
-          p.impactToken !== dto.impactToken
-        )
-          throw new ConflictException('IMPACT_CHANGED');
-        if (p.errors.length) throw new ConflictException(p.errors[0]);
-        const identities = [
-          p.entry?.athleteId,
-          p.athleteId,
-          ...p.categories.flatMap((c) => c.entries.map((e) => e.athleteId)),
-        ].filter((v): v is string => !!v);
-        await lockAthleteIds(tx, identities);
-        if (
-          p.athleteId &&
-          (await tx.entry.findFirst({
-            where: {
-              athleteId: p.athleteId,
-              archivedAt: null,
-              id: { not: p.entry?.id },
-              category: { tournamentId: id },
-            },
-          }))
-        )
-          throw new ConflictException('ATHLETE_ALREADY_REGISTERED');
-        const data = {
-          firstName: cleanName(dto.firstName),
-          lastName: cleanName(dto.lastName),
-          birthYear: dto.birthYear,
-          gender: dto.gender,
-          clubId: p.club.id,
-          club: p.club.name,
-        };
-        let entry;
-        if (dto.action === 'ADD' || (dto.action === 'TRANSFER' && p.preserveHistory)) {
-          const athleteId = p.athleteId ?? dto.proposedEntryId;
-          if (!p.athleteId)
-            await tx.athlete.create({ data: { id: athleteId, ownerId: p.tournament.ownerId } });
-          if (p.preserveHistory)
-            await tx.entry.update({
-              where: { id: p.entry!.id },
-              data: { archivedAt: new Date(), transferredToEntryId: dto.proposedEntryId },
-            });
-          entry = await tx.entry.create({
-            data: {
-              ...data,
-              id: dto.proposedEntryId,
-              athleteId,
-              categoryId: dto.categoryId,
-            },
-          });
-        } else {
-          entry = await tx.entry.update({
-            where: { id: p.entry!.id },
-            data: {
-              ...data,
-              ...(dto.action === 'TRANSFER' ? { categoryId: dto.categoryId } : {}),
-            },
-          });
-        }
-        for (const change of p.changes) {
-          const c = change.category;
-          if (change.mode === 'WITHDRAW') {
-            await propagateDraw(tx, c.draw!, c.homeTatamiId, user.id, id, change.snapshot);
-            continue;
-          }
-          if (dto.action === 'EDIT') {
-            await tx.drawRecord.update({
-              where: { id: c.draw!.id },
-              data: { status: 'STALE', version: { increment: 1 } },
-            });
-            continue;
-          }
-          let draw = c.draw;
-          const active = await tx.entry.findMany({
-            where: { categoryId: c.id, archivedAt: null },
-            orderBy: { id: 'asc' },
-          });
-          const confirmed = draw?.status === 'CONFIRMED';
-          if (!draw) {
-            draw = {
-              ...(await tx.drawRecord.create({
-                data: {
-                  categoryId: c.id,
-                  status: 'PREVIEW',
-                  snapshot: json(change.snapshot),
-                  fingerprint: entryFingerprint(active),
-                },
-              })),
-              contests: [],
-            };
-          } else
-            await tx.drawRecord.update({
-              where: { id: draw.id },
-              data: {
-                snapshot: json(change.snapshot),
-                fingerprint: entryFingerprint(active),
-                version: { increment: 1 },
-                status: !active.length ? 'STALE' : confirmed ? 'CONFIRMED' : 'PREVIEW',
-                publishedAt: null,
-                publicationRevision: { increment: 1 },
-              },
-            });
-          if (!confirmed) continue;
-          const resolved = resolveMatches(
-            change.snapshot,
-            change.mode === 'INSERT' ? confirmedDrawWinners(c.draw!.contests) : {},
-          );
-          const keys = new Set(resolved.map((m) => m.id));
-          const obsolete = draw.contests.filter((r) => !keys.has(r.key));
-          if (obsolete.length) {
-            if (obsolete.some((r) => r.state || r.status === 'CONFIRMED'))
-              throw new ConflictException('REBUILD_STARTED');
-            await tx.contest.deleteMany({ where: { id: { in: obsolete.map((r) => r.id) } } });
-          }
-          for (const m of resolved) {
-            const old = draw.contests.find((r) => r.key === m.id);
-            const pairChanged =
-              !old ||
-              old.whiteEntryId !== (m.whiteEntryId ?? null) ||
-              old.blueEntryId !== (m.blueEntryId ?? null) ||
-              old.round !== m.round;
-            if (!pairChanged) continue;
-            const tatamiId = old?.tatamiId ?? c.homeTatamiId;
-            const last = tatamiId
-              ? await tx.contest.aggregate({ where: { tatamiId }, _max: { queueOrder: true } })
-              : null;
-            const fields = {
-              round: m.round,
-              whiteEntryId: m.whiteEntryId ?? null,
-              blueEntryId: m.blueEntryId ?? null,
-              status: m.ready ? 'READY' : 'WAITING',
-              tatamiId,
-              queueOrder: old?.queueOrder ?? (tatamiId ? (last?._max.queueOrder ?? 0) + 1 : null),
-            };
-            if (old)
-              await tx.contest.update({
-                where: { id: old.id },
-                data: { ...fields, revision: { increment: 1 } },
-              });
-            else await tx.contest.create({ data: { ...fields, drawId: draw.id, key: m.id } });
-          }
-        }
-        // Roster edits preserve played facts; old PDF bytes remain immutable snapshots.
-        const updated = await tx.tournament.update({
-          where: { id },
-          data: {
-            rosterRevision: { increment: 1 },
-            administrationRevision: { increment: 1 },
-            protocolRevision: { increment: 1 },
-          },
-        });
-        const result = json({
-          entry,
-          revision: updated.rosterRevision,
-          originalEntryId: p.preserveHistory ? p.entry!.id : null,
-        });
-        await tx.rosterCommand.create({
-          data: {
-            id: dto.id,
-            tournamentId: id,
-            actorId: user.id,
-            type: 'ADMIN_ADJUSTMENT',
-            command: json(dto),
-            response: result,
-          },
-        });
-        await tx.auditEvent.create({
-          data: {
-            actorId: user.id,
-            tournamentId: id,
-            entityId: entry.id,
-            action: 'ADMIN_ROSTER_ADJUSTED',
-            payload: json({
-              command: dto,
-              before: p.entry,
-              beforeCategories: p.categories,
-              after: result,
-              warnings: p.warnings,
-              changes: p.changes.map((c) => ({
-                categoryId: c.category.id,
-                mode: c.mode,
-                snapshot: c.snapshot,
-              })),
-            }),
-          },
-        });
-        await enqueueLive(tx, { tournamentId: id, kind: 'roster' });
-        await enqueueLive(tx, { tournamentId: id, kind: 'queue' });
-        return result;
-      },
+      (tx) => this.commitInTransaction(tx, id, dto, user),
       { timeout: 30000 },
     );
     this.live.notify({ tournamentId: id, kind: 'roster' });
     return response;
+  }
+  async commitInTransaction(
+    tx: Prisma.TransactionClient,
+    id: string,
+    dto: AdjustmentCommitDto,
+    user: Principal,
+  ) {
+    await lockAdminMutation(tx, user, id);
+    await lockCommandIds(tx, [dto.id]);
+    const receipt = await tx.rosterCommand.findUnique({ where: { id: dto.id } });
+    if (receipt) {
+      if (
+        receipt.tournamentId !== id ||
+        receipt.actorId !== user.id ||
+        receipt.type !== 'ADMIN_ADJUSTMENT' ||
+        !isDeepStrictEqual(receipt.command, json(dto))
+      )
+        throw new ConflictException('COMMAND_ID_REUSED');
+      return receipt.response;
+    }
+    await assertUnusedCommandIds(tx, [dto.id], null);
+    const p = await this.plan(tx, id, dto, user);
+    if (p.tournament.rosterRevision !== dto.expectedRevision || p.impactToken !== dto.impactToken)
+      throw new ConflictException('IMPACT_CHANGED');
+    if (p.errors.length) throw new ConflictException(p.errors[0]);
+    const identities = [
+      p.entry?.athleteId,
+      p.athleteId,
+      ...p.categories.flatMap((c) => c.entries.map((e) => e.athleteId)),
+    ].filter((v): v is string => !!v);
+    await lockAthleteIds(tx, identities);
+    if (
+      p.athleteId &&
+      (await tx.entry.findFirst({
+        where: {
+          athleteId: p.athleteId,
+          archivedAt: null,
+          id: { not: p.entry?.id },
+          category: { tournamentId: id },
+        },
+      }))
+    )
+      throw new ConflictException('ATHLETE_ALREADY_REGISTERED');
+    const data = {
+      firstName: cleanName(dto.firstName),
+      lastName: cleanName(dto.lastName),
+      birthYear: dto.birthYear,
+      gender: dto.gender,
+      clubId: p.club.id,
+      club: p.club.name,
+    };
+    let entry;
+    if (dto.action === 'ADD' || (dto.action === 'TRANSFER' && p.preserveHistory)) {
+      const athleteId = p.athleteId ?? dto.proposedEntryId;
+      if (!p.athleteId)
+        await tx.athlete.create({ data: { id: athleteId, ownerId: p.tournament.ownerId } });
+      if (p.preserveHistory)
+        await tx.entry.update({
+          where: { id: p.entry!.id },
+          data: { archivedAt: new Date(), transferredToEntryId: dto.proposedEntryId },
+        });
+      entry = await tx.entry.create({
+        data: {
+          ...data,
+          id: dto.proposedEntryId,
+          athleteId,
+          categoryId: dto.categoryId,
+        },
+      });
+    } else {
+      entry = await tx.entry.update({
+        where: { id: p.entry!.id },
+        data: {
+          ...data,
+          ...(dto.action === 'TRANSFER' ? { categoryId: dto.categoryId } : {}),
+        },
+      });
+    }
+    for (const change of p.changes) {
+      const c = change.category;
+      if (change.mode === 'WITHDRAW') {
+        await propagateDraw(tx, c.draw!, c.homeTatamiId, user.id, id, change.snapshot);
+        continue;
+      }
+      if (dto.action === 'EDIT') {
+        await tx.drawRecord.update({
+          where: { id: c.draw!.id },
+          data: { status: 'STALE', version: { increment: 1 } },
+        });
+        continue;
+      }
+      let draw = c.draw;
+      const active = await tx.entry.findMany({
+        where: { categoryId: c.id, archivedAt: null },
+        orderBy: { id: 'asc' },
+      });
+      const confirmed = draw?.status === 'CONFIRMED';
+      if (!draw) {
+        draw = {
+          ...(await tx.drawRecord.create({
+            data: {
+              categoryId: c.id,
+              status: 'PREVIEW',
+              snapshot: json(change.snapshot),
+              fingerprint: entryFingerprint(active),
+            },
+          })),
+          contests: [],
+        };
+      } else
+        await tx.drawRecord.update({
+          where: { id: draw.id },
+          data: {
+            snapshot: json(change.snapshot),
+            fingerprint: entryFingerprint(active),
+            version: { increment: 1 },
+            status: !active.length ? 'STALE' : confirmed ? 'CONFIRMED' : 'PREVIEW',
+            publishedAt: null,
+            publicationRevision: { increment: 1 },
+          },
+        });
+      if (!confirmed) continue;
+      const resolved = resolveMatches(
+        change.snapshot,
+        change.mode === 'INSERT' ? confirmedDrawWinners(c.draw!.contests) : {},
+      );
+      const keys = new Set(resolved.map((m) => m.id));
+      const obsolete = draw.contests.filter((r) => !keys.has(r.key));
+      if (obsolete.length) {
+        if (obsolete.some((r) => r.state || r.status === 'CONFIRMED'))
+          throw new ConflictException('REBUILD_STARTED');
+        await tx.contest.deleteMany({ where: { id: { in: obsolete.map((r) => r.id) } } });
+      }
+      for (const m of resolved) {
+        const old = draw.contests.find((r) => r.key === m.id);
+        const pairChanged =
+          !old ||
+          old.whiteEntryId !== (m.whiteEntryId ?? null) ||
+          old.blueEntryId !== (m.blueEntryId ?? null) ||
+          old.round !== m.round;
+        if (!pairChanged) continue;
+        const tatamiId = old?.tatamiId ?? c.homeTatamiId;
+        const last = tatamiId
+          ? await tx.contest.aggregate({ where: { tatamiId }, _max: { queueOrder: true } })
+          : null;
+        const fields = {
+          round: m.round,
+          whiteEntryId: m.whiteEntryId ?? null,
+          blueEntryId: m.blueEntryId ?? null,
+          status: m.ready ? 'READY' : 'WAITING',
+          tatamiId,
+          queueOrder: old?.queueOrder ?? (tatamiId ? (last?._max.queueOrder ?? 0) + 1 : null),
+        };
+        if (old)
+          await tx.contest.update({
+            where: { id: old.id },
+            data: { ...fields, revision: { increment: 1 } },
+          });
+        else await tx.contest.create({ data: { ...fields, drawId: draw.id, key: m.id } });
+      }
+    }
+    // Roster edits preserve played facts; old PDF bytes remain immutable snapshots.
+    const updated = await tx.tournament.update({
+      where: { id },
+      data: {
+        rosterRevision: { increment: 1 },
+        administrationRevision: { increment: 1 },
+        protocolRevision: { increment: 1 },
+      },
+    });
+    const result = json({
+      entry,
+      revision: updated.rosterRevision,
+      originalEntryId: p.preserveHistory ? p.entry!.id : null,
+    });
+    await tx.rosterCommand.create({
+      data: {
+        id: dto.id,
+        tournamentId: id,
+        actorId: user.id,
+        type: 'ADMIN_ADJUSTMENT',
+        command: json(dto),
+        response: result,
+      },
+    });
+    await tx.auditEvent.create({
+      data: {
+        actorId: user.id,
+        tournamentId: id,
+        entityId: entry.id,
+        action: 'ADMIN_ROSTER_ADJUSTED',
+        payload: json({
+          command: dto,
+          before: p.entry,
+          beforeCategories: p.categories,
+          after: result,
+          warnings: p.warnings,
+          changes: p.changes.map((c) => ({
+            categoryId: c.category.id,
+            mode: c.mode,
+            snapshot: c.snapshot,
+          })),
+        }),
+      },
+    });
+    await enqueueLive(tx, { tournamentId: id, kind: 'roster' });
+    await enqueueLive(tx, { tournamentId: id, kind: 'queue' });
+    return result;
   }
 }

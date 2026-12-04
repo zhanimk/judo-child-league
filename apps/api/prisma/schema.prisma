@@ -6,6 +6,8 @@ datasource db {
  url = env("DATABASE_URL")
 }
 model Tournament {
+ registrationSettings Json?
+ coachApplications CoachApplication[]
  archivedAt DateTime?
  publicInformation Json?
  administrationRevision Int @default(0)
@@ -153,6 +155,10 @@ model AccessCommand {
  @@index([tournamentId,createdAt])
 }
 model User {
+ phone String? @unique
+ phoneVerifiedAt DateTime?
+ coachProfile CoachProfile?
+ coachApplications CoachApplication[]
  id String @id @default(uuid())
  email String? @unique
  name String
@@ -335,4 +341,114 @@ model ContestAttempt {
  @@unique([contestId,revision])
  @@index([whiteEntryId,endedAt])
  @@index([blueEntryId,endedAt])
+}
+
+model CoachProfile {
+ userId String @id
+ user User @relation(fields:[userId],references:[id],onDelete:Restrict)
+ clubName String
+ identityBytes Bytes?
+ identityMime String?
+ identityUploadedAt DateTime?
+ agreementConsent Json?
+ revision Int @default(0)
+ updatedAt DateTime @default(now()) @updatedAt
+}
+model PhoneVerification {
+ id String @id @default(uuid())
+ phone String
+ purpose String
+ actorId String?
+ addressHash String
+ attempts Int @default(0)
+ expiresAt DateTime
+ verifiedAt DateTime?
+ consumedAt DateTime?
+ createdAt DateTime @default(now())
+ @@index([phone,createdAt])
+ @@index([addressHash,createdAt])
+}
+model CoachApplication {
+ id String @id
+ tournamentId String
+ tournament Tournament @relation(fields:[tournamentId],references:[id],onDelete:Cascade)
+ coachId String?
+ coach User? @relation(fields:[coachId],references:[id],onDelete:Restrict)
+ createdById String
+ coachName String
+ clubName String
+ source String
+ status String @default("DRAFT")
+ paymentStatus String @default("UNPAID")
+ paymentReference String? @unique
+ paymentNote String @default("")
+ paymentReceiptBytes Bytes?
+ paymentReceiptMime String?
+ paymentReceiptTermsHash String?
+ paidAmount Int?
+ paidById String?
+ paidAt DateTime?
+ rows Json
+ conditions Json?
+ responsibility Json?
+ submittedAt DateTime?
+ revision Int @default(0)
+ reviewNote String @default("")
+ createdAt DateTime @default(now())
+ updatedAt DateTime @default(now()) @updatedAt
+ requests CoachRequest[]
+ submissions CoachSubmission[]
+ payments CoachPayment[]
+ @@unique([tournamentId,coachId])
+ @@index([tournamentId,status])
+ @@index([coachId,createdAt])
+}
+model CoachRequest {
+ id String @id
+ applicationId String
+ application CoachApplication @relation(fields:[applicationId],references:[id],onDelete:Cascade)
+ authorId String
+ kind String
+ description String
+ status String @default("PENDING")
+ resolution String @default("")
+ resolvedById String?
+ createdAt DateTime @default(now())
+ resolvedAt DateTime?
+}
+model CoachCommand {
+ id String @id
+ actorId String
+ scope String
+ type String
+ command Json
+ response Json
+ createdAt DateTime @default(now())
+ @@index([scope,createdAt])
+}
+
+model CoachSubmission {
+ id String @id @default(uuid())
+ applicationId String
+ application CoachApplication @relation(fields:[applicationId],references:[id],onDelete:Cascade)
+ revision Int
+ rows Json
+ conditions Json
+ responsibility Json
+ identityBytes Bytes?
+ identityMime String?
+ paymentReceiptBytes Bytes?
+ paymentReceiptMime String?
+ createdAt DateTime @default(now())
+ @@unique([applicationId,revision])
+}
+
+model CoachPayment {
+ id String @id @default(uuid())
+ applicationId String?
+ application CoachApplication? @relation(fields:[applicationId],references:[id],onDelete:SetNull)
+ reference String @unique
+ amountTenge Int
+ actorId String
+ createdAt DateTime @default(now())
 }

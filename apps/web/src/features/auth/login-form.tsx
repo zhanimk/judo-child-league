@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { ThemeSwitch } from '../../shared/theme/provider';
 import { Brand } from '../../components/layout/brand';
 import { useState } from 'react';
@@ -78,6 +79,11 @@ export function LoginForm() {
         <button className="solid-button" disabled={busy} style={{ width: '100%' }}>
           {busy ? text('Подождите…', 'Күтіңіз…') : text('Войти', 'Кіру')}
         </button>
+        <p>
+          <Link href="/coach/login">
+            {text('Вход тренера по телефону', 'Жаттықтырушының телефонмен кіруі')}
+          </Link>
+        </p>
       </form>
     </div>
   );

@@ -3,6 +3,7 @@ export function loginDestination(
   tatamiId: string | null,
   next: string | null,
 ): string {
+  if (role === 'COACH') return '/coach';
   if (role === 'OPERATOR' && tatamiId) return '/operator/' + tatamiId;
   if (
     next &&

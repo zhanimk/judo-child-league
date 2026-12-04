@@ -50,11 +50,15 @@ export function ClubRoster({
   onUpdate,
   onCommitted,
   onPendingChange,
+  applicationIntake = false,
+  blocked = false,
 }: {
   tournament: Tournament;
   onUpdate: () => Promise<void>;
   onCommitted: (receipt: Receipt) => void;
   onPendingChange: (pending: boolean) => void;
+  applicationIntake?: boolean;
+  blocked?: boolean;
 }) {
   const { text, locale } = useLanguage();
   const [selectedClubId, setSelectedClubId] = useState('');
@@ -95,7 +99,8 @@ export function ClubRoster({
   const busyRef = useRef(false);
   const mounted = useRef(false);
   const locked = tournament.status !== 'DRAFT';
-  const mutationDisabled = !ready || busy || !!pending || storageBlocked || adjustmentPending;
+  const mutationDisabled =
+    blocked || !ready || busy || !!pending || storageBlocked || adjustmentPending;
   const deliveryDisabled = mutationDisabled || locked;
   const disabled = deliveryDisabled || !!correction || !!renamingClubId;
   const selectedClub = tournament.clubs.find((club) => club.id === selectedClubId);
@@ -357,7 +362,15 @@ export function ClubRoster({
   }
   function createClub(event: React.FormEvent) {
     event.preventDefault();
-    if (disabled || clubName.trim().length < 2 || clubName.trim().length > 120) return;
+    if (
+      mutationDisabled ||
+      correction ||
+      renamingClubId ||
+      tournament.archivedAt ||
+      clubName.trim().length < 2 ||
+      clubName.trim().length > 120
+    )
+      return;
     void deliver({
       tournamentId: tournament.id,
       kind: 'club',
@@ -459,9 +472,11 @@ export function ClubRoster({
   return (
     <div className="club-roster">
       <RosterAdjustments
+        allowAdd={!applicationIntake}
         launch={adjustmentLaunch}
         tournament={tournament}
         disabled={
+          blocked ||
           !ready ||
           busy ||
           !!pending ||
@@ -483,7 +498,11 @@ export function ClubRoster({
       <section className="panel roster-card roster-setup">
         <div className="roster-card-header">
           <div>
-            <h2>{text('Участники по клубам', 'Клубтар бойынша қатысушылар')}</h2>
+            <h2>
+              {applicationIntake
+                ? text('Клубы турнира', 'Турнир клубтары')
+                : text('Участники по клубам', 'Клубтар бойынша қатысушылар')}
+            </h2>
           </div>
         </div>
         <div className="roster-card-body">
@@ -526,12 +545,23 @@ export function ClubRoster({
                   required
                   minLength={2}
                   maxLength={120}
-                  disabled={disabled}
+                  disabled={
+                    mutationDisabled || !!correction || !!renamingClubId || !!tournament.archivedAt
+                  }
                   placeholder={text('Точное название клуба', 'Клубтың нақты атауы')}
                   onChange={(event) => setClubName(event.target.value)}
                 />
               </label>
-              <button type="submit" disabled={disabled || clubName.trim().length < 2}>
+              <button
+                type="submit"
+                disabled={
+                  mutationDisabled ||
+                  !!correction ||
+                  !!renamingClubId ||
+                  !!tournament.archivedAt ||
+                  clubName.trim().length < 2
+                }
+              >
                 {text('Создать клуб', 'Клуб құру')}
               </button>
             </form>
@@ -578,7 +608,7 @@ export function ClubRoster({
           )}
         </div>
       </section>
-      {selectedClub && (
+      {selectedClub && (!applicationIntake || pending?.kind === 'roster') && (
         <section className="panel roster-card roster-draft">
           <div className="roster-card-header">
             <h2>
@@ -698,7 +728,15 @@ export function ClubRoster({
       <SavedRoster
         tournament={tournament}
         selectedClubId={selectedClubId}
-        disabled={!ready || busy || !!pending || storageBlocked || !!correction || !!renamingClubId}
+        disabled={
+          blocked ||
+          !ready ||
+          busy ||
+          !!pending ||
+          storageBlocked ||
+          !!correction ||
+          !!renamingClubId
+        }
         onClub={selectClub}
         onCorrect={openCorrection}
         editingEntryId={correction?.entry.id ?? null}

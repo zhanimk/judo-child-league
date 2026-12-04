@@ -175,3 +175,237 @@ a.publish:hover {
     grid-column: 1 / -1;
   }
 }
+
+/* Shared visual language inside the tournament, scoped away from public boards. */
+.workspace {
+  min-width: 0;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+.workspace > :global(.back-link) {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0 0 18px;
+  text-decoration: none;
+}
+.workspace .heading {
+  padding: 28px 30px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  margin-bottom: 18px;
+}
+.headingCaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.headingCaption > span:first-child {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 1.8px;
+  color: var(--muted);
+}
+.phase {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  color: var(--muted);
+  border-radius: 20px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.phase::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.phase[data-state='RUNNING'] {
+  background: color-mix(in srgb, #469b76 12%, var(--surface));
+  color: #398462;
+}
+.workspace .facts {
+  gap: 0;
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.workspace .facts > div {
+  padding: 0 18px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+.workspace .facts > div:first-child {
+  padding-left: 0;
+}
+.workspace .facts > div:last-child {
+  border-right: 0;
+}
+.workspace .facts dt {
+  font-size: 11px;
+  margin-bottom: 5px;
+}
+.workspace .facts dd {
+  font-size: 13px;
+  font-weight: 550;
+}
+.workspace .actions {
+  padding-top: 6px;
+}
+.workspace .publish {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--line);
+  font-size: 12px;
+  min-height: 42px;
+}
+.workspace .publish:hover {
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+}
+.workspace .navigation {
+  padding: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 12px;
+  gap: 4px;
+  margin-bottom: 28px;
+  scrollbar-width: thin;
+}
+.workspace .navigation button {
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  min-height: 42px;
+  flex: 1 0 auto;
+  transition: background-color 0.15s;
+}
+.workspace .navigation button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  color: var(--ink);
+}
+.workspace .navigation button:global(.active) {
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  background: #254a74;
+  box-shadow: 0 2px 5px #18243b18;
+}
+.workspace :global(.panel) {
+  border-radius: 14px;
+  box-shadow: 0 2px 6px #18243b03;
+  overflow-wrap: anywhere;
+}
+.workspace :global(.panel h2) {
+  font-size: 18px;
+  letter-spacing: -0.3px;
+}
+.workspace :global(table th) {
+  padding: 13px 16px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--ink) 3%, var(--surface));
+}
+.workspace :global(table td) {
+  padding: 15px 16px;
+  font-size: 13px;
+}
+.workspace :global(table tbody tr:hover) {
+  background: color-mix(in srgb, var(--ink) 2%, var(--surface));
+}
+.workspace :global(.metric-grid > div) {
+  border-radius: 14px;
+  box-shadow: none;
+  padding: 22px;
+}
+.workspace :global(.metric-grid strong) {
+  letter-spacing: -0.8px;
+}
+.workspace :global(input),
+.workspace :global(select),
+.workspace :global(textarea) {
+  border-radius: 9px;
+}
+.workspace :global(button:focus-visible),
+.workspace :global(a:focus-visible),
+.workspace :global(summary:focus-visible) {
+  outline: 3px solid #81a6ce;
+  outline-offset: 3px;
+}
+.admittedRoster {
+  margin-top: 40px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 20px;
+}
+.admittedRoster > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.admittedRoster > header > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.admittedRoster > header h2 {
+  font-size: 21px;
+  margin: 0;
+  letter-spacing: -0.5px;
+}
+.admittedRoster > header span {
+  padding: 4px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.admittedRoster > header button {
+  font-size: 12px;
+  min-height: 40px;
+}
+@media (max-width: 760px) {
+  .workspace .heading {
+    padding: 20px;
+    border-radius: 14px;
+  }
+  .workspace .navigation {
+    margin-bottom: 22px;
+  }
+  .workspace .navigation button {
+    flex: 0 0 auto;
+    padding: 10px 14px;
+  }
+  .workspace .facts {
+    row-gap: 16px;
+  }
+  .workspace .facts > div:last-child {
+    border-top: 1px solid var(--line);
+    padding: 14px 0 0;
+  }
+  .workspace .facts > div:nth-child(2) {
+    border-right: 0;
+  }
+  .admittedRoster {
+    margin-top: 28px;
+  }
+  .admittedRoster > header h2 {
+    font-size: 18px;
+  }
+}

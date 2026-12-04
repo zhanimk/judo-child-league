@@ -1,3 +1,6 @@
+import { CoachesService } from './modules/coaches/coaches.service.js';
+import { CoachesController } from './modules/coaches/coaches.controller.js';
+import { PhoneVerificationService } from './modules/coaches/phone-verification.service.js';
 import { ControlService } from './modules/control/control.service.js';
 import { ControlController } from './modules/control/control.controller.js';
 import { MatchesService } from './modules/matches/matches.service.js';
@@ -29,6 +32,7 @@ import { RedisService } from './infrastructure/redis.service.js';
 import { HealthController } from './infrastructure/health.controller.js';
 @Module({
   controllers: [
+    CoachesController,
     ControlController,
     MatchesController,
     PublicController,
@@ -41,6 +45,8 @@ import { HealthController } from './infrastructure/health.controller.js';
     HealthController,
   ],
   providers: [
+    CoachesService,
+    PhoneVerificationService,
     ControlService,
     MatchesService,
     LiveService,

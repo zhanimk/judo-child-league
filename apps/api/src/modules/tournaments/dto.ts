@@ -1,4 +1,7 @@
+import { Type } from 'class-transformer';
+import { RegistrationSettingsDto } from '../coaches/coaches.dto.js';
 import {
+  ValidateNested,
   IsOptional,
   IsString,
   Length,
@@ -15,6 +18,10 @@ export class AdministrationCommandDto {
   @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) expectedRevision!: number;
 }
 export class CreateTournamentDto {
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => RegistrationSettingsDto)
+  registration?: RegistrationSettingsDto;
   @IsUUID() id!: string;
   @IsString() @Length(3, 120) name!: string;
   @IsString() @Length(2, 80) city!: string;

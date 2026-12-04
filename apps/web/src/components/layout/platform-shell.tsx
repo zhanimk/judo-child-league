@@ -65,13 +65,14 @@ export function PlatformShell({ children }: { children: ReactNode }) {
           <nav aria-label={text('Основная навигация', 'Негізгі навигация')}>
             {[
               { href: '/tournaments', label: text('Соревнования', 'Жарыстар'), icon: '▦' },
-              { href: '/settings', label: text('Настройки', 'Баптаулар'), icon: '⚙' },
+              { href: '/admin/coaches', label: text('Тренеры', 'Жаттықтырушылар'), icon: '♙' },
             ].map((item) => (
               <Link
                 key={item.href}
                 className={
                   path === item.href ||
-                  (item.href === '/tournaments' && path.startsWith('/tournaments/'))
+                  (item.href === '/tournaments' && path.startsWith('/tournaments/')) ||
+                  (item.href === '/admin/coaches' && path.startsWith('/admin/coaches/'))
                     ? 'selected'
                     : ''
                 }
@@ -131,6 +132,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
               <span className="platform-role">{text('Администратор', 'Әкімші')}</span>
             </div>
             <div className="admin-header-tools">
+              <Link href="/settings">{text('Аккаунт', 'Аккаунт')}</Link>
               <ThemeSwitch />
               <LanguageSwitch />
 

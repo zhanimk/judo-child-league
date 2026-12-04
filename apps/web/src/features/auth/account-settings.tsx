@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { request } from '../tournaments/api';
 import { useLanguage, LanguageSwitch } from '../../shared/i18n/provider';
@@ -25,6 +26,14 @@ export function AccountSettings() {
           'Аккаунт администратора сохраняется. Удаление аккаунта здесь недоступно. Судей назначайте в разделе «Татами и доступ» нужного турнира.',
           'Әкімші аккаунты сақталады. Бұл жерде аккаунтты жою қолжетімсіз. Төрешілерді қажетті турнирдің «Татами және рұқсат» бөлімінде тағайындаңыз.',
         )}
+      </p>
+      <p>
+        <Link href="/coach">
+          {text(
+            'Подать заявку своей команды как тренер',
+            'Өз командасының өтінімін жаттықтырушы ретінде беру',
+          )}
+        </Link>
       </p>
       <div className="form-two">
         <label>

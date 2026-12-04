@@ -1,3 +1,4 @@
+import { validateSettings } from '../coaches/coach-model.js';
 import { categoryQueueLoads } from './queue-summary.js';
 import { informationContent, informationState } from './tournament-information.js';
 import { enqueueLive } from '../matches/live-outbox.js';
@@ -89,6 +90,7 @@ export class TournamentsService {
                 draw: { include: { contests: { include: { events: true, attempts: true } } } },
               },
             },
+            coachApplications: { include: { requests: true, submissions: true, payments: true } },
             clubs: true,
             tatamis: { include: { invitations: true } },
             rosterCommands: true,
@@ -100,6 +102,11 @@ export class TournamentsService {
             liveOutbox: true,
           },
         });
+        const coachCommands = tx.coachCommand
+          ? await tx.coachCommand.findMany({
+              where: { scope: { in: [id, ...(backup.coachApplications ?? []).map((a) => a.id)] } },
+            })
+          : [];
         const contests = backup.categories.flatMap((c) => c.draw?.contests ?? []);
         if (
           contests.some(
@@ -160,7 +167,7 @@ export class TournamentsService {
         });
         const encoded = gzipSync(
           Buffer.from(
-            JSON.stringify(backup, (_key, value) =>
+            JSON.stringify({ ...backup, coachCommands }, (_key, value) =>
               typeof value === 'bigint'
                 ? value.toString()
                 : value instanceof Uint8Array
@@ -826,6 +833,7 @@ export class TournamentsService {
     };
   }
   async create(dto: CreateTournamentDto, user: Principal) {
+    if (dto.registration) validateSettings(dto.registration);
     if (!['ORGANIZER', 'SUPER_ADMIN'].includes(user.role))
       throw new ForbiddenException('FORBIDDEN');
     for (const v of [dto.startDate, dto.endDate])
@@ -840,13 +848,14 @@ export class TournamentsService {
         const receipt = await this.receipt(tx, null, dto, 'CREATE', user);
         if (receipt) return receipt.response;
         await assertUnusedCommandIds(tx, [dto.id], null);
-        const { id: commandId, ...fields } = dto;
+        const { id: commandId, registration, ...fields } = dto;
         // The newly inserted row is exclusively owned by this transaction. No
         // other mutation/outbox writer can lock this Tournament before commit.
         const result = await tx.tournament.create({
           data: {
             ...fields,
             rulesSnapshot: json(currentProfile()),
+            ...(dto.registration ? { registrationSettings: json(dto.registration) } : {}),
             ownerId: user.id,
             name: dto.name.trim(),
             city: dto.city.trim(),

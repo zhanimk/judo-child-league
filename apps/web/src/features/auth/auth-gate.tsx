@@ -17,6 +17,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
     request<{ role: string; tatamiId: string | null }>('/auth/me')
       .then((user) => {
         if (!active) return;
+        if (user.role === 'COACH') {
+          router.replace('/coach');
+          return;
+        }
         if (user.role === 'OPERATOR' && user.tatamiId) {
           router.replace('/operator/' + user.tatamiId);
           return;

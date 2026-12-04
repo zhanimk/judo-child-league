@@ -28,3 +28,8 @@ test('external, backslash and control-character targets fall back to tournaments
   ])
     assert.equal(loginDestination('ORGANIZER', null, next), '/tournaments');
 });
+
+test('coach login stays in its own cabinet even when an administrative next URL is supplied', () => {
+  for (const next of [null, '/tournaments', '/admin/coaches', '/operator/tatami'])
+    assert.equal(loginDestination('COACH', null, next), '/coach');
+});

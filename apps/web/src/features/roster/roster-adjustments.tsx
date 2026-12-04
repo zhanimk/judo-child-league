@@ -95,8 +95,10 @@ export function RosterAdjustments({
   onUpdate,
   onCreateClub,
   onPendingChange,
+  allowAdd = true,
 }: {
   tournament: Tournament;
+  allowAdd?: boolean;
   launch: { entryId: string; nonce: number } | null;
   disabled: boolean;
   onUpdate: () => Promise<void>;
@@ -301,7 +303,11 @@ export function RosterAdjustments({
   return (
     <section id="roster-adjustments" className="panel roster-card">
       <div className="roster-card-header">
-        <h2>{text('Исправления и позднее добавление', 'Түзетулер және кеш қосу')}</h2>
+        <h2>
+          {allowAdd
+            ? text('Исправления и позднее добавление', 'Түзетулер және кеш қосу')
+            : text('Исправления участников', 'Қатысушыларды түзету')}
+        </h2>
         <button type="button" disabled={busy} aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? text('Свернуть', 'Жию') : text('Открыть', 'Ашу')}
         </button>
@@ -347,9 +353,11 @@ export function RosterAdjustments({
                     }}
                   >
                     <option value="EDIT">{text('Исправить данные', 'Деректерді түзету')}</option>
-                    <option value="ADD" disabled={tournament.status === 'FINISHED'}>
-                      {text('Позднее добавление', 'Кеш қосу')}
-                    </option>
+                    {allowAdd && (
+                      <option value="ADD" disabled={tournament.status === 'FINISHED'}>
+                        {text('Позднее добавление', 'Кеш қосу')}
+                      </option>
+                    )}
                     <option value="TRANSFER" disabled={tournament.status === 'FINISHED'}>
                       {text('Перенести в другую категорию', 'Басқа санатқа ауыстыру')}
                     </option>
