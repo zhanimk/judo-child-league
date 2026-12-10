@@ -14,9 +14,9 @@ export function paintDrawCard(
 ) {
   if (bout.number !== undefined) {
     paintMatchNumber(pdf, bout.number, x, y, height);
-    x += matchNumberGutter;
-    width -= matchNumberGutter;
   }
+  x += matchNumberGutter;
+  width -= matchNumberGutter;
   const d = pdf.doc;
   const header = height >= 110 ? 15 : 0,
     footer = height >= 110 ? 17 : 10,
@@ -28,7 +28,7 @@ export function paintDrawCard(
         ? 0
         : 1
       : null;
-  d.roundedRect(x, y, width, height, 5).fillAndStroke('#ffffff', ink.navy);
+  d.rect(x, y, width, height).fillAndStroke('#ffffff', ink.navy);
   if (header) d.roundedRect(x + 1, y + 1, width - 2, header, 4).fill(ink.pale);
   d.font('Bold')
     .fontSize(7)
@@ -104,6 +104,7 @@ export function paintDrawCard(
   d.rect(x + 1, y + height - footer, width - 2, footer - 1).fill(
     winnerSide !== null ? '#edf6ef' : '#ffffff',
   );
+  d.rect(x, y, width, height).strokeColor(ink.navy).lineWidth(0.6).stroke();
   d.font('Bold')
     .fontSize(5.5)
     .fillColor(winnerSide !== null ? '#356343' : ink.muted)

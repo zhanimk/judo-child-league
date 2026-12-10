@@ -117,6 +117,7 @@ export class ProtocolPdf {
       compact = this.landscape;
     this.sectionPage++;
     if (this.sectionPage > 1) {
+      const sheet = this.subtitle.match(/(?:Лист(?: сетки)?|Парақ|Тор парағы) \d+\/\d+$/)?.[0];
       d.font('Bold')
         .fontSize(10)
         .fillColor(ink.navy)
@@ -124,7 +125,11 @@ export class ProtocolPdf {
       d.font('Regular')
         .fontSize(8)
         .fillColor(ink.muted)
-        .text(this.sectionTitle.split(' · ')[0], 36, 40, { width: this.width });
+        .text(this.sectionTitle + (sheet ? ' · ' + sheet : ''), 36, 40, {
+          width: this.width,
+          height: 12,
+          ellipsis: true,
+        });
       d.moveTo(36, 56)
         .lineTo(d.page.width - 36, 56)
         .lineWidth(0.6)

@@ -375,3 +375,81 @@ test('participant continuation repeats column headings without the large tournam
     await pdf.end();
   }
 });
+
+test('3/15/30 category PDFs fit one/one/three sheets with every bout and full labels in RU/KK', async () => {
+  const { portraitCategory, portraitTournament } = await import('./fixtures/portrait-protocol.mjs');
+  const { renderDraw } = await import('../apps/api/dist/modules/protocols/render-draw.js');
+  for (const lang of ['ru', 'kk'])
+    for (const finished of [false, true])
+      for (const [count, expectedPages] of [
+        [3, 1],
+        [15, 1],
+        [30, 3],
+      ]) {
+        const category = portraitCategory(count, finished, 'KNOCKOUT_FROM_FIVE');
+        category.entries.forEach((entry, i) => {
+          entry.lastName = `QA${count}Спортсмен${i}`;
+          entry.firstName = 'Әлихан';
+          entry.club = `ТЕСТ клуб ${i % 5}`;
+        });
+        const pdf = new ProtocolPdf(
+          portraitTournament([category]),
+          (ru, kk) => (lang === 'kk' ? kk : ru),
+          'DRAW',
+          lang,
+        );
+        let pages = 0;
+        const labels = [];
+        const boxes = [];
+        pdf.doc.on('pageAdded', () => pages++);
+        const original = pdf.doc.text;
+        pdf.doc.text = function (value, x, y, options) {
+          const text = String(value);
+          labels.push(text);
+          if (/^QA\d+Спортсмен/.test(text) && !text.includes('\n')) {
+            const measured = this.heightOfString(text, { width: options.width });
+            assert.ok(measured <= options.height + 0.1, `${count}/${lang}: complete name fits`);
+            assert.ok(
+              y + measured <= this.page.height - 55,
+              `${count}/${lang}: name stays above footer`,
+            );
+          }
+          return original.call(this, value, x, y, options);
+        };
+        const rect = pdf.doc.rect;
+        pdf.doc.rect = function (x, y, w, h) {
+          if (h > 35 && h < 45 && w > 100) boxes.push({ x, y, w, h, page: pages });
+          return rect.call(this, x, y, w, h);
+        };
+        renderDraw(pdf, category, 'QA');
+        await pdf.end();
+        assert.equal(pages, expectedPages, `${count}/${lang}/${finished}: bounded category pages`);
+        for (const [i] of category.draw.snapshot.matches.entries())
+          assert.ok(labels.includes(String(i + 1)), `bout ${i + 1} retained`);
+        for (const entry of category.entries)
+          assert.ok(
+            labels.some((label) =>
+              label.split('\n').includes(`${entry.lastName} ${entry.firstName}`),
+            ),
+          );
+        if (count === 30) {
+          assert.ok(
+            labels.some((label) => label.includes(lang === 'ru' ? 'Лист 2/3' : 'Парақ 2/3')),
+          );
+          assert.ok(
+            labels.some((label) => label.includes(lang === 'ru' ? 'Лист 3/3' : 'Парақ 3/3')),
+          );
+        }
+        if (count > 4) {
+          const firstColumn = boxes.filter((b) => b.page === 1 && b.x < 70).slice(0, 16);
+          assert.ok(firstColumn.length >= 8, 'complete opening column including BYE');
+          assert.ok(
+            firstColumn.every(
+              (b) =>
+                Math.abs(b.x - firstColumn[0].x) < 0.01 && Math.abs(b.w - firstColumn[0].w) < 0.01,
+            ),
+            'BYE and physical cards share the same edges',
+          );
+        }
+      }
+});

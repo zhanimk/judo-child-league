@@ -39,8 +39,8 @@ export function compactDraw(
   const finalPage = end === maxRound;
   if (!nodes.length || rounds > 4 || draw.pools) return false;
   const d = pdf.doc,
-    gap = 10,
-    width = (769.89 - gap * (rounds - 1)) / rounds;
+    gap = 16,
+    width = Math.min(260, (769.89 - gap * (rounds - 1)) / rounds);
   const extra = finalPage
     ? draw.matches.filter((m) => m.stage === 'BRONZE' || m.stage === 'REPECHAGE')
     : [];
@@ -48,20 +48,20 @@ export function compactDraw(
   const measureWidth = extra.some((m) => m.stage === 'REPECHAGE')
     ? Math.min(width, (769.89 - 36) / 4)
     : width;
-  let half = 22;
+  let half = 18;
   for (const pair of all)
     for (const slot of [pair.white, pair.blue]) {
       const [person, ...club] = pdf.safe(name(slot)).split('\n');
-      d.font('Bold').fontSize(8);
-      const nh = d.heightOfString(person, { width: measureWidth - matchNumberGutter - 12 });
-      d.font('Regular').fontSize(7);
+      d.font('Bold').fontSize(7.5);
+      const nh = d.heightOfString(person, { width: measureWidth - matchNumberGutter - 20 });
+      d.font('Regular').fontSize(6.2);
       const ch = club.length
-        ? d.heightOfString(club.join(' '), { width: measureWidth - matchNumberGutter - 12 })
+        ? d.heightOfString(club.join(' '), { width: measureWidth - matchNumberGutter - 82 })
         : 0;
-      half = Math.max(half, nh + ch + 10);
+      half = Math.max(half, nh + Math.max(ch, 7) + 1);
     }
-  const height = 11 + half * 2,
-    pitch = height + 3;
+  const height = half * 2,
+    pitch = height + 2;
   // Reserve room under the tree for both repechage paths; places use the final column.
   d.font('Regular').fontSize(7);
   const subtitleHeight = d.heightOfString(pdf.safe(subtitle), { width: 769.89 });
@@ -71,7 +71,7 @@ export function compactDraw(
   if (top + treeHeight > 540.28 || extra.length > 4) return false;
   const extraPage = top + treeHeight + extraHeight > 540.28;
   const podium = drawPlaces(c);
-  const sidebarY = top + treeHeight / 2 + height / 2 + 18;
+  const sidebarY = top + treeHeight / 2 + height / 2 + 12;
   const sidebarTextFits = podium.rows.every((p) => {
     d.font('Bold').fontSize(7);
     const nh = d.heightOfString(
@@ -79,10 +79,10 @@ export function compactDraw(
       { width: width - 10 },
     );
     d.font('Regular').fontSize(7);
-    return nh <= 20 && d.heightOfString(p.entry?.club ?? '', { width: width - 10 }) <= 9;
+    return nh <= 12 && d.heightOfString(p.entry?.club ?? '', { width: width - 10 }) <= 10;
   });
   const sidebarFits =
-    sidebarTextFits && sidebarY + 28 + podium.rows.length * 34 <= top + treeHeight && width >= 110;
+    sidebarTextFits && sidebarY + 22 + podium.rows.length * 23 <= top + treeHeight && width >= 110;
   if (finalPage && !sidebarFits && !extraPage) {
     let rowsHeight = 30;
     for (const row of podium.rows) {
@@ -112,38 +112,27 @@ export function compactDraw(
     const row = c.draw?.contests.find((r) => r.key === id);
     if (id) {
       paintMatchNumber(pdf, draw.matches.findIndex((m) => m.id === id) + 1, x, y, height);
-      x += matchNumberGutter;
-      w -= matchNumberGutter;
     }
-    d.strokeColor(ink.navy)
-      .lineWidth(0.75)
-      .moveTo(x, y)
-      .lineTo(x + w, y)
-      .lineTo(x + w, y + height)
-      .lineTo(x, y + height)
-      .stroke();
-    if (row?.status === 'CONFIRMED' && id) {
-      d.font('Regular')
-        .fontSize(6.5)
-        .fillColor(ink.navy)
-        .text(resultLabel(id), x + 4, y + 1, { width: w - 8, height: 9 });
-    }
+    x += matchNumberGutter;
+    w -= matchNumberGutter;
+    d.rect(x, y, w, height).fill('#ffffff');
     for (const [i, slot] of [white, blue].entries()) {
-      const sy = y + 11 + i * half;
-      const label = pdf.safe(name(slot));
-      const [person, ...club] = label.split('\n');
+      const sy = y + i * half;
+      const [person, ...club] = pdf.safe(name(slot)).split('\n');
       const won =
         row?.status === 'CONFIRMED' &&
         !!row.winnerEntryId &&
         row.winnerEntryId === (i ? row.blueEntryId : row.whiteEntryId);
-      if (won) d.rect(x + 1, sy, w - 2, half - 1).fill('#edf6ef');
-
-      d.font('Bold').fontSize(8).fillColor(ink.navy);
-      const nh = d.heightOfString(person, { width: w - 12 });
-      d.text(person, x + 6, sy + 1, { width: w - 12, height: nh + 0.1 });
-      d.font('Regular').fontSize(7).fillColor(ink.muted);
-      const ch = club.length ? d.heightOfString(club.join(' '), { width: w - 12 }) : 0;
-      if (ch) d.text(club.join(' '), x + 6, sy + nh + 1, { width: w - 12, height: ch + 0.1 });
+      if (won) d.rect(x, sy, w, half).fill('#edf6ef');
+      d.rect(x + 3, sy + 3, 3, half - 6).fill(i ? '#2454a6' : '#c8d1dd');
+      d.font('Bold').fontSize(7.5).fillColor(ink.navy);
+      const nh = d.heightOfString(person, { width: w - 20 });
+      d.text(person, x + 9, sy + 1, { width: w - 20, height: nh + 0.1 });
+      d.font('Regular').fontSize(6.2).fillColor(ink.muted);
+      const clubWidth = w - 82;
+      const clubText = club.join(' ');
+      const ch = clubText ? d.heightOfString(clubText, { width: clubWidth }) : 0;
+      if (ch) d.text(clubText, x + 9, sy + nh + 1, { width: clubWidth, height: ch + 0.1 });
       if (row?.status === 'CONFIRMED' && row.state) {
         const score = scoreboardScores(row.state as unknown as MatchState, i ? 'BLUE' : 'WHITE');
         d.font('Regular')
@@ -151,12 +140,17 @@ export function compactDraw(
           .fillColor(ink.navy)
           .text(
             `I ${score.IPPON}   W ${score.WAZA_ARI}   Y ${score.YUKO}   S ${score.SHIDO}`,
-            x + 6,
-            sy + half - 8,
-            { width: w - 12, height: 8 },
+            x + w - 70,
+            sy + nh + 1,
+            { width: 66, height: 8, align: 'right' },
           );
       }
     }
+    // Paint the full frame last: row fills must never erase its edges.
+    d.strokeColor(ink.navy).lineWidth(0.6).rect(x, y, w, height).stroke();
+    d.moveTo(x, y + half)
+      .lineTo(x + w, y + half)
+      .stroke();
   };
   const cards = nodes.map((n) => ({
     ...n,
@@ -186,7 +180,7 @@ export function compactDraw(
         .moveTo(card.x + width, card.y + height / 2)
         .lineTo(card.x + width + gap / 2, card.y + height / 2)
         .lineTo(card.x + width + gap / 2, parent.y + height / 2)
-        .lineTo(parent.x, parent.y + height / 2)
+        .lineTo(parent.x + matchNumberGutter, parent.y + height / 2)
         .stroke();
   }
   for (const card of cards) paint(card.matchId, card.white, card.blue, card.x, card.y, width);
@@ -266,8 +260,8 @@ export function compactDraw(
   }
   const places = drawPlaces(c);
   const final = cards.find((n) => n.round === maxRound)!;
-  const py = final.y + height + 18,
-    ph = 28 + places.rows.length * 34;
+  const py = final.y + height + 12,
+    ph = 22 + places.rows.length * 23;
   if (!extraPage && sidebarFits) {
     d.roundedRect(final.x, py, width, ph, 3).fillAndStroke('#fff', ink.line);
     d.font('Bold')
@@ -283,13 +277,16 @@ export function compactDraw(
         .text(
           `${p.place}. ${p.entry ? p.entry.lastName + ' ' + p.entry.firstName : '—'}`,
           final.x + 5,
-          py + 25 + i * 34,
-          { width: width - 10, height: 20 },
+          py + 21 + i * 23,
+          { width: width - 10, height: 12 },
         );
       d.font('Regular')
         .fontSize(7)
         .fillColor(ink.muted)
-        .text(p.entry?.club ?? '', final.x + 5, py + 45 + i * 34, { width: width - 10, height: 9 });
+        .text(p.entry?.club ?? '', final.x + 5, py + 33 + i * 23, {
+          width: width - 10,
+          height: 10,
+        });
       d.fillColor(ink.navy);
     }
   } else {

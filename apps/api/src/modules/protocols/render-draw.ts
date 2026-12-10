@@ -75,7 +75,8 @@ export function renderDraw(pdf: ProtocolPdf, c: ProtocolCategory, subtitle: stri
       );
       paintRoundMatrix(pdf, c, pool.id || undefined);
       paintRoundSchedule(pdf, c, name, resultLabel, pool.id || undefined);
-      if (!draw.pools) paintRoundPlaces(pdf, c);
+      // For small circles the matrix already contains every name, club and final place.
+      if (!draw.pools && draw.positions.length > 4) paintRoundPlaces(pdf, c);
     }
   }
   if (draw.algorithm !== 'custom-round-robin-v1') {
