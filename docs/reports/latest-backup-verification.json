@@ -1,42 +1,42 @@
 {
-  "startedAt": "2026-12-04T13:49:42.815Z",
+  "startedAt": "2026-12-07T13:21:42.257Z",
   "passed": true,
-  "output": "tmp/backups/verified-2026-12-04T13-49-42.811Z-34ed0fc8",
-  "dumpPath": "tmp/backups/verified-2026-12-04T13-49-42.811Z-34ed0fc8/database.dump",
-  "schema": "public",
-  "verificationDatabase": "qa_restore_e286d5fb1c564d1a96661ce12929c294",
+  "output": "tmp/backups/verified-2026-12-07T13-21-42.254Z-28f9dad4",
+  "dumpPath": "tmp/backups/verified-2026-12-07T13-21-42.254Z-28f9dad4/database.dump",
+  "schema": "qa_rehearsal_12af8ad8941b47ce9d904ac2cf8ab1c8",
+  "verificationDatabase": "qa_restore_59d8ad0efb8d49fda72e47933429590e",
   "verificationDatabaseRemoved": true,
   "versions": {
     "server": "180003",
     "dump": "pg_dump (PostgreSQL) 18.7 (Postgres.app)",
     "restore": "pg_restore (PostgreSQL) 18.7 (Postgres.app)"
   },
-  "dumpBytes": 693102,
-  "dumpSha256": "095500738d9dcc53e0799f4c466e06593e896ddd545d0da58f604a5ae0331304",
+  "dumpBytes": 4818441,
+  "dumpSha256": "96ae6ab5e62ee3c4f851322405aba90c1887cde80be30c1c6c8197256e2c08b0",
   "tables": [
     {
       "name": "AccessCommand",
-      "rows": 4,
+      "rows": 14,
       "matched": true
     },
     {
       "name": "Athlete",
-      "rows": 175,
+      "rows": 1870,
       "matched": true
     },
     {
       "name": "AuditEvent",
-      "rows": 828,
+      "rows": 3594,
       "matched": true
     },
     {
       "name": "Category",
-      "rows": 8,
+      "rows": 35,
       "matched": true
     },
     {
       "name": "Club",
-      "rows": 9,
+      "rows": 22,
       "matched": true
     },
     {
@@ -46,7 +46,7 @@
     },
     {
       "name": "CoachCommand",
-      "rows": 1,
+      "rows": 0,
       "matched": true
     },
     {
@@ -56,7 +56,7 @@
     },
     {
       "name": "CoachProfile",
-      "rows": 2,
+      "rows": 0,
       "matched": true
     },
     {
@@ -71,7 +71,7 @@
     },
     {
       "name": "Contest",
-      "rows": 122,
+      "rows": 763,
       "matched": true
     },
     {
@@ -81,32 +81,32 @@
     },
     {
       "name": "DrawCommand",
-      "rows": 9,
+      "rows": 92,
       "matched": true
     },
     {
       "name": "DrawRecord",
-      "rows": 8,
+      "rows": 31,
       "matched": true
     },
     {
       "name": "Entry",
-      "rows": 100,
+      "rows": 693,
       "matched": true
     },
     {
       "name": "Invitation",
-      "rows": 1,
+      "rows": 0,
       "matched": true
     },
     {
       "name": "LiveOutbox",
-      "rows": 101,
+      "rows": 3512,
       "matched": true
     },
     {
       "name": "MatchEvent",
-      "rows": 169,
+      "rows": 2755,
       "matched": true
     },
     {
@@ -116,17 +116,17 @@
     },
     {
       "name": "ProtocolArtifact",
-      "rows": 0,
+      "rows": 11,
       "matched": true
     },
     {
       "name": "ProtocolCommand",
-      "rows": 0,
+      "rows": 22,
       "matched": true
     },
     {
       "name": "RosterCommand",
-      "rows": 66,
+      "rows": 68,
       "matched": true
     },
     {
@@ -136,30 +136,30 @@
     },
     {
       "name": "Tatami",
-      "rows": 6,
+      "rows": 18,
       "matched": true
     },
     {
       "name": "Tournament",
-      "rows": 2,
+      "rows": 12,
       "matched": true
     },
     {
       "name": "TournamentCommand",
-      "rows": 8,
+      "rows": 64,
       "matched": true
     },
     {
       "name": "User",
-      "rows": 4,
+      "rows": 7,
       "matched": true
     },
     {
       "name": "_prisma_migrations",
-      "rows": 26,
+      "rows": 27,
       "matched": true
     }
   ],
   "schemaStructureMatched": true,
-  "finishedAt": "2026-12-04T13:49:44.026Z"
+  "finishedAt": "2026-12-07T13:21:43.504Z"
 }

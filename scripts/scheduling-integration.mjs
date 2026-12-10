@@ -221,21 +221,35 @@ try {
     1,
   );
   const mats = (await call(`/tournaments/${tournament}/tatamis`)).body;
-  // Finish first-round pairs of the first mat; early second rounds must be blocked.
+  // Finish first rounds across physical mats; category home mats are not exclusive.
   const mat = mats[0].id;
   const categories = await db.category.findMany({
     where: { homeTatamiId: mat },
     orderBy: [{ birthYearFrom: 'desc' }, { maxWeightGrams: 'asc' }],
   });
   let queue = (await call(`/tournaments/${tournament}/tatamis/${mat}`)).body.queue;
-  assert.equal(queue[0].category, categories[0].name);
-  const initialQueue = queue.map((c) => c.id);
+  const physicalCategories = await db.category.findMany({
+    where: { tournamentId: tournament, draw: { contests: { some: { tatamiId: mat, round: 1 } } } },
+    orderBy: [{ birthYearFrom: 'desc' }, { maxWeightGrams: 'asc' }],
+  });
+  assert.equal(queue[0].category, physicalCategories[0].name);
+  const initialQueue = (
+    await db.contest.findMany({
+      where: { draw: { category: { tournamentId: tournament } }, status: 'READY', round: 1 },
+      orderBy: [{ queueOrder: 'asc' }, { id: 'asc' }],
+    })
+  ).map((c) => c.id);
   let sawEarlySecond = false;
-  for (const id of initialQueue) {
-    const row = await db.contest.findUniqueOrThrow({ where: { id } });
+  for (let index = 0; index < initialQueue.length; index++) {
+    const currentQueues = await Promise.all(
+      mats.map(async (m) => (await call(`/tournaments/${tournament}/tatamis/${m.id}`)).body.queue),
+    );
+    const next = currentQueues.map((q) => q[0]).find((c) => c?.round === 1);
+    assert.ok(next, 'A physical mat must have a pending first-round bout');
+    const id = next.id;
     const cmd = async (type, extra = {}) => {
       const current = await db.contest.findUniqueOrThrow({ where: { id } });
-      return post(`/tatamis/${mat}/live/${id}/command`, {
+      return post(`/tatamis/${current.tatamiId}/live/${id}/command`, {
         id: randomUUID(),
         expectedVersion: current.revision,
         type,

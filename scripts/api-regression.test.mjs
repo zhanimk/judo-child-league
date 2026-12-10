@@ -584,6 +584,36 @@ test('exact acknowledged sporting receipts survive later grant invalidation but 
   assert.deepEqual(h.snapshot(), afterLogout);
 });
 
+test('a saved sporting receipt survives a later mat move without allowing new commands on the old mat', async () => {
+  const h = harness({ offline: false });
+  const command = { id: randomUUID(), expectedVersion: 7, type: 'START' };
+  const original = await h.send(command);
+  h.mutate((saved) => {
+    saved.row.tatamiId = randomUUID();
+    saved.row.revision += 1;
+  });
+  const moved = h.snapshot();
+  assert.deepEqual(await h.send(command), original);
+  assert.deepEqual(h.snapshot(), moved);
+  await assert.rejects(
+    h.send({ id: randomUUID(), expectedVersion: moved.row.revision, type: 'STOP' }),
+    httpError(404),
+  );
+  assert.deepEqual(h.snapshot(), moved);
+  const savedResponse = h.snapshot().events[0].payload.response;
+  h.mutate((saved) => {
+    saved.events[0].payload = saved.events[0].payload.command;
+  });
+  const legacy = h.snapshot();
+  await assert.rejects(h.send(command), httpError(404));
+  assert.deepEqual(h.snapshot(), legacy);
+  h.mutate((saved) => {
+    saved.events[0].payload = { command: saved.events[0].payload, response: savedResponse };
+    saved.events[0].actorId = randomUUID();
+  });
+  await assert.rejects(h.send(command), conflict('COMMAND_ID_REUSED'));
+});
+
 test('an acknowledged command cannot expose another actor receipt even if its payload is exact', async () => {
   const h = harness({ offline: false });
   const command = { id: randomUUID(), expectedVersion: 7, type: 'START' };

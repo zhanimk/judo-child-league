@@ -160,7 +160,13 @@ try {
   await admin(a, 'MOVE', { tatamiId: mats[0].id });
   await sporting(a, 'START');
   await sporting(b, 'START');
-  await sporting(a, 'STOP');
+  const stoppedCommand = {
+    id: randomUUID(),
+    type: 'STOP',
+    expectedVersion: (await row(a)).revision,
+  };
+  const originalStopPath = `/tatamis/${mats[0].id}/live/${a}/command`;
+  const stoppedReceipt = await post(originalStopPath, stoppedCommand);
   const paused = (await row(a)).state;
   assert.equal(
     (
@@ -172,6 +178,12 @@ try {
     'TATAMI_BUSY',
   );
   await admin(a, 'MOVE', { tatamiId: mats[2].id });
+  const movedRow = await row(a);
+  const auditCount = await db.auditEvent.count({ where: { tournamentId: tournament } });
+  assert.deepEqual(await post(originalStopPath, stoppedCommand), stoppedReceipt);
+  assert.deepEqual(await row(a), movedRow, 'an old receipt must not change the moved bout');
+  assert.equal(await db.auditEvent.count({ where: { tournamentId: tournament } }), auditCount);
+  assert.equal((await call(originalStopPath, { ...stoppedCommand, id: randomUUID() })).status, 404);
   assert.deepEqual((await row(a)).state, paused, 'moving a paused bout preserves its full state');
   const movedLive = (await call(`/tournaments/${tournament}/control`)).body;
   assert.equal(movedLive.tatamis.find((m) => m.id === mats[0].id).live.currentMatch, null);
@@ -374,10 +386,11 @@ try {
   await sporting(b, 'AWARD', { side: 'WHITE', kind: 'IPPON' });
   await sporting(b, 'CONFIRM');
   assert.equal((await row(final)).status, 'READY');
+  const assignedFinal = await row(final);
+  assert.ok(mats.some((mat) => mat.id === assignedFinal.tatamiId));
   assert.equal(
-    (await row(final)).tatamiId,
+    (await db.category.findUniqueOrThrow({ where: { id: cat.id } })).homeTatamiId,
     mats[0].id,
-    'a moved semifinal must not move the category final',
   );
   const saved = (await row(a)).state;
   await admin(a, 'REOPEN');
@@ -398,6 +411,7 @@ try {
     ready.revision > invalidatedFinal.revision,
     'promoting a changed pair preserves monotonic revision',
   );
+  await admin(final, 'MOVE', { tatamiId: mats[0].id });
   const stale = await adminPayload(a, 'REOPEN');
   await db.contest.updateMany({
     where: { drawId: d.id, status: 'CONFIRMED' },

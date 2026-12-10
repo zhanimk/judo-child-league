@@ -100,7 +100,7 @@ try {
     venue: 'Изолированная QA-схема',
     startDate: '2026-10-28',
     endDate: '2026-10-28',
-    tatamiCount: 3,
+    tatamiCount: 4,
   });
   assert.equal(tournament.rulesSnapshot.version, 'custom-2026-v8');
   for (const n of sizes) {
@@ -205,7 +205,7 @@ try {
       console.log(`MATRIX ${completed} real confirmed bouts`);
     }
   }
-  assert.equal(report.maxConcurrentTatamis, 3, 'All three tatamis must fight concurrently');
+  assert.equal(report.maxConcurrentTatamis, 4, 'All four tatamis must fight concurrently');
   assert.ok(report.concurrentWaves > 0);
   const savedTournament = await db.tournament.findUniqueOrThrow({ where: { id: tournament.id } });
   assert.equal(savedTournament.status, 'FINISHED');
@@ -379,7 +379,7 @@ try {
     notices: notices.length,
   });
   console.log(
-    `PASS full v8 matrix: ${sizes.length} categories, ${completed} actual API bouts, 384 complete engine grids, 8 published PDFs, concurrent three-tatami waves`,
+    `PASS full v8 matrix: ${sizes.length} categories, ${completed} actual API bouts, 384 complete engine grids, 8 published PDFs, concurrent four-tatami waves`,
   );
 } finally {
   socket?.disconnect();

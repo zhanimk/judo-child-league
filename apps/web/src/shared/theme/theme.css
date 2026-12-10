@@ -41,7 +41,8 @@ html[data-theme='dark']
     .roster-club-rename,
     .information-fact,
     .information-poster,
-    .public-info-empty
+    .public-info-empty,
+    .spectator-section
   ) {
   color: var(--ink);
   background: var(--surface);
@@ -219,4 +220,12 @@ html[data-theme='dark'] .public-site .public-art-caption {
   .platform.public-site .public-header-tools {
     flex-wrap: wrap;
   }
+}
+
+html[data-theme='dark'] .platform .spectator-queue > li,
+html[data-theme='dark'] .platform .spectator-pair {
+  border-color: var(--line);
+}
+html[data-theme='dark'] .platform .spectator-queue header {
+  color: var(--muted);
 }

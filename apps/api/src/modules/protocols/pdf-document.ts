@@ -169,7 +169,7 @@ export class ProtocolPdf {
         const weight =
           category.maxWeightGrams === null
             ? `+${(category.minWeightGrams ?? 0) / 1000}`
-            : `−${category.maxWeightGrams / 1000}`;
+            : `-${category.maxWeightGrams / 1000}`;
         d.rect(right + boxWidth - 70, 22, 62, 22).fill('#c8102e');
         d.font('Bold')
           .fontSize(11)

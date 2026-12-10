@@ -699,7 +699,6 @@ try {
       type: 'STOP',
     });
   }
-  const startedSnapshot = await rosterSnapshot(main);
   assert.deepEqual(
     await successful(`/tournaments/${main}/roster`, firstBatch.command),
     firstBatch.response,
@@ -714,11 +713,12 @@ try {
     expectedRevision: currentRevision,
     name: 'After start',
   });
-  assert.equal(lockedClub.status, 409);
-  assert.equal(lockedClub.body.message, 'ROSTER_LOCKED');
+  // Clubs may be created during a tournament for safe late roster adjustments.
+  assert.equal(lockedClub.status, 201);
+  const startedSnapshot = await rosterSnapshot(main);
   const lockedRoster = await call(`/tournaments/${main}/roster`, {
     id: randomUUID(),
-    expectedRevision: currentRevision,
+    expectedRevision: lockedClub.body.revision,
     clubId: firstClub.club.id,
     entries: [entrant(light.id, 'After start')],
   });

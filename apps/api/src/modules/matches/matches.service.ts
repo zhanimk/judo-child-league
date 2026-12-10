@@ -399,11 +399,7 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
         where: { id },
         include: { draw: { include: { category: true } } },
       });
-      if (
-        !row ||
-        row.tatamiId !== tatamiId ||
-        row.draw.category.tournamentId !== access.tournamentId
-      )
+      if (!row || row.draw.category.tournamentId !== access.tournamentId)
         throw new NotFoundException('MATCH_NOT_FOUND');
       const previous = await tx.matchEvent.findUnique({ where: { id: dto.id } });
       if (previous) {
@@ -416,8 +412,16 @@ export class MatchesService implements OnModuleInit, OnModuleDestroy {
           throw new ConflictException('COMMAND_ID_REUSED');
         // Older events retain their flat command payload; new receipts preserve
         // the original response even after later commands change the contest.
+        // A legacy event has no original response: do not expose the moved
+        // bout's current state through the previous mat's access scope.
+        if (!receipt.response && row.tatamiId !== tatamiId)
+          throw new NotFoundException('MATCH_NOT_FOUND');
         return receipt.response ?? commandResult(row, this.clockAge(row));
       }
+      // A move/replay may change the current mat after a command committed.
+      // Its exact actor-bound receipt remains readable; new mutations still
+      // require the current assignment below and the current control grant.
+      if (row.tatamiId !== tatamiId) throw new NotFoundException('MATCH_NOT_FOUND');
       if (hasIncompleteOfflineOwnership(row))
         throw new ConflictException('OFFLINE_METADATA_INCOMPLETE');
       await assertTatamiControl(tx, user, tatamiId, dto);

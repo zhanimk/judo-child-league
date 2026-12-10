@@ -116,6 +116,39 @@ export async function offlinePersistenceScenario({ db, base, output, restart }) 
         db.category.findUniqueOrThrow({ where: { id: c.id }, include: { draw: true } }),
       ),
     );
+    // Keep these two fault-recovery fixtures independent: the repechage withdrawals
+    // below must happen before its first bout. Distributed scheduling is exercised
+    // separately by the full tournament matrix and scheduling integration suite.
+    assert.notEqual(rr.homeTatamiId, rep.homeTatamiId);
+    const isolateQueues = () =>
+      db.$transaction(async (tx) => {
+        await tx.contest.updateMany({
+          where: {
+            drawId: { in: [rr.draw.id, rep.draw.id] },
+            status: { in: ['READY', 'WAITING'] },
+          },
+          data: { tatamiId: null, queueOrder: null },
+        });
+        for (const category of [rr, rep]) {
+          const rows = await tx.contest.findMany({
+            where: { drawId: category.draw.id, status: 'READY' },
+            orderBy: [{ round: 'asc' }, { id: 'asc' }],
+          });
+          const last = await tx.contest.aggregate({
+            where: { tatamiId: category.homeTatamiId },
+            _max: { queueOrder: true },
+          });
+          for (const [index, row] of rows.entries())
+            await tx.contest.update({
+              where: { id: row.id },
+              data: {
+                tatamiId: category.homeTatamiId,
+                queueOrder: (last._max.queueOrder ?? 0) + index + 1,
+              },
+            });
+        }
+      });
+    await isolateQueues();
     const mat = rr.homeTatamiId;
     const grant = await fixtureControl(base, mat, cookie);
     const dashboard = await call(`/tournaments/${tournament.id}/tatamis/${mat}`);
@@ -240,26 +273,38 @@ export async function offlinePersistenceScenario({ db, base, output, restart }) 
 
     const play = async (category, choose) => {
       for (let guard = 0; guard < 50; guard++) {
-        const board = await call(`/tournaments/${tournament.id}/tatamis/${category.homeTatamiId}`);
-        const next = board.queue.find((m) => !m.blockedByRound);
+        await isolateQueues();
+        const mats = await call(`/tournaments/${tournament.id}/tatamis`);
+        const boards = await Promise.all(
+          mats.map(async (mat) => ({
+            mat,
+            board: await call(`/tournaments/${tournament.id}/tatamis/${mat.id}`),
+          })),
+        );
+        const available = boards.find(
+          ({ board }) =>
+            board.queue[0]?.category === category.name && !board.queue[0].blockedByRound,
+        );
+        const next = available?.board.queue[0];
         if (!next) return;
+        const tatamiId = available.mat.id;
         await db.contest.updateMany({
           where: { draw: { categoryId: category.id }, status: 'CONFIRMED' },
           data: { endedAt: new Date(0), confirmedAt: new Date(0) },
         });
-        let s = await call(`/tatamis/${category.homeTatamiId}/live/${next.id}/command`, {
+        let s = await call(`/tatamis/${tatamiId}/live/${next.id}/command`, {
           id: randomUUID(),
           type: 'START',
           expectedVersion: next.revision,
         });
-        s = await call(`/tatamis/${category.homeTatamiId}/live/${next.id}/command`, {
+        s = await call(`/tatamis/${tatamiId}/live/${next.id}/command`, {
           id: randomUUID(),
           type: 'AWARD',
           expectedVersion: s.revision,
           side: choose(next),
           kind: 'IPPON',
         });
-        await call(`/tatamis/${category.homeTatamiId}/live/${next.id}/command`, {
+        await call(`/tatamis/${tatamiId}/live/${next.id}/command`, {
           id: randomUUID(),
           type: 'CONFIRM',
           expectedVersion: s.revision,
