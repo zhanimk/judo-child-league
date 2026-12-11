@@ -71,7 +71,7 @@ export function CoachPortal() {
       .then((u) => {
         if (!active) return;
         if (!['COACH', 'SUPER_ADMIN', 'ORGANIZER'].includes(u.role)) {
-          router.replace('/login');
+          router.replace('/coach/login');
           return;
         }
         setUser(u);

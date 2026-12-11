@@ -1,0 +1,355 @@
+.platform.coach-auth-page {
+  padding: 28px;
+  background: #f2f0eb;
+}
+.coach-auth-layout {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.95fr) minmax(400px, 1.05fr);
+  max-width: 1240px;
+  min-height: calc(100dvh - 56px);
+  margin: 0 auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 24px 80px #1024400c;
+}
+.coach-auth-story {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  padding: 42px 44px 30px;
+  overflow: hidden;
+  color: #f6f8fc;
+  background: linear-gradient(150deg, #1b3659, #101e34 75%);
+}
+.coach-auth-brand {
+  display: inline-flex;
+  width: fit-content;
+  text-decoration: none;
+  color: #fff;
+}
+.coach-auth-brand .jcl-brand-name {
+  color: #fff;
+}
+.coach-auth-brand .jcl-brand-name > span {
+  color: #dfc181;
+}
+.coach-auth-brand .jcl-brand-logo {
+  width: 54px;
+  height: 54px;
+}
+.coach-auth-story-copy {
+  margin-top: 80px;
+  position: relative;
+  z-index: 1;
+}
+.coach-auth-eyebrow {
+  display: block;
+  color: #a27b32;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 2px;
+  line-height: 1.5;
+}
+.coach-auth-story .coach-auth-eyebrow {
+  color: #dfc181;
+}
+.coach-auth-story h2 {
+  margin: 22px 0;
+  font-size: clamp(30px, 3.5vw, 44px);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -1.6px;
+}
+.coach-auth-story h2 em {
+  color: #dfc181;
+  font-family: Georgia, serif;
+  font-weight: 400;
+}
+.coach-auth-story-copy > p {
+  max-width: 360px;
+  color: #bccadd;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.coach-auth-benefits {
+  display: grid;
+  gap: 22px;
+  margin: 38px 0 48px;
+  position: relative;
+  z-index: 1;
+}
+.coach-auth-benefits > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.coach-auth-benefits > div > span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border: 1px solid #ffffff25;
+  border-radius: 12px;
+  color: #dfc181;
+  background: #ffffff08;
+}
+.coach-auth-benefits strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.coach-auth-benefits p {
+  margin: 5px 0 0;
+  font-size: 12px;
+  color: #aabbd1;
+}
+.coach-auth-back {
+  margin-top: auto;
+  font-size: 12px;
+  color: #d0dbeb;
+  text-decoration: none;
+  width: fit-content;
+}
+.coach-auth-back:hover {
+  color: #dfc181;
+}
+.coach-auth-story-mark {
+  position: absolute;
+  right: -28px;
+  bottom: 10px;
+  z-index: -1;
+  font-family: serif;
+  font-size: 200px;
+  writing-mode: vertical-rl;
+  color: #ffffff04;
+  user-select: none;
+}
+.coach-auth-form-panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 44px;
+}
+.coach-auth-preferences {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+.coach-auth-preferences select {
+  max-width: 160px;
+}
+.coach-experience .coach-auth-card {
+  max-width: 420px;
+  padding: 20px 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  margin: auto;
+}
+.coach-auth-card > .coach-auth-eyebrow {
+  margin-bottom: 22px;
+}
+.coach-auth-card nav.coach-auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin: 0 0 28px;
+  background: #edf0f5;
+  border: 1px solid #e3e8ef;
+  border-radius: 10px;
+}
+.coach-auth-card nav.coach-auth-tabs a {
+  display: block;
+  border-radius: 7px;
+  padding: 11px 8px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 650;
+  color: #66758a;
+}
+.coach-auth-card nav.coach-auth-tabs a[aria-current='page'] {
+  color: #1b3659;
+  background: #fff;
+  box-shadow: 0 2px 6px #10244012;
+}
+.coach-auth-card h1 {
+  margin-bottom: 12px;
+  font-size: clamp(24px, 2.5vw, 30px);
+  line-height: 1.2;
+  letter-spacing: -0.9px;
+}
+.coach-auth-description {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 0 0 26px;
+}
+.coach-auth-card .coach-fields {
+  gap: 16px;
+}
+.coach-auth-card .coach-fields label {
+  font-size: 12px;
+  font-weight: 600;
+  gap: 8px;
+}
+.coach-auth-card .coach-fields input {
+  min-height: 46px;
+  padding: 12px 14px;
+  border-radius: 9px;
+  font-size: 14px;
+  background: var(--surface);
+}
+.coach-auth-card .coach-fields input::placeholder {
+  color: #8b96a7;
+  font-weight: 400;
+}
+.coach-auth-card .coach-fields input:focus-visible {
+  outline: 3px solid #c9a55740;
+  outline-offset: 2px;
+  border-color: #9c7938;
+}
+.coach-auth-card > .solid-button {
+  min-height: 48px;
+  border-radius: 9px;
+  font-size: 14px;
+  background: #1b3659;
+  color: #fff;
+}
+.coach-auth-card > .solid-button:hover:not(:disabled) {
+  background: #294c75;
+}
+.coach-auth-card .coach-notice {
+  font-size: 12px;
+  line-height: 1.6;
+  border-radius: 0 8px 8px 0;
+  background: #c9a55710;
+}
+.coach-auth-card nav.coach-auth-help {
+  margin-top: 22px;
+  padding-top: 18px;
+}
+.coach-auth-card nav.coach-auth-help a {
+  font-size: 12px;
+}
+.coach-auth-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 28px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.coach-auth-footer svg {
+  width: 14px;
+  height: 14px;
+}
+.coach-auth-page a:focus-visible {
+  outline: 3px solid #c9a557;
+  outline-offset: 4px;
+}
+html[data-theme='dark'] .coach-auth-layout {
+  background: #172437;
+}
+html[data-theme='dark'] .coach-auth-card nav.coach-auth-tabs {
+  background: #101e30;
+  border-color: #34455e;
+}
+html[data-theme='dark'] .coach-auth-card nav.coach-auth-tabs a {
+  color: #a6b5cc;
+}
+html[data-theme='dark'] .coach-auth-card nav.coach-auth-tabs a[aria-current='page'] {
+  background: #2a3d57;
+  color: #f0f4fa;
+}
+html[data-theme='dark'] .coach-auth-card .coach-auth-eyebrow {
+  color: #dfc181;
+}
+@media (min-width: 1500px) {
+  .coach-auth-layout {
+    min-height: 850px;
+    margin-top: 24px;
+  }
+}
+@media (max-width: 900px) {
+  .platform.coach-auth-page {
+    padding: 16px;
+  }
+  .coach-auth-layout {
+    grid-template-columns: minmax(260px, 0.85fr) minmax(340px, 1.15fr);
+    min-height: calc(100dvh - 32px);
+  }
+  .coach-auth-story {
+    padding: 30px 26px;
+  }
+  .coach-auth-form-panel {
+    padding: 22px 28px;
+  }
+  .coach-auth-story-copy {
+    margin-top: 60px;
+  }
+}
+@media (max-width: 680px) {
+  .platform.coach-auth-page {
+    padding: 0;
+  }
+  .coach-auth-layout {
+    grid-template-columns: minmax(0, 1fr);
+    border: 0;
+    border-radius: 0;
+    min-height: 100dvh;
+  }
+  .coach-auth-story {
+    padding: 24px;
+  }
+  .coach-auth-brand .jcl-brand-logo {
+    width: 42px;
+    height: 42px;
+  }
+  .coach-auth-story-copy {
+    margin-top: 28px;
+  }
+  .coach-auth-story h2 {
+    font-size: 31px;
+    margin: 12px 0;
+  }
+  .coach-auth-story-copy > p {
+    margin-bottom: 20px;
+    max-width: 450px;
+    font-size: 13px;
+  }
+  .coach-auth-benefits {
+    display: none;
+  }
+  .coach-auth-story-mark {
+    font-size: 130px;
+    writing-mode: horizontal-tb;
+    right: -8px;
+    bottom: -25px;
+  }
+  .coach-auth-form-panel {
+    padding: 18px 24px 28px;
+  }
+  .coach-auth-preferences {
+    margin-bottom: 8px;
+  }
+  .coach-experience .coach-auth-card {
+    max-width: 440px;
+    padding: 14px 0;
+  }
+  .coach-auth-card > .coach-auth-eyebrow {
+    display: none;
+  }
+  .coach-auth-card nav.coach-auth-tabs {
+    margin-bottom: 24px;
+  }
+  .coach-auth-footer {
+    margin-top: 12px;
+  }
+}

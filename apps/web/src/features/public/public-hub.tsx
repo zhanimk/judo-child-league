@@ -66,6 +66,9 @@ function Frame({ children }: { children: ReactNode }) {
           <Link href="/public#public-tournament-catalog">
             {text('Соревнования', 'Жарыстар')} <span aria-hidden="true">↗</span>
           </Link>
+          <Link href="/coach/login" className="public-coach-login">
+            {text('Вход тренера', 'Жаттықтырушыға кіру')}
+          </Link>
         </nav>
         <div className="public-header-tools">
           <span className="public-viewer-label">{text('Для зрителей', 'Көрермендерге')}</span>

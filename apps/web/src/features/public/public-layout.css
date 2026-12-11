@@ -577,3 +577,46 @@ html[data-theme='dark'] .public-country-emblem {
     letter-spacing: 0.6px;
   }
 }
+
+.public-site .public-header-nav .public-coach-login {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 10px 14px;
+  border: 1px solid #c9a557;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.public-site .public-header-nav .public-coach-login:hover {
+  background: #c9a55720;
+}
+@media (max-width: 680px) {
+  .public-site .public-header-tools {
+    flex-wrap: wrap;
+  }
+  .public-site .public-header-nav .public-coach-login {
+    min-height: 40px;
+  }
+}
+
+.public-site .public-header-nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+@media (max-width: 680px) {
+  .public-site .public-header-nav {
+    gap: 14px;
+  }
+  .public-site .public-header-nav a {
+    width: auto;
+  }
+  .public-site .public-header-nav a:first-child {
+    flex: 1;
+  }
+}
