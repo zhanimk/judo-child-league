@@ -14,6 +14,7 @@ import { AdjustmentService } from '../apps/api/dist/modules/roster/adjustment.se
 import { TournamentsService } from '../apps/api/dist/modules/tournaments/tournaments.service.js';
 import { currentProfile } from '../apps/api/dist/modules/rules/profile.js';
 import { testQr, testCoachTerms, coachApplicant } from '../fixtures/coach-applications.mjs';
+import { coachApplicationHttpScenario } from './coach-application-http-scenario.mjs';
 const schema = 'qa_coaches_' + randomUUID().replaceAll('-', ''),
   url = new URL(process.env.DATABASE_URL);
 url.searchParams.set('schema', schema);
@@ -210,6 +211,34 @@ try {
         f.coach,
       );
       const a = await app(f);
+      const readyProfile = await service.profile(f.coach);
+      await service.acceptAgreement(
+        {
+          id: randomUUID(),
+          expectedRevision: readyProfile.revision,
+          accepted: true,
+          termsHash: readyProfile.agreement.termsHash,
+        },
+        f.coach,
+      );
+      const ownerTerms = await service.terms(a.id, f.owner);
+      const forgedSubmission = {
+        id: randomUUID(),
+        expectedRevision: ownerTerms.revision,
+        accepted: true,
+        termsHash: ownerTerms.termsHash,
+        receiptData: testQr,
+      };
+      await assert.rejects(
+        service.submit(a.id, forgedSubmission, f.owner),
+        /COACH_SUBMISSION_OWNER_REQUIRED/,
+      );
+      assert.equal(
+        (await db.coachApplication.findUniqueOrThrow({ where: { id: a.id } })).status,
+        'DRAFT',
+      );
+      assert.equal(await db.coachCommand.count({ where: { id: forgedSubmission.id } }), 0);
+      assert.equal(await db.coachSubmission.count({ where: { applicationId: a.id } }), 0);
       await sent(f, a);
       const saved = await db.coachApplication.findUniqueOrThrow({ where: { id: a.id } });
       await assert.rejects(
@@ -750,6 +779,472 @@ try {
         service.rowPreview(a.id, a.rows[0].id, f.club.id, f.owner),
         /PAID_SUBMITTED_APPLICATION_REQUIRED/,
       );
+    },
+  );
+  await check(
+    'administrator amendments reject blank names and duplicate athletes without modifying payments, rows or history',
+    async () => {
+      const f = await fixture(),
+        a = await app(f, true);
+      await sent(f, a, true);
+      await paid(f, a);
+      const before = await db.coachApplication.findUniqueOrThrow({ where: { id: a.id } });
+      const count = await db.coachSubmission.count({ where: { applicationId: a.id } });
+      for (const [rows, code] of [
+        [[{ ...a.rows[0], firstName: '   ' }], /NAME_REQUIRED/],
+        [
+          [
+            a.rows[0],
+            { ...a.rows[0], id: randomUUID(), firstName: '  ' + a.rows[0].firstName + '  ' },
+          ],
+          /DUPLICATE_ROWS/,
+        ],
+      ]) {
+        await assert.rejects(
+          service.amend(
+            a.id,
+            {
+              ...a.dto,
+              id: randomUUID(),
+              expectedRevision: before.revision,
+              rows,
+              responsibilityAccepted: true,
+            },
+            f.owner,
+          ),
+          code,
+        );
+        assert.deepEqual(
+          await db.coachApplication.findUniqueOrThrow({ where: { id: a.id } }),
+          before,
+        );
+        assert.equal(await db.coachSubmission.count({ where: { applicationId: a.id } }), count);
+      }
+    },
+  );
+  await check(
+    'returned paid application keeps its confirmed payment and accepted tariff when the trainer corrects names and resubmits',
+    async () => {
+      const f = await fixture(),
+        a = await app(f, true);
+      await sent(f, a, true);
+      await paid(f, a);
+      let current = await db.coachApplication.findUniqueOrThrow({ where: { id: a.id } });
+      await service.review(
+        a.id,
+        {
+          id: randomUUID(),
+          expectedRevision: current.revision,
+          action: 'RETURN',
+          note: 'Correct the supplied name',
+        },
+        f.owner,
+      );
+      current = await db.coachApplication.findUniqueOrThrow({ where: { id: a.id } });
+      await service.draft(
+        a.id,
+        {
+          ...a.dto,
+          id: randomUUID(),
+          expectedRevision: current.revision,
+          rows: [{ ...a.rows[0], firstName: 'Corrected' }],
+        },
+        f.owner,
+      );
+      await db.tournament.update({
+        where: { id: f.t.id },
+        data: { registrationSettings: { ...testCoachTerms, priceTenge: 9000 } },
+      });
+      const terms = await service.terms(a.id, f.owner);
+      assert.equal(terms.conditions.amountTenge, 5000);
+      await service.submit(
+        a.id,
+        {
+          id: randomUUID(),
+          expectedRevision: terms.revision,
+          accepted: true,
+          termsHash: terms.termsHash,
+          responsibilityBasis: 'Returned correction',
+        },
+        f.owner,
+      );
+      current = await db.coachApplication.findUniqueOrThrow({ where: { id: a.id } });
+      assert.equal(current.paymentStatus, 'PAID');
+      assert.equal(current.paidAmount, 5000);
+      assert.equal(await db.coachPayment.count({ where: { applicationId: a.id } }), 1);
+      assert.equal(await db.coachSubmission.count({ where: { applicationId: a.id } }), 2);
+    },
+  );
+  await check(
+    'one bank reference submitted concurrently in different tournaments is credited only once',
+    async () => {
+      const f = await fixture(),
+        g = await fixture();
+      const a = await app(f, true),
+        b = await app(g, true);
+      await sent(f, a, true);
+      await sent(g, b, true);
+      const reference = randomUUID();
+      const outcomes = await Promise.allSettled([paid(f, a, reference), paid(g, b, reference)]);
+      assert.equal(outcomes.filter((o) => o.status === 'fulfilled').length, 1);
+      const rejected = outcomes.find((o) => o.status === 'rejected');
+      assert.match(String(rejected.reason), /PAYMENT_ALREADY_USED/);
+      const applications = await db.coachApplication.findMany({
+        where: { id: { in: [a.id, b.id] } },
+      });
+      assert.equal(applications.filter((x) => x.paymentStatus === 'PAID').length, 1);
+      assert.equal(
+        applications.reduce((sum, x) => sum + x.paidAmount, 0),
+        5000,
+      );
+      assert.equal(
+        await db.coachPayment.count({ where: { applicationId: { in: [a.id, b.id] } } }),
+        1,
+      );
+    },
+  );
+  await check(
+    'real HTTP coach-to-admin flow: validation, private receipt, concurrent retries, payment then atomic sporting admission',
+    async () => {
+      await coachApplicationHttpScenario({ db, auth, fixture, databaseUrl: url.href, output });
+    },
+  );
+  await check(
+    'coach supplementary payment requires an admin request, immutable private receipts, reviewed exact balance, notifications and admission',
+    async () => {
+      const f = await fixture();
+      await service.saveProfile(
+        { id: randomUUID(), expectedRevision: 0, name: f.coach.name, clubName: f.club.name },
+        f.coach,
+      );
+      await service.uploadIdentity(
+        { id: randomUUID(), expectedRevision: 1, data: testQr },
+        f.coach,
+      );
+      const a = await app(f);
+      await sent(f, a);
+      await paid(f, a);
+      let preview = await service.rowPreview(a.id, a.rows[0].id, f.club.id, f.owner);
+      await service.acceptRow(
+        a.id,
+        a.rows[0].id,
+        {
+          id: randomUUID(),
+          expectedRevision: preview.applicationRevision,
+          clubId: f.club.id,
+          rosterRevision: preview.expectedRevision,
+          impactToken: preview.impactToken,
+        },
+        f.owner,
+      );
+      const row = () => db.coachApplication.findUniqueOrThrow({ where: { id: a.id } });
+      let current = await row();
+      const extra = coachApplicant(randomUUID(), f.category.id);
+      const amend = {
+        ...a.dto,
+        id: randomUUID(),
+        expectedRevision: current.revision,
+        rows: [a.rows[0], extra],
+        responsibilityAccepted: true,
+      };
+      await service.amend(a.id, amend, f.owner);
+      current = await row();
+      await assert.rejects(paid(f, a), /SUPPLEMENT_REQUEST_REQUIRED/);
+      await assert.rejects(
+        service.uploadSupplement(
+          a.id,
+          randomUUID(),
+          { id: randomUUID(), expectedRevision: current.revision, receiptData: testQr },
+          f.coach,
+        ),
+        /SUPPLEMENT_REQUEST_REQUIRED/,
+      );
+      const requestDto = {
+        id: randomUUID(),
+        expectedRevision: current.revision,
+        note: 'Added one athlete: pay the difference only',
+      };
+      await assert.rejects(service.requestPayment(a.id, requestDto, f.coach), /FORBIDDEN/);
+      const invoice = await service.requestPayment(a.id, requestDto, f.owner);
+      assert.deepEqual(await service.requestPayment(a.id, requestDto, f.owner), invoice);
+      assert.equal(invoice.amountTenge, 5000);
+      assert.equal(await db.coachPaymentRequest.count({ where: { applicationId: a.id } }), 1);
+      assert.equal(
+        (await service.notifications(f.coach)).filter((n) => n.kind === 'PAYMENT_REQUESTED').length,
+        1,
+      );
+      const upload = { id: randomUUID(), expectedRevision: invoice.revision, receiptData: testQr };
+      await assert.rejects(
+        service.uploadSupplement(a.id, invoice.id, upload, f.owner),
+        /COACH_SUBMISSION_OWNER_REQUIRED/,
+      );
+      const uploaded = await service.uploadSupplement(a.id, invoice.id, upload, f.coach);
+      assert.deepEqual(await service.uploadSupplement(a.id, invoice.id, upload, f.coach), uploaded);
+      assert.equal(await db.coachPaymentReceipt.count({ where: { requestId: invoice.id } }), 1);
+      const sealed = await db.coachPaymentReceipt.findUniqueOrThrow({ where: { id: upload.id } });
+      assert.notDeepEqual(sealed.bytes, Buffer.from(testQr.split(',')[1], 'base64'));
+      assert.deepEqual(
+        (await service.supplementReceipt(a.id, invoice.id, upload.id, f.coach)).bytes,
+        Buffer.from(testQr.split(',')[1], 'base64'),
+      );
+      await assert.rejects(
+        service.supplementReceipt(a.id, invoice.id, upload.id, f.outsider),
+        /FORBIDDEN/,
+      );
+      assert.ok(!JSON.stringify(await service.list(f.coach)).includes('"bytes"'));
+      assert.ok(
+        !JSON.stringify(
+          await db.coachCommand.findUniqueOrThrow({ where: { id: upload.id } }),
+        ).includes('data:image'),
+      );
+      current = await row();
+      await assert.rejects(
+        service.amend(
+          a.id,
+          { ...amend, id: randomUUID(), expectedRevision: current.revision },
+          f.owner,
+        ),
+        /PAYMENT_REVIEW_PENDING/,
+      );
+      await service.paymentRequestAction(
+        a.id,
+        invoice.id,
+        {
+          id: randomUUID(),
+          expectedRevision: current.revision,
+          action: 'RETURN',
+          note: 'Upload the correct receipt',
+        },
+        f.owner,
+      );
+      assert.equal((await row()).paidAmount, 5000);
+      const second = {
+        id: randomUUID(),
+        expectedRevision: (await row()).revision,
+        receiptData: testQr,
+      };
+      await service.uploadSupplement(a.id, invoice.id, second, f.coach);
+      assert.equal(await db.coachPaymentReceipt.count({ where: { requestId: invoice.id } }), 2);
+      current = await row();
+      const approve = {
+        id: randomUUID(),
+        expectedRevision: current.revision,
+        paymentRequestId: invoice.id,
+        amountTenge: 5000,
+        transactionReference: randomUUID(),
+      };
+      await assert.rejects(
+        service.approvePayment(a.id, { ...approve, id: randomUUID(), amountTenge: 10000 }, f.owner),
+        /SUPPLEMENT_REQUEST_REQUIRED|PAYMENT_AMOUNT_MISMATCH/,
+      );
+      const confirmed = await service.approvePayment(a.id, approve, f.owner);
+      assert.deepEqual(await service.approvePayment(a.id, approve, f.owner), confirmed);
+      assert.equal((await row()).paidAmount, 10000);
+      assert.equal((await row()).paymentStatus, 'PAID');
+      assert.equal(await db.coachPayment.count({ where: { applicationId: a.id } }), 2);
+      assert.equal(
+        (await db.coachPaymentRequest.findUniqueOrThrow({ where: { id: invoice.id } })).status,
+        'CONFIRMED',
+      );
+      assert.deepEqual(
+        await service.uploadSupplement(a.id, invoice.id, upload, f.coach),
+        uploaded,
+        'old receipt returns its original answer after approval',
+      );
+      preview = await service.rowPreview(a.id, extra.id, f.club.id, f.owner);
+      await service.acceptRow(
+        a.id,
+        extra.id,
+        {
+          id: randomUUID(),
+          expectedRevision: preview.applicationRevision,
+          clubId: f.club.id,
+          rosterRevision: preview.expectedRevision,
+          impactToken: preview.impactToken,
+        },
+        f.owner,
+      );
+      assert.equal((await row()).status, 'ACCEPTED');
+      const notices = await service.notifications(f.coach);
+      for (const kind of [
+        'SUBMITTED',
+        'ENTRY_ACCEPTED',
+        'PAYMENT_REQUESTED',
+        'RECEIPT_RECEIVED',
+        'PAYMENT_RECEIPT_RETURNED',
+        'PAYMENT_CONFIRMED',
+        'ADMIN_AMENDED',
+      ])
+        assert.ok(
+          notices.some((n) => n.kind === kind),
+          kind,
+        );
+      const n = notices[0],
+        read = { id: randomUUID(), expectedRevision: 0 };
+      await assert.rejects(
+        service.readNotification(n.id, read, f.outsider),
+        /NOTIFICATION_NOT_FOUND/,
+      );
+      const saved = await service.readNotification(n.id, read, f.coach);
+      assert.deepEqual(await service.readNotification(n.id, read, f.coach), saved);
+      const restarted = new CoachesService(db, auth, adjustment);
+      assert.ok((await restarted.notifications(f.coach)).find((x) => x.id === n.id).readAt);
+    },
+  );
+  await check(
+    'admin cancels or supersedes an unpaid request; stale uploads fail without deleting history',
+    async () => {
+      const f = await fixture();
+      await service.saveProfile(
+        { id: randomUUID(), expectedRevision: 0, name: f.coach.name, clubName: f.club.name },
+        f.coach,
+      );
+      await service.uploadIdentity(
+        { id: randomUUID(), expectedRevision: 1, data: testQr },
+        f.coach,
+      );
+      const a = await app(f);
+      await sent(f, a);
+      await paid(f, a);
+      let current = await db.coachApplication.findUniqueOrThrow({ where: { id: a.id } });
+      const extra = coachApplicant(randomUUID(), f.category.id);
+      await service.amend(
+        a.id,
+        {
+          ...a.dto,
+          id: randomUUID(),
+          expectedRevision: current.revision,
+          rows: [a.rows[0], extra],
+          responsibilityAccepted: true,
+        },
+        f.owner,
+      );
+      current = await db.coachApplication.findUniqueOrThrow({ where: { id: a.id } });
+      const invoice = await service.requestPayment(
+        a.id,
+        { id: randomUUID(), expectedRevision: current.revision, note: '' },
+        f.owner,
+      );
+      await service.paymentRequestAction(
+        a.id,
+        invoice.id,
+        {
+          id: randomUUID(),
+          expectedRevision: invoice.revision,
+          action: 'CANCEL',
+          note: 'Do not pay',
+        },
+        f.owner,
+      );
+      current = await db.coachApplication.findUniqueOrThrow({ where: { id: a.id } });
+      await assert.rejects(
+        service.uploadSupplement(
+          a.id,
+          invoice.id,
+          { id: randomUUID(), expectedRevision: current.revision, receiptData: testQr },
+          f.coach,
+        ),
+        /SUPPLEMENT_REQUEST_REQUIRED/,
+      );
+      const next = await service.requestPayment(
+        a.id,
+        { id: randomUUID(), expectedRevision: current.revision },
+        f.owner,
+      );
+      await service.amend(
+        a.id,
+        {
+          ...a.dto,
+          id: randomUUID(),
+          expectedRevision: next.revision,
+          rows: [a.rows[0]],
+          responsibilityAccepted: true,
+        },
+        f.owner,
+      );
+      assert.equal(
+        (await db.coachPaymentRequest.findUniqueOrThrow({ where: { id: next.id } })).status,
+        'CANCELLED',
+      );
+      assert.equal(
+        (await db.coachApplication.findUniqueOrThrow({ where: { id: a.id } })).paidAmount,
+        5000,
+      );
+      assert.equal(await db.coachPaymentRequest.count({ where: { applicationId: a.id } }), 2);
+    },
+  );
+  await check(
+    'part-paid returned coach application sends corrections without a second initial payment and cannot bypass an admin supplement request',
+    async () => {
+      const f = await fixture();
+      await service.saveProfile(
+        { id: randomUUID(), expectedRevision: 0, name: f.coach.name, clubName: f.club.name },
+        f.coach,
+      );
+      await service.uploadIdentity(
+        { id: randomUUID(), expectedRevision: 1, data: testQr },
+        f.coach,
+      );
+      const a = await app(f);
+      await sent(f, a);
+      await paid(f, a);
+      const row = () => db.coachApplication.findUniqueOrThrow({ where: { id: a.id } });
+      const extra = coachApplicant(randomUUID(), f.category.id);
+      await service.amend(
+        a.id,
+        {
+          ...a.dto,
+          id: randomUUID(),
+          expectedRevision: (await row()).revision,
+          rows: [a.rows[0], extra],
+          responsibilityAccepted: true,
+        },
+        f.owner,
+      );
+      await service.review(
+        a.id,
+        {
+          id: randomUUID(),
+          expectedRevision: (await row()).revision,
+          action: 'RETURN',
+          note: 'Correct the first name',
+        },
+        f.owner,
+      );
+      await service.draft(
+        a.id,
+        {
+          ...a.dto,
+          id: randomUUID(),
+          expectedRevision: (await row()).revision,
+          rows: [{ ...a.rows[0], firstName: 'Corrected' }, extra],
+        },
+        f.coach,
+      );
+      const terms = await service.terms(a.id, f.coach);
+      const submit = {
+        id: randomUUID(),
+        expectedRevision: terms.revision,
+        accepted: true,
+        termsHash: terms.termsHash,
+      };
+      await assert.rejects(
+        service.submit(a.id, { ...submit, receiptData: testQr }, f.coach),
+        /SUPPLEMENT_REQUEST_REQUIRED/,
+      );
+      await service.submit(a.id, submit, f.coach);
+      assert.equal((await row()).paidAmount, 5000);
+      assert.equal((await row()).paymentStatus, 'UNPAID');
+      await assert.rejects(
+        service.reportPayment(
+          a.id,
+          { id: randomUUID(), expectedRevision: (await row()).revision, note: 'Paid again' },
+          f.coach,
+        ),
+        /SUPPLEMENT_REQUEST_REQUIRED/,
+      );
+      await assert.rejects(paid(f, a), /SUPPLEMENT_REQUEST_REQUIRED/);
+      assert.equal(await db.coachPayment.count({ where: { applicationId: a.id } }), 1);
     },
   );
   report.passed = true;

@@ -74,6 +74,7 @@ export class PaymentReportDto extends CoachCommandDto {
   @IsString() @Length(3, 500) note!: string;
 }
 export class PaymentApproveDto extends CoachCommandDto {
+  @IsOptional() @IsUUID() paymentRequestId?: string;
   @IsString() @Length(3, 160) transactionReference!: string;
   @IsInt() @Min(1) @Max(1000000000) amountTenge!: number;
 }
@@ -120,4 +121,20 @@ export class ChangeCoachPasswordDto {
 export class AmendApplicationDto extends ApplicationDraftDto {
   @IsBoolean() responsibilityAccepted!: boolean;
   @IsOptional() @IsString() @Length(0, 1000) responsibilityBasis?: string;
+}
+
+export class PaymentRequestDto extends CoachCommandDto {
+  @IsOptional() @IsString() @Length(0, 1000) note?: string;
+}
+export class SupplementReceiptDto extends CoachCommandDto {
+  @IsString() @Length(10, 7000000) receiptData!: string;
+}
+export class PaymentRequestActionDto extends PaymentRequestDto {
+  @IsIn(['CANCEL', 'RETURN']) action!: 'CANCEL' | 'RETURN';
+}
+
+export class ReviewApplicationRowDto extends CoachCommandDto {
+  @IsIn(['PENDING', 'CHANGES_REQUESTED', 'REJECTED']) status!:
+    'PENDING' | 'CHANGES_REQUESTED' | 'REJECTED';
+  @IsOptional() @IsString() @Length(0, 1000) note?: string;
 }

@@ -1,42 +1,42 @@
 {
-  "startedAt": "2026-12-07T13:21:42.257Z",
+  "startedAt": "2026-12-12T13:18:22.596Z",
   "passed": true,
-  "output": "tmp/backups/verified-2026-12-07T13-21-42.254Z-28f9dad4",
-  "dumpPath": "tmp/backups/verified-2026-12-07T13-21-42.254Z-28f9dad4/database.dump",
-  "schema": "qa_rehearsal_12af8ad8941b47ce9d904ac2cf8ab1c8",
-  "verificationDatabase": "qa_restore_59d8ad0efb8d49fda72e47933429590e",
+  "output": "tmp/backups/verified-2026-12-12T13-18-22.593Z-c6bbba28",
+  "dumpPath": "tmp/backups/verified-2026-12-12T13-18-22.593Z-c6bbba28/database.dump",
+  "schema": "public",
+  "verificationDatabase": "qa_restore_a773e412c2854c95b1e17c55004c6fee",
   "verificationDatabaseRemoved": true,
   "versions": {
     "server": "180003",
     "dump": "pg_dump (PostgreSQL) 18.7 (Postgres.app)",
     "restore": "pg_restore (PostgreSQL) 18.7 (Postgres.app)"
   },
-  "dumpBytes": 4818441,
-  "dumpSha256": "96ae6ab5e62ee3c4f851322405aba90c1887cde80be30c1c6c8197256e2c08b0",
+  "dumpBytes": 2245674,
+  "dumpSha256": "6e680ae54ecdafc1a233d32524e5c80510eec9117c8bb154b101273f5ac29997",
   "tables": [
     {
       "name": "AccessCommand",
-      "rows": 14,
+      "rows": 7,
       "matched": true
     },
     {
       "name": "Athlete",
-      "rows": 1870,
+      "rows": 223,
       "matched": true
     },
     {
       "name": "AuditEvent",
-      "rows": 3594,
+      "rows": 1078,
       "matched": true
     },
     {
       "name": "Category",
-      "rows": 35,
+      "rows": 11,
       "matched": true
     },
     {
       "name": "Club",
-      "rows": 22,
+      "rows": 9,
       "matched": true
     },
     {
@@ -46,6 +46,11 @@
     },
     {
       "name": "CoachCommand",
+      "rows": 1,
+      "matched": true
+    },
+    {
+      "name": "CoachNotification",
       "rows": 0,
       "matched": true
     },
@@ -55,8 +60,18 @@
       "matched": true
     },
     {
-      "name": "CoachProfile",
+      "name": "CoachPaymentReceipt",
       "rows": 0,
+      "matched": true
+    },
+    {
+      "name": "CoachPaymentRequest",
+      "rows": 0,
+      "matched": true
+    },
+    {
+      "name": "CoachProfile",
+      "rows": 2,
       "matched": true
     },
     {
@@ -71,7 +86,7 @@
     },
     {
       "name": "Contest",
-      "rows": 763,
+      "rows": 176,
       "matched": true
     },
     {
@@ -81,32 +96,32 @@
     },
     {
       "name": "DrawCommand",
-      "rows": 92,
+      "rows": 18,
       "matched": true
     },
     {
       "name": "DrawRecord",
-      "rows": 31,
+      "rows": 11,
       "matched": true
     },
     {
       "name": "Entry",
-      "rows": 693,
+      "rows": 148,
       "matched": true
     },
     {
       "name": "Invitation",
-      "rows": 0,
+      "rows": 1,
       "matched": true
     },
     {
       "name": "LiveOutbox",
-      "rows": 3512,
+      "rows": 344,
       "matched": true
     },
     {
       "name": "MatchEvent",
-      "rows": 2755,
+      "rows": 331,
       "matched": true
     },
     {
@@ -116,50 +131,50 @@
     },
     {
       "name": "ProtocolArtifact",
-      "rows": 11,
+      "rows": 8,
       "matched": true
     },
     {
       "name": "ProtocolCommand",
-      "rows": 22,
+      "rows": 14,
       "matched": true
     },
     {
       "name": "RosterCommand",
-      "rows": 68,
+      "rows": 66,
       "matched": true
     },
     {
       "name": "Session",
-      "rows": 7,
+      "rows": 11,
       "matched": true
     },
     {
       "name": "Tatami",
-      "rows": 18,
+      "rows": 9,
       "matched": true
     },
     {
       "name": "Tournament",
-      "rows": 12,
+      "rows": 3,
       "matched": true
     },
     {
       "name": "TournamentCommand",
-      "rows": 64,
+      "rows": 14,
       "matched": true
     },
     {
       "name": "User",
-      "rows": 7,
+      "rows": 4,
       "matched": true
     },
     {
       "name": "_prisma_migrations",
-      "rows": 27,
+      "rows": 28,
       "matched": true
     }
   ],
   "schemaStructureMatched": true,
-  "finishedAt": "2026-12-07T13:21:43.504Z"
+  "finishedAt": "2026-12-12T13:18:23.106Z"
 }

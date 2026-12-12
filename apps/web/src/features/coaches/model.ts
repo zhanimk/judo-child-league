@@ -33,6 +33,27 @@ export type Quote = {
   amountTenge: number;
   currency: string;
 };
+export type PaymentRequest = {
+  id: string;
+  status: 'REQUESTED' | 'CHECKING' | 'CONFIRMED' | 'CANCELLED';
+  amountTenge: number;
+  targetAmount: number;
+  paidBefore: number;
+  note: string;
+  createdAt: string;
+  conditions: Quote;
+  receipts: { id: string; mime: string; createdAt: string }[];
+};
+export type CoachNotification = {
+  id: string;
+  applicationId: string;
+  kind: string;
+  message: string;
+  data: Record<string, unknown>;
+  readAt: string | null;
+  createdAt: string;
+  application: { clubName: string; tournament: { name: string } };
+};
 export type Application = {
   id: string;
   tournamentId: string;
@@ -43,10 +64,13 @@ export type Application = {
   status: string;
   paymentStatus: string;
   paymentNote: string;
+  paymentRequests?: PaymentRequest[];
+  payments?: { id: string; amountTenge: number; createdAt: string }[];
   hasPaymentReceipt?: boolean;
   paidAmount: number | null;
   revision: number;
   rows: ApplicationRow[];
+  rowReviews?: Record<string, { status: string; note: string; createdAt: string }>;
   currentEntries?: {
     id: string;
     firstName: string;
@@ -121,6 +145,35 @@ const messages: Record<string, [string, string]> = {
   RESPONSIBILITY_BASIS_REQUIRED: [
     'Укажите основание подтверждения представителем: например, полученная бумажная заявка.',
     'Өкіл растауының негізін көрсетіңіз, мысалы алынған қағаз өтінім.',
+  ],
+  ROW_REVIEW_REQUIRED: [
+    'Сначала устраните замечание по спортсмену и снимите отметку проверки.',
+    'Алдымен спортшыға қатысты ескертуді түзетіп, тексеру белгісін алыңыз.',
+  ],
+  SUPPLEMENT_REQUEST_REQUIRED: [
+    'Доплата доступна только по актуальному запросу администратора. Обновите заявку.',
+    'Қосымша төлем тек әкімшінің өзекті сұрауы бойынша қолжетімді. Өтінімді жаңартыңыз.',
+  ],
+  SUPPLEMENT_NOT_REQUIRED: [
+    'Запрос доплаты сейчас не требуется: проверьте статус и остаток.',
+    'Қазір қосымша төлем сұрауы қажет емес: күйі мен қалдығын тексеріңіз.',
+  ],
+  PAYMENT_REQUEST_EXISTS: ['Уже есть действующий запрос оплаты.', 'Белсенді төлем сұрауы бар.'],
+  PAYMENT_REQUEST_LOCKED: [
+    'Запрос уже обработан. Обновите заявку.',
+    'Сұрау өңделген. Өтінімді жаңартыңыз.',
+  ],
+  PAYMENT_REVIEW_PENDING: [
+    'Сначала проверьте чек доплаты или верните его тренеру. До этого менять состав нельзя.',
+    'Алдымен қосымша төлем түбіртегін тексеріңіз немесе жаттықтырушыға қайтарыңыз. Оған дейін құрамды өзгертуге болмайды.',
+  ],
+  NAME_REQUIRED: [
+    'Заполните имя, фамилию и название команды: одни пробелы не допускаются.',
+    'Атын, тегін және команда атауын толтырыңыз: тек бос орындар енгізуге болмайды.',
+  ],
+  COACH_SUBMISSION_OWNER_REQUIRED: [
+    'Отправить заявку и подтвердить согласие должен сам тренер. Администратор может внести отдельную ручную заявку.',
+    'Өтінімді жіберіп, келісімді жаттықтырушының өзі растауы керек. Әкімші бөлек қолмен өтінім енгізе алады.',
   ],
   PAYMENT_REFERENCE_REQUIRED: [
     'Укажите номер фактической банковской операции.',

@@ -389,6 +389,7 @@ model CoachApplication {
  paidById String?
  paidAt DateTime?
  rows Json
+ rowReviews Json @default("{}")
  conditions Json?
  responsibility Json?
  submittedAt DateTime?
@@ -396,6 +397,8 @@ model CoachApplication {
  reviewNote String @default("")
  createdAt DateTime @default(now())
  updatedAt DateTime @default(now()) @updatedAt
+ paymentRequests CoachPaymentRequest[]
+ notifications CoachNotification[]
  requests CoachRequest[]
  submissions CoachSubmission[]
  payments CoachPayment[]
@@ -451,4 +454,44 @@ model CoachPayment {
  amountTenge Int
  actorId String
  createdAt DateTime @default(now())
+}
+
+model CoachPaymentRequest {
+ id String @id
+ applicationId String
+ application CoachApplication @relation(fields:[applicationId],references:[id],onDelete:Cascade)
+ amountTenge Int
+ targetAmount Int
+ paidBefore Int
+ conditions Json
+ status String @default("REQUESTED")
+ note String @default("")
+ createdById String
+ createdAt DateTime @default(now())
+ updatedAt DateTime @default(now()) @updatedAt
+ receipts CoachPaymentReceipt[]
+ @@index([applicationId,createdAt])
+}
+model CoachPaymentReceipt {
+ id String @id
+ requestId String
+ request CoachPaymentRequest @relation(fields:[requestId],references:[id],onDelete:Cascade)
+ bytes Bytes
+ mime String
+ uploadedById String
+ createdAt DateTime @default(now())
+ @@index([requestId,createdAt])
+}
+model CoachNotification {
+ id String @id @default(uuid())
+ applicationId String
+ application CoachApplication @relation(fields:[applicationId],references:[id],onDelete:Cascade)
+ userId String
+ kind String
+ message String @default("")
+ data Json
+ readAt DateTime?
+ createdAt DateTime @default(now())
+ @@index([userId,createdAt])
+ @@index([userId,readAt])
 }

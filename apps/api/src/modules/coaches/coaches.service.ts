@@ -28,6 +28,10 @@ import {
   validateSettings,
 } from './coach-model.js';
 import type {
+  ReviewApplicationRowDto,
+  PaymentRequestDto,
+  SupplementReceiptDto,
+  PaymentRequestActionDto,
   AmendApplicationDto,
   AcceptRowDto,
   ApplicationDraftDto,
@@ -113,6 +117,53 @@ export class CoachesService {
   }
   private revision(actual: number, expected: number) {
     if (actual !== expected) throw new ConflictException('VERSION_CONFLICT');
+  }
+  private async notify(
+    tx: Prisma.TransactionClient,
+    app: { id: string; coachId: string | null },
+    kind: string,
+    message = '',
+    data: Record<string, unknown> = {},
+  ) {
+    if (!app.coachId) return;
+    await tx.coachNotification.create({
+      data: { applicationId: app.id, userId: app.coachId, kind, message, data: json(data) },
+    });
+  }
+  async notifications(user: Principal) {
+    this.coach(user);
+    return this.db.$transaction(async (tx) => {
+      await assertSessionIdentity(tx, user, false);
+      return tx.coachNotification.findMany({
+        where: { userId: user.id },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        include: {
+          application: { select: { clubName: true, tournament: { select: { name: true } } } },
+        },
+      });
+    });
+  }
+  async readNotification(id: string, dto: CoachCommandDto, user: Principal) {
+    return this.db.$transaction(async (tx) => {
+      await assertSessionIdentity(tx, user);
+      const n = await tx.coachNotification.findFirst({ where: { id, userId: user.id } });
+      if (!n) throw new NotFoundException('NOTIFICATION_NOT_FOUND');
+      return this.record(
+        tx,
+        user,
+        n.applicationId,
+        { ...dto, notificationId: id },
+        'NOTIFICATION_READ',
+        async () => {
+          await tx.coachNotification.updateMany({
+            where: { id, userId: user.id, readAt: null },
+            data: { readAt: new Date() },
+          });
+          const saved = await tx.coachNotification.findUniqueOrThrow({ where: { id } });
+          return { id, readAt: saved.readAt?.toISOString() ?? null };
+        },
+      );
+    });
   }
   private async withCurrentEntries<
     T extends {
@@ -501,6 +552,19 @@ export class CoachesService {
             ? { tournamentId, OR: [{ source: 'ADMIN' }, { status: { not: 'DRAFT' } }] }
             : { coachId: user.id },
           include: {
+            paymentRequests: {
+              orderBy: { createdAt: 'desc' },
+              include: {
+                receipts: {
+                  select: { id: true, mime: true, createdAt: true },
+                  orderBy: { createdAt: 'desc' },
+                },
+              },
+            },
+            payments: {
+              select: { id: true, amountTenge: true, createdAt: true },
+              orderBy: { createdAt: 'asc' },
+            },
             requests: { orderBy: { createdAt: 'desc' } },
             tournament: {
               select: {
@@ -518,6 +582,20 @@ export class CoachesService {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
+  }
+  private validateRows(rows: ApplicationDraftDto['rows']) {
+    const duplicateKeys = new Set<string>();
+    for (const row of rows) {
+      const key = JSON.stringify([
+        normalizedName(row.firstName),
+        normalizedName(row.lastName),
+        row.birthYear,
+      ]);
+      if (duplicateKeys.has(key)) throw new BadRequestException('DUPLICATE_ROWS');
+      duplicateKeys.add(key);
+      if (!row.firstName.trim() || !row.lastName.trim())
+        throw new BadRequestException('NAME_REQUIRED');
+    }
   }
   async draft(applicationId: string, dto: ApplicationDraftDto, user: Principal) {
     this.coach(user);
@@ -572,20 +650,10 @@ export class CoachesService {
         });
         if (dto.rows.some((r) => !categories.some((c) => c.id === r.categoryId)))
           throw new BadRequestException('CATEGORY_NOT_FOUND');
-        const duplicateKeys = new Set<string>();
-        for (const row of dto.rows) {
-          const key = JSON.stringify([
-            normalizedName(row.firstName),
-            normalizedName(row.lastName),
-            row.birthYear,
-          ]);
-          if (duplicateKeys.has(key)) throw new BadRequestException('DUPLICATE_ROWS');
-          duplicateKeys.add(key);
-          if (!row.firstName.trim() || !row.lastName.trim())
-            throw new BadRequestException('NAME_REQUIRED');
-        }
+        this.validateRows(dto.rows);
         if (
-          old?.paymentStatus === 'PAID' &&
+          old &&
+          (old.paymentStatus === 'PAID' || (old.paidAmount ?? 0) > 0) &&
           (old.conditions as { priceUnit: string })?.priceUnit === 'ATHLETE' &&
           applicationRows(old.rows).length !== dto.rows.length
         )
@@ -594,6 +662,7 @@ export class CoachesService {
           coachName: manual ? dto.coachName.trim() : user.name,
           clubName: dto.clubName.trim(),
           rows: json(dto.rows),
+          rowReviews: {},
           status: 'DRAFT',
           revision: old ? { increment: 1 } : 1,
         };
@@ -620,7 +689,7 @@ export class CoachesService {
     const s = settings(t.registrationSettings);
     if (!s) throw new ConflictException('REGISTRATION_NOT_CONFIGURED');
     const conditions =
-      app.paymentStatus === 'PAID' && app.conditions
+      (app.paymentStatus === 'PAID' || (app.paidAmount ?? 0) > 0) && app.conditions
         ? app.conditions
         : quotedTerms(s, applicationRows(app.rows).length);
     return { conditions, termsHash: digest(conditions), revision: app.revision };
@@ -639,6 +708,8 @@ export class CoachesService {
       return this.record(tx, user, id, command, 'SUBMIT', async () => {
         const app = await this.application(tx, id, user);
         this.revision(app.revision, dto.expectedRevision);
+        if (app.source === 'COACH' && app.coachId !== user.id)
+          throw new ForbiddenException('COACH_SUBMISSION_OWNER_REQUIRED');
         if (app.status !== 'DRAFT') throw new ConflictException('APPLICATION_SUBMITTED_LOCKED');
         if (!dto.accepted) throw new BadRequestException('RESPONSIBILITY_REQUIRED');
         const t = await tx.tournament.findUniqueOrThrow({ where: { id: app.tournamentId } });
@@ -652,12 +723,23 @@ export class CoachesService {
         )
           throw new ConflictException('REGISTRATION_CLOSED');
         const conditions =
-          app.paymentStatus === 'PAID' && app.conditions
+          (app.paymentStatus === 'PAID' || (app.paidAmount ?? 0) > 0) && app.conditions
             ? app.conditions
             : quotedTerms(s, applicationRows(app.rows).length);
         if (dto.termsHash !== digest(conditions)) throw new ConflictException('TERMS_CHANGED');
-        if (app.paymentStatus !== 'PAID' && !file)
+        if (
+          app.paymentStatus !== 'PAID' &&
+          !(app.source === 'COACH' && (app.paidAmount ?? 0) > 0) &&
+          !file
+        )
           throw new ConflictException('PAYMENT_RECEIPT_REQUIRED');
+        if (
+          app.source === 'COACH' &&
+          (app.paidAmount ?? 0) > 0 &&
+          app.paymentStatus !== 'PAID' &&
+          file
+        )
+          throw new ConflictException('SUPPLEMENT_REQUEST_REQUIRED');
         const receipt = file
           ? {
               paymentReceiptBytes: encryptIdentity(file.bytes, 'receipt:' + id),
@@ -684,7 +766,12 @@ export class CoachesService {
           data: {
             status: 'SUBMITTED',
             ...receipt,
-            ...(app.paymentStatus !== 'PAID' ? { paymentStatus: 'CHECKING' } : {}),
+            ...(app.paymentStatus !== 'PAID'
+              ? {
+                  paymentStatus:
+                    app.source === 'COACH' && (app.paidAmount ?? 0) > 0 ? 'UNPAID' : 'CHECKING',
+                }
+              : {}),
             conditions: json(conditions),
             responsibility: {
               accepted: true,
@@ -725,6 +812,7 @@ export class CoachesService {
               : {}),
           },
         });
+        await this.notify(tx, app, 'SUBMITTED');
         return { id, revision: result.revision };
       });
     });
@@ -736,6 +824,8 @@ export class CoachesService {
       return this.record(tx, user, id, dto, 'PAYMENT_REPORT', async () => {
         const a = await this.application(tx, id, user);
         this.revision(a.revision, dto.expectedRevision);
+        if (a.source === 'COACH' && (a.paidAmount ?? 0) > 0)
+          throw new ConflictException('SUPPLEMENT_REQUEST_REQUIRED');
         if (a.status !== 'SUBMITTED' || a.paymentStatus === 'PAID')
           throw new ConflictException('PAYMENT_REPORT_LOCKED');
         const app = await tx.coachApplication.update({
@@ -781,6 +871,30 @@ export class CoachesService {
         if (app.status !== 'SUBMITTED' || app.paymentStatus === 'PAID' || !app.conditions)
           throw new ConflictException('PAYMENT_LOCKED');
         const quote = app.conditions as { amountTenge: number; recipient: string };
+        const openRequest = await tx.coachPaymentRequest.findFirst({
+          where: { applicationId: id, status: { in: ['REQUESTED', 'CHECKING'] } },
+        });
+        const request = dto.paymentRequestId
+          ? await tx.coachPaymentRequest.findFirst({
+              where: { id: dto.paymentRequestId, applicationId: id },
+            })
+          : null;
+        if (
+          (app.source === 'COACH' && (app.paidAmount ?? 0) > 0) ||
+          openRequest ||
+          dto.paymentRequestId
+        ) {
+          if (
+            !request ||
+            request.status !== 'CHECKING' ||
+            request.amountTenge !== dto.amountTenge ||
+            request.targetAmount !== quote.amountTenge ||
+            request.paidBefore !== (app.paidAmount ?? 0)
+          )
+            throw new ConflictException('SUPPLEMENT_REQUEST_REQUIRED');
+          if (!(await tx.coachPaymentReceipt.count({ where: { requestId: request.id } })))
+            throw new ConflictException('PAYMENT_RECEIPT_REQUIRED');
+        }
         if (dto.amountTenge !== quote.amountTenge - (app.paidAmount ?? 0))
           throw new BadRequestException('PAYMENT_AMOUNT_MISMATCH');
         if (dto.transactionReference.trim().length < 3)
@@ -804,6 +918,12 @@ export class CoachesService {
             revision: { increment: 1 },
           },
         });
+        if (request)
+          await tx.coachPaymentRequest.update({
+            where: { id: request.id },
+            data: { status: 'CONFIRMED' },
+          });
+        await this.notify(tx, app, 'PAYMENT_CONFIRMED', '', { amountTenge: dto.amountTenge });
         return { id, revision: result.revision };
       });
     });
@@ -826,6 +946,16 @@ export class CoachesService {
             revision: { increment: 1 },
           },
         });
+        await tx.coachPaymentRequest.updateMany({
+          where: { applicationId: id, status: { in: ['REQUESTED', 'CHECKING'] } },
+          data: { status: 'CANCELLED' },
+        });
+        await this.notify(
+          tx,
+          app,
+          dto.action === 'RETURN' ? 'NEEDS_CHANGES' : 'CANCELLED',
+          dto.note,
+        );
         return { id, revision: result.revision };
       });
     });
@@ -845,10 +975,49 @@ export class CoachesService {
       reason: 'Заявка ' + app.id,
     };
   }
+  private assertRowReview(app: { rowReviews: Prisma.JsonValue }, rowId: string) {
+    const review = (app.rowReviews as Record<string, { status: string }> | null)?.[rowId];
+    if (review && review.status !== 'PENDING') throw new ConflictException('ROW_REVIEW_REQUIRED');
+  }
+  async reviewRow(id: string, rowId: string, dto: ReviewApplicationRowDto, user: Principal) {
+    const initial = await this.application(this.db, id, user, true);
+    return this.db.$transaction(async (tx) => {
+      await lockAdminMutation(tx, user, initial.tournamentId);
+      await tx.$queryRaw`SELECT id FROM "CoachApplication" WHERE id=${id} FOR UPDATE`;
+      return this.record(tx, user, id, { ...dto, rowId }, 'ROW_REVIEW', async () => {
+        const app = await this.application(tx, id, user, true);
+        this.revision(app.revision, dto.expectedRevision);
+        const row = applicationRows(app.rows).find((r) => r.id === rowId);
+        if (app.status !== 'SUBMITTED' || !row || row.entryId)
+          throw new ConflictException('APPLICATION_REVIEW_LOCKED');
+        const reviews = {
+          ...(app.rowReviews as Record<string, unknown>),
+          [rowId]: {
+            status: dto.status,
+            note: dto.note ?? '',
+            actorId: user.id,
+            createdAt: new Date().toISOString(),
+          },
+        };
+        const saved = await tx.coachApplication.update({
+          where: { id },
+          data: { rowReviews: json(reviews), revision: { increment: 1 } },
+        });
+        await this.notify(tx, app, 'ROW_REVIEW', dto.note ?? '', {
+          rowId,
+          status: dto.status,
+          firstName: row.firstName,
+          lastName: row.lastName,
+        });
+        return { id: rowId, revision: saved.revision };
+      });
+    });
+  }
   async rowPreview(id: string, rowId: string, clubId: string, user: Principal) {
     const a = await this.application(this.db, id, user, true);
     if (a.status !== 'SUBMITTED' || a.paymentStatus !== 'PAID' || !a.responsibility)
       throw new ConflictException('PAID_SUBMITTED_APPLICATION_REQUIRED');
+    this.assertRowReview(a, rowId);
     const preview = await this.adjustments.preview(
       a.tournamentId,
       this.addDto(a, rowId, clubId),
@@ -867,6 +1036,7 @@ export class CoachesService {
           this.revision(app.revision, dto.expectedRevision);
           if (app.status !== 'SUBMITTED' || app.paymentStatus !== 'PAID' || !app.responsibility)
             throw new ConflictException('PAID_SUBMITTED_APPLICATION_REQUIRED');
+          this.assertRowReview(app, rowId);
           const add = this.addDto(app, rowId, dto.clubId);
           const hex = digest(['application-roster', dto.id]);
           const commandId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
@@ -891,6 +1061,12 @@ export class CoachesService {
               status: rows.every((r) => r.entryId) ? 'ACCEPTED' : 'SUBMITTED',
               revision: { increment: 1 },
             },
+          });
+          await this.notify(tx, app, 'ENTRY_ACCEPTED', '', {
+            entryId: add.proposedEntryId,
+            firstName: applicationRows(app.rows).find((r) => r.id === rowId)?.firstName,
+            lastName: applicationRows(app.rows).find((r) => r.id === rowId)?.lastName,
+            complete: updated.status === 'ACCEPTED',
           });
           await enqueueLive(tx, { tournamentId: app.tournamentId, kind: 'roster' });
           return {
@@ -946,6 +1122,13 @@ export class CoachesService {
             resolvedAt: new Date(),
           },
         });
+        await this.notify(
+          tx,
+          a,
+          dto.status === 'RESOLVED' ? 'REQUEST_RESOLVED' : 'REQUEST_REJECTED',
+          dto.resolution,
+          { requestId },
+        );
         return { id: requestId };
       });
     });
@@ -1009,6 +1192,10 @@ export class CoachesService {
         const t = await tx.tournament.findUniqueOrThrow({ where: { id: app.tournamentId } });
         if (t.archivedAt || t.status === 'FINISHED')
           throw new ConflictException('TOURNAMENT_READ_ONLY');
+        if (
+          await tx.coachPaymentRequest.count({ where: { applicationId: id, status: 'CHECKING' } })
+        )
+          throw new ConflictException('PAYMENT_REVIEW_PENDING');
         const previous = applicationRows(app.rows);
         for (const old of previous.filter((r) => r.entryId)) {
           const next = dto.rows.find((r) => r.id === old.id);
@@ -1020,6 +1207,7 @@ export class CoachesService {
         });
         if (dto.rows.some((r) => !categories.some((c) => c.id === r.categoryId)))
           throw new BadRequestException('CATEGORY_NOT_FOUND');
+        this.validateRows(dto.rows);
         const rows = dto.rows.map((row) => ({
           ...row,
           ...(previous.find((r) => r.id === row.id)?.entryId
@@ -1047,6 +1235,17 @@ export class CoachesService {
             coachName: dto.coachName.trim(),
             clubName: dto.clubName.trim(),
             rows: json(rows),
+            rowReviews: json(
+              Object.fromEntries(
+                Object.entries((app.rowReviews ?? {}) as Record<string, unknown>).filter(
+                  ([rowId]) => {
+                    const old = previous.find((r) => r.id === rowId),
+                      next = rows.find((r) => r.id === rowId);
+                    return old && next && isDeepStrictEqual(json(old), json(next));
+                  },
+                ),
+              ),
+            ),
             conditions: json(conditions),
             responsibility,
             revision: { increment: 1 },
@@ -1069,8 +1268,183 @@ export class CoachesService {
             identityMime: original?.identityMime,
           },
         });
+        await tx.coachPaymentRequest.updateMany({
+          where: { applicationId: id, status: 'REQUESTED' },
+          data: { status: 'CANCELLED' },
+        });
+        await this.notify(tx, app, 'ADMIN_AMENDED', dto.responsibilityBasis ?? '', {
+          amountTenge: conditions.amountTenge,
+          paidAmount: app.paidAmount ?? 0,
+        });
         return { id, revision: updated.revision };
       });
+    });
+  }
+
+  async requestPayment(id: string, dto: PaymentRequestDto, user: Principal) {
+    const initial = await this.application(this.db, id, user, true);
+    return this.db.$transaction(async (tx) => {
+      await lockAdminMutation(tx, user, initial.tournamentId);
+      await tx.$queryRaw`SELECT id FROM "CoachApplication" WHERE id=${id} FOR UPDATE`;
+      return this.record(tx, user, id, dto, 'PAYMENT_REQUEST', async () => {
+        const app = await this.application(tx, id, user, true);
+        this.revision(app.revision, dto.expectedRevision);
+        const t = await tx.tournament.findUniqueOrThrow({ where: { id: app.tournamentId } });
+        if (t.archivedAt || t.status === 'FINISHED')
+          throw new ConflictException('TOURNAMENT_READ_ONLY');
+        const target = (app.conditions as { amountTenge?: number } | null)?.amountTenge ?? 0;
+        const amount = target - (app.paidAmount ?? 0);
+        if (app.source !== 'COACH' || app.status !== 'SUBMITTED' || amount <= 0)
+          throw new ConflictException('SUPPLEMENT_NOT_REQUIRED');
+        if (
+          await tx.coachPaymentRequest.count({
+            where: { applicationId: id, status: { in: ['REQUESTED', 'CHECKING'] } },
+          })
+        )
+          throw new ConflictException('PAYMENT_REQUEST_EXISTS');
+        const invoice = await tx.coachPaymentRequest.create({
+          data: {
+            id: dto.id,
+            applicationId: id,
+            amountTenge: amount,
+            targetAmount: target,
+            paidBefore: app.paidAmount ?? 0,
+            conditions: app.conditions!,
+            note: dto.note ?? '',
+            createdById: user.id,
+          },
+        });
+        const updated = await tx.coachApplication.update({
+          where: { id },
+          data: { revision: { increment: 1 } },
+        });
+        await this.notify(tx, app, 'PAYMENT_REQUESTED', dto.note ?? '', {
+          requestId: invoice.id,
+          amountTenge: amount,
+        });
+        return { id: invoice.id, revision: updated.revision, amountTenge: amount };
+      });
+    });
+  }
+  async uploadSupplement(
+    id: string,
+    requestId: string,
+    dto: SupplementReceiptDto,
+    user: Principal,
+  ) {
+    const file = readFileData(dto.receiptData);
+    const command = { ...dto, requestId, receiptData: digest(dto.receiptData) };
+    return this.db.$transaction(async (tx) => {
+      await assertSessionIdentity(tx, user);
+      await tx.$queryRaw`SELECT id FROM "CoachApplication" WHERE id=${id} FOR UPDATE`;
+      return this.record(tx, user, id, command, 'SUPPLEMENT_RECEIPT', async () => {
+        const app = await this.application(tx, id, user);
+        if (app.source !== 'COACH' || app.coachId !== user.id)
+          throw new ForbiddenException('COACH_SUBMISSION_OWNER_REQUIRED');
+        this.revision(app.revision, dto.expectedRevision);
+        const t = await tx.tournament.findUniqueOrThrow({ where: { id: app.tournamentId } });
+        if (t.archivedAt || t.status === 'FINISHED')
+          throw new ConflictException('TOURNAMENT_READ_ONLY');
+        const invoice = await tx.coachPaymentRequest.findFirst({
+          where: { id: requestId, applicationId: id, status: 'REQUESTED' },
+        });
+        if (
+          !invoice ||
+          app.status !== 'SUBMITTED' ||
+          invoice.targetAmount !== (app.conditions as { amountTenge: number })?.amountTenge ||
+          invoice.paidBefore !== (app.paidAmount ?? 0)
+        )
+          throw new ConflictException('SUPPLEMENT_REQUEST_REQUIRED');
+        await tx.coachPaymentReceipt.create({
+          data: {
+            id: dto.id,
+            requestId,
+            bytes: encryptIdentity(file.bytes, 'supplement:' + requestId),
+            mime: file.mime,
+            uploadedById: user.id,
+          },
+        });
+        await tx.coachPaymentRequest.update({
+          where: { id: requestId },
+          data: { status: 'CHECKING' },
+        });
+        const updated = await tx.coachApplication.update({
+          where: { id },
+          data: { paymentStatus: 'CHECKING', revision: { increment: 1 } },
+        });
+        await this.notify(tx, app, 'RECEIPT_RECEIVED', '', { requestId });
+        return { id: dto.id, revision: updated.revision };
+      });
+    });
+  }
+  async paymentRequestAction(
+    id: string,
+    requestId: string,
+    dto: PaymentRequestActionDto,
+    user: Principal,
+  ) {
+    const initial = await this.application(this.db, id, user, true);
+    return this.db.$transaction(async (tx) => {
+      await lockAdminMutation(tx, user, initial.tournamentId);
+      await tx.$queryRaw`SELECT id FROM "CoachApplication" WHERE id=${id} FOR UPDATE`;
+      return this.record(
+        tx,
+        user,
+        id,
+        { ...dto, requestId },
+        'PAYMENT_REQUEST_ACTION',
+        async () => {
+          const app = await this.application(tx, id, user, true);
+          this.revision(app.revision, dto.expectedRevision);
+          const invoice = await tx.coachPaymentRequest.findFirst({
+            where: { id: requestId, applicationId: id, status: { in: ['REQUESTED', 'CHECKING'] } },
+          });
+          if (!invoice || (dto.action === 'RETURN' && invoice.status !== 'CHECKING'))
+            throw new ConflictException('PAYMENT_REQUEST_LOCKED');
+          await tx.coachPaymentRequest.update({
+            where: { id: requestId },
+            data: {
+              status: dto.action === 'CANCEL' ? 'CANCELLED' : 'REQUESTED',
+              note: dto.note ?? '',
+            },
+          });
+          const updated = await tx.coachApplication.update({
+            where: { id },
+            data: { paymentStatus: 'UNPAID', revision: { increment: 1 } },
+          });
+          await this.notify(
+            tx,
+            app,
+            dto.action === 'RETURN' ? 'PAYMENT_RECEIPT_RETURNED' : 'PAYMENT_REQUEST_CANCELLED',
+            dto.note ?? '',
+            { requestId },
+          );
+          return { id: requestId, revision: updated.revision };
+        },
+      );
+    });
+  }
+  async supplementReceipt(id: string, requestId: string, receiptId: string, user: Principal) {
+    return this.db.$transaction(async (tx) => {
+      await assertSessionIdentity(tx, user, false);
+      const app = await this.application(tx, id, user);
+      const receipt = await tx.coachPaymentReceipt.findFirst({
+        where: { id: receiptId, requestId, request: { applicationId: id } },
+      });
+      if (!receipt) throw new NotFoundException('DOCUMENT_NOT_FOUND');
+      await tx.auditEvent.create({
+        data: {
+          actorId: user.id,
+          tournamentId: app.tournamentId,
+          entityId: receiptId,
+          action: 'COACH_SUPPLEMENT_RECEIPT_VIEWED',
+          payload: { applicationId: id, requestId },
+        },
+      });
+      return {
+        mime: receipt.mime,
+        bytes: decryptIdentity(receipt.bytes, 'supplement:' + requestId),
+      };
     });
   }
 }

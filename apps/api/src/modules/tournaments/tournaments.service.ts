@@ -90,7 +90,15 @@ export class TournamentsService {
                 draw: { include: { contests: { include: { events: true, attempts: true } } } },
               },
             },
-            coachApplications: { include: { requests: true, submissions: true, payments: true } },
+            coachApplications: {
+              include: {
+                requests: true,
+                submissions: true,
+                payments: true,
+                paymentRequests: { include: { receipts: true } },
+                notifications: true,
+              },
+            },
             clubs: true,
             tatamis: { include: { invitations: true } },
             rosterCommands: true,

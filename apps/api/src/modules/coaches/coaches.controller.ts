@@ -16,6 +16,11 @@ import type { AuthRequest, Principal, CookieResponse } from '../auth/auth.types.
 import { CoachesService } from './coaches.service.js';
 import { PhoneVerificationService } from './phone-verification.service.js';
 import {
+  ReviewApplicationRowDto,
+  PaymentRequestDto,
+  SupplementReceiptDto,
+  PaymentRequestActionDto,
+  CoachCommandDto,
   AmendApplicationDto,
   AcceptRowDto,
   AcceptRowPreviewDto,
@@ -342,5 +347,79 @@ export class CoachesController {
     @CurrentUser() user: Principal,
   ) {
     return this.service.directoryDetail(id, 'manual', user);
+  }
+  @Header('Cache-Control', 'no-store') @Get('notifications') notifications(
+    @CurrentUser() user: Principal,
+  ) {
+    return this.service.notifications(user);
+  }
+  @Header('Cache-Control', 'no-store') @Post('notifications/:id/read') readNotification(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CoachCommandDto,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.service.readNotification(id, dto, user);
+  }
+  @Header('Cache-Control', 'no-store') @Post('applications/:id/payment-requests') requestPayment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: PaymentRequestDto,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.service.requestPayment(id, dto, user);
+  }
+  @Header('Cache-Control', 'no-store')
+  @Post('applications/:id/payment-requests/:requestId/receipt')
+  uploadSupplement(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+    @Body() dto: SupplementReceiptDto,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.service.uploadSupplement(id, requestId, dto, user);
+  }
+  @Header('Cache-Control', 'no-store')
+  @Post('applications/:id/payment-requests/:requestId/command')
+  paymentRequestAction(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+    @Body() dto: PaymentRequestActionDto,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.service.paymentRequestAction(id, requestId, dto, user);
+  }
+  @Header('Cache-Control', 'no-store')
+  @Get('applications/:id/payment-requests/:requestId/receipts/:receiptId')
+  async supplementReceipt(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+    @Param('receiptId', ParseUUIDPipe) receiptId: string,
+    @CurrentUser() user: Principal,
+    @Res() res: { setHeader: (key: string, value: string) => void; send: (data: Buffer) => void },
+  ) {
+    const file = await this.service.supplementReceipt(id, requestId, receiptId, user);
+    res.setHeader('Content-Type', file.mime);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="supplement-receipt.' +
+        (file.mime === 'application/pdf'
+          ? 'pdf'
+          : file.mime === 'image/png'
+            ? 'png'
+            : file.mime === 'image/webp'
+              ? 'webp'
+              : 'jpg') +
+        '"',
+    );
+    res.send(file.bytes);
+  }
+  @Header('Cache-Control', 'no-store') @Post('applications/:id/rows/:rowId/review') reviewRow(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('rowId', ParseUUIDPipe) rowId: string,
+    @Body() dto: ReviewApplicationRowDto,
+    @CurrentUser() user: Principal,
+  ) {
+    return this.service.reviewRow(id, rowId, dto, user);
   }
 }

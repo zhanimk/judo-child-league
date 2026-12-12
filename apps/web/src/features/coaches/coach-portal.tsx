@@ -14,6 +14,7 @@ import { coachMessage, fileData, type Application, type CoachTournament } from '
 import '../../components/layout/platform.css';
 import './coaches.css';
 import { pollSnapshots } from '../../shared/live/snapshot-poller';
+import { CoachNotifications } from './coach-notifications';
 import { CoachIcon } from './coach-icon';
 import { ProfileAgreement } from './profile-agreement';
 import { CoachTournamentCard } from './tournament-card';
@@ -32,9 +33,14 @@ type Profile = {
 export function CoachPortal() {
   const { text, locale } = useLanguage(),
     router = useRouter();
-  const [section, setSection] = useState<
-    'overview' | 'tournaments' | 'applications' | 'profile' | 'security'
+  const [section, updateSection] = useState<
+    'overview' | 'tournaments' | 'applications' | 'notifications' | 'profile' | 'security'
   >('overview');
+  const [privatePending, setPrivatePending] = useState(false);
+  function setSection(next: typeof section) {
+    if (!privatePending) updateSection(next);
+  }
+  const [unread, setUnread] = useState(0);
   const [syncFailed, setSyncFailed] = useState(false);
   const [selectedTournament, setSelectedTournament] = useState('');
   const [applicationFilter, setApplicationFilter] = useState('ALL');
@@ -138,7 +144,7 @@ export function CoachPortal() {
       setUploading(false);
     }
   }
-  const blocked = command.blocked || uploading || !user;
+  const blocked = command.blocked || uploading || privatePending || !user;
   if (!user)
     return (
       <main className="coach-shell">
@@ -157,6 +163,7 @@ export function CoachPortal() {
   ).length;
   const shownApplications = applications.filter(
     (a) =>
+      privatePending ||
       applicationFilter === 'ALL' ||
       (applicationFilter === 'ACTION'
         ? a.status === 'DRAFT' ||
@@ -168,6 +175,11 @@ export function CoachPortal() {
     { id: 'overview', icon: 'home', label: text('Обзор', 'Шолу') },
     { id: 'tournaments', icon: 'trophy', label: text('Турниры', 'Турнирлер') },
     { id: 'applications', icon: 'file', label: text('Мои заявки', 'Менің өтінімдерім') },
+    {
+      id: 'notifications',
+      icon: 'file',
+      label: text('Уведомления', 'Хабарламалар') + (unread ? ' · ' + unread : ''),
+    },
     { id: 'profile', icon: 'profile', label: text('Профиль и документы', 'Профиль мен құжаттар') },
     { id: 'security', icon: 'lock', label: text('Безопасность', 'Қауіпсіздік') },
   ] as const;
@@ -242,7 +254,7 @@ export function CoachPortal() {
         </div>
       )}
       {shownApplications.map((a) => (
-        <div key={a.id} className="coach-application-wrap">
+        <div key={a.id} id={'coach-application-' + a.id} className="coach-application-wrap">
           <div className="coach-application-tournament-status">
             <span
               className={`coach-badge coach-badge--${tournamentPhase(a.tournament ?? {}).toLowerCase()}`}
@@ -259,6 +271,7 @@ export function CoachPortal() {
             }}
             onCommand={command.send}
             onSubmitted={refresh}
+            onSubmittingChange={setPrivatePending}
           />
         </div>
       ))}
@@ -283,6 +296,7 @@ export function CoachPortal() {
                 key={item.id}
                 className={section === item.id ? 'active' : ''}
                 aria-current={section === item.id ? 'page' : undefined}
+                disabled={privatePending}
                 onClick={() => setSection(item.id)}
               >
                 <CoachIcon name={item.icon} />
@@ -319,7 +333,7 @@ export function CoachPortal() {
               )}
               <button
                 className="coach-icon-button"
-                disabled={uploading || command.busy}
+                disabled={privatePending || uploading || command.busy}
                 aria-label={text('Выйти', 'Шығу')}
                 title={text('Выйти', 'Шығу')}
                 onClick={() =>
@@ -352,7 +366,7 @@ export function CoachPortal() {
               <div className="coach-actions">
                 <button
                   className="coach-icon-button"
-                  disabled={command.busy}
+                  disabled={privatePending || command.busy}
                   aria-label={text('Обновить данные', 'Деректерді жаңарту')}
                   onClick={() =>
                     void refresh().catch((e) => setError(coachMessage(e, locale === 'kk')))
@@ -504,6 +518,25 @@ export function CoachPortal() {
                   <div className="coach-overview-applications">{applicationsView}</div>
                 )}
               </>
+            )}
+            {user && (
+              <CoachNotifications
+                key={user.id}
+                userId={user.id}
+                active={section === 'notifications'}
+                onUnread={setUnread}
+                onOpen={(id) => {
+                  setApplicationFilter('ALL');
+                  setSection('applications');
+                  setTimeout(
+                    () =>
+                      document
+                        .getElementById('coach-application-' + id)
+                        ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+                    0,
+                  );
+                }}
+              />
             )}
             {section === 'applications' && <div ref={applicationAnchor}>{applicationsView}</div>}
             {section === 'profile' && (

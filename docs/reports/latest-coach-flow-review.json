@@ -1,0 +1,34 @@
+{
+  "passed": true,
+  "checks": [
+    "trainer draft, encrypted identity, submission lock, no duplicate second application, immutable agreement and own-only access",
+    "manual application without phone/account: responsibility basis, unpaid admission blocked, payment checked before atomic acceptance",
+    "administrator supplements an accepted paid team, preserves accepted Entry and original signature; per-athlete difference must be paid",
+    "fixed team price covers administrator additions; trainer can only request changes after sending",
+    "phone registration/reset use provider approval; verification is one-use, wrong codes fail, reset revokes sessions, no admin role self-assignment",
+    "tournament CREATE persists initial registration settings atomically and retains ordinary creation without them",
+    "deleting a tournament keeps the bank transaction unavailable for reuse",
+    "coach keeps tournament and application history after registration closes, the event starts, finishes and is archived",
+    "coach directory details isolate organizer tournaments and manual applications",
+    "profile agreement requires identity, explicit consent, current terms, versions and records immutable submission evidence",
+    "submission atomically requires a receipt, encrypts evidence, redacts command payload and checks private downloads",
+    "administrator amendments reject blank names and duplicate athletes without modifying payments, rows or history",
+    "returned paid application keeps its confirmed payment and accepted tariff when the trainer corrects names and resubmits",
+    "one bank reference submitted concurrently in different tournaments is credited only once",
+    "real HTTP coach-to-admin flow: validation, private receipt, concurrent retries, payment then atomic sporting admission",
+    "coach supplementary payment requires an admin request, immutable private receipts, reviewed exact balance, notifications and admission",
+    "admin cancels or supersedes an unpaid request; stale uploads fail without deleting history",
+    "part-paid returned coach application sends corrections without a second initial payment and cannot bypass an admin supplement request"
+  ],
+  "schema": "qa_coaches_5966eab4a51147648a0265ab500a89f0",
+  "reviewDate": "2026-12-12",
+  "browserUsed": false,
+  "localMigrationApplied": true,
+  "verifiedBackupTables": 32,
+  "limits": [
+    "No real SMS sent.",
+    "No real bank transfers or automated bank verification.",
+    "Browser checks intentionally not run."
+  ],
+  "fullCheckPassed": true
+}

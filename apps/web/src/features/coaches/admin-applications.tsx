@@ -1,4 +1,5 @@
 'use client';
+import { AdminPaymentRequests } from './admin-payment-requests';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CoachIcon } from './coach-icon';
@@ -49,6 +50,7 @@ function RowReview({
   send: Send;
 }) {
   const { text, locale } = useLanguage();
+  const [rowNote, setRowNote] = useState('');
   const [clubId, setClub] = useState(''),
     [preview, setPreview] = useState<{ data: Preview; clubId: string } | null>(null),
     [accepted, setAccepted] = useState(false),
@@ -65,6 +67,45 @@ function RowReview({
         {admitted?.lastName ?? row.lastName} {admitted?.firstName ?? row.firstName} ·{' '}
         {admitted?.categoryName ?? t.categories.find((c) => c.id === row.categoryId)?.name}
       </h4>
+      {!row.entryId && a.status === 'SUBMITTED' && (
+        <div className="coach-row-review">
+          {a.rowReviews?.[row.id]?.note && (
+            <p className="coach-notice">{a.rowReviews[row.id].note}</p>
+          )}
+          <label>
+            {text('Сообщение тренеру по спортсмену', 'Спортшы туралы жаттықтырушыға хабарлама')}
+            <textarea
+              disabled={disabled}
+              maxLength={1000}
+              value={rowNote}
+              onChange={(e) => setRowNote(e.target.value)}
+            />
+          </label>
+          <div className="coach-actions">
+            {[
+              ['CHANGES_REQUESTED', text('Требует исправления', 'Түзету қажет')],
+              ['REJECTED', text('Не допускать', 'Қабылдамау')],
+              ['PENDING', text('Снять замечание', 'Ескертуді алу')],
+            ].map(([status, label]) => (
+              <button
+                key={status}
+                type="button"
+                disabled={disabled}
+                onClick={() =>
+                  void send(`/coach/applications/${a.id}/rows/${row.id}/review`, {
+                    id: crypto.randomUUID(),
+                    expectedRevision: a.revision,
+                    status,
+                    note: rowNote,
+                  })
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {row.entryId ? (
         <div>
           <p>
@@ -81,6 +122,13 @@ function RowReview({
             )}
           </Link>
         </div>
+      ) : a.paymentStatus !== 'PAID' ? (
+        <p>
+          {text(
+            'Допуск доступен после проверки оплаты.',
+            'Қабылдау төлем тексерілгеннен кейін қолжетімді.',
+          )}
+        </p>
       ) : (
         <>
           <label>
@@ -243,61 +291,61 @@ function AdminReview({
           </a>
         </p>
       )}
-      {a.status === 'SUBMITTED' && a.paymentStatus !== 'PAID' && (
-        <form
-          className="admin-payment-review"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send(`/coach/applications/${a.id}/payment-approve`, {
-              id: crypto.randomUUID(),
-              ...base,
-              transactionReference: reference,
-              amountTenge: amount,
-            });
-          }}
-        >
-          <fieldset disabled={disabled} className="coach-fields">
+      {a.status === 'SUBMITTED' &&
+        a.paymentStatus !== 'PAID' &&
+        (a.source === 'ADMIN' || !(a.paidAmount ?? 0)) &&
+        !(a.paymentRequests ?? []).some(
+          (r) => r.status === 'REQUESTED' || r.status === 'CHECKING',
+        ) && (
+          <form
+            className="admin-payment-review"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void send(`/coach/applications/${a.id}/payment-approve`, {
+                id: crypto.randomUUID(),
+                ...base,
+                transactionReference: reference,
+                amountTenge: amount,
+              });
+            }}
+          >
+            <fieldset disabled={disabled} className="coach-fields">
+              <label>
+                {text('Номер фактической банковской операции', 'Нақты банк операциясының нөмірі')}
+                <input
+                  required
+                  minLength={3}
+                  maxLength={160}
+                  value={reference}
+                  onChange={(e) => setReference(e.target.value)}
+                />
+              </label>
+              <label>
+                {text('Поступившая сумма, ₸', 'Түскен сома, ₸')}
+                <input
+                  required
+                  type="number"
+                  min={1}
+                  value={amount || ''}
+                  onChange={(e) => setAmount(Number(e.target.value))}
+                />
+              </label>
+            </fieldset>
             <label>
-              {text('Номер фактической банковской операции', 'Нақты банк операциясының нөмірі')}
-              <input
-                required
-                minLength={3}
-                maxLength={160}
-                value={reference}
-                onChange={(e) => setReference(e.target.value)}
-              />
+              <input required disabled={disabled} type="checkbox" />
+              {text(
+                'Проверено фактическое поступление средств',
+                'Қаражаттың нақты түсуі тексерілді',
+              )}
             </label>
-            <label>
-              {text('Поступившая сумма, ₸', 'Түскен сома, ₸')}
-              <input
-                required
-                type="number"
-                min={1}
-                value={amount || ''}
-                onChange={(e) => setAmount(Number(e.target.value))}
-              />
-            </label>
-          </fieldset>
-          <label>
-            <input required disabled={disabled} type="checkbox" />
-            {text('Проверено фактическое поступление средств', 'Қаражаттың нақты түсуі тексерілді')}
-          </label>
-          <button disabled={disabled}>{text('Подтвердить оплату', 'Төлемді растау')}</button>
-        </form>
-      )}
+            <button disabled={disabled}>{text('Подтвердить оплату', 'Төлемді растау')}</button>
+          </form>
+        )}
+      <AdminPaymentRequests application={a} disabled={disabled} send={send} />
       {['SUBMITTED', 'ACCEPTED'].includes(a.status) &&
-        a.rows
-          .filter((row) => row.entryId || a.paymentStatus === 'PAID')
-          .map((row) => (
-            <RowReview
-              key={row.id}
-              application={a}
-              row={row}
-              t={t}
-              disabled={disabled}
-              send={send}
-            />
-          ))}
+        a.rows.map((row) => (
+          <RowReview key={row.id} application={a} row={row} t={t} disabled={disabled} send={send} />
+        ))}
       {a.status === 'SUBMITTED' && !a.rows.some((r) => r.entryId) && (
         <div>
           <label>

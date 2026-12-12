@@ -2007,3 +2007,60 @@ body:has(.coach-contract-dialog[open]) {
 .coach-experience .coach-application-body > div > button {
   margin: 8px 8px 8px 0;
 }
+
+.coach-application-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+.coach-application-tabs button {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.coach-application-tabs button[aria-pressed='true'] {
+  background: #234c78;
+  color: #fff;
+  border-color: #234c78;
+}
+.coach-payment-request,
+.coach-notification {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px;
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+.coach-payment-request label {
+  display: block;
+  margin: 12px 0;
+}
+.coach-payment-request :is(input:not([type='checkbox']), textarea) {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+.coach-notification.unread {
+  border-left: 4px solid #c29b4d;
+  background: #c29b4d09;
+}
+.coach-notification > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.coach-notification time {
+  color: var(--muted);
+  font-size: 12px;
+}
+.coach-payment-history {
+  margin-top: 22px;
+}
+.coach-inbox[hidden],
+.coach-application-body [hidden] {
+  display: none !important;
+}
